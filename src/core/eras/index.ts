@@ -56,8 +56,9 @@ import { SKILLS } from "../people/api";
 import { NUM_SKILLS } from "../systems/worktypes";
 import { HechoTipo } from "../cronica/api";
 import { DESCUBRIMIENTOS } from "../../content/saber";
-import { CAOS_PASO, CAOS_TX, FORMA_POR_DEFECTO, PASO_PARTE_PCT, PASO_TX, PRECIO_NO, RACIONES_EXCEDENTE as RACIONES, TODAVIA_NO } from "../../content/eras";
+import { CAOS_PASO, CAOS_QUIEN, CRISIS_GRAVEDAD, CAOS_TX, FORMA_POR_DEFECTO, PASO_PARTE_PCT, PASO_TX, PRECIO_NO, RACIONES_EXCEDENTE as RACIONES, TODAVIA_NO } from "../../content/eras";
 import { DIFICULTADES } from "../../content/dificultad";
+import { medirPruebaIndustria } from "../industria/api";
 import { medirPruebaGancho, type FormaDef, type PruebaDef, type PruebaMedida } from "../edades/api";
 import { ponerFormas } from "./forma";
 import { huertosOf } from "../systems/huertos";
@@ -194,7 +195,9 @@ export class ErasModule implements ErasApi {
         return { ok: n >= m.n, linea: `${n} de ${m.n} sabidos.` };
       }
       case "gancho":
-        return medirPruebaGancho(sim, p.id) ?? { ok: false, linea: "Todavía no se puede en esta versión del juego." };
+        // Eras jugables: las pruebas de los pasos 7 a 9 las mide su tramo de la fase 11. Un tramo perezoso que todavía
+        // no despertó (nadie sabe nada de lo suyo) no registró su medida: la prueba no se cumple, dicha con su texto.
+        return medirPruebaGancho(sim, p.id) ?? medirPruebaIndustria(sim, p.id) ?? { ok: false, linea: `${p.texto}: todavía no.` };
     }
   }
 
@@ -608,6 +611,19 @@ export class ErasModule implements ErasApi {
       return a !== undefined ? [a] : [];
     }
     if (caos === "celos_de_dios") return this.adultosPor((p) => -pe.ageOf(p)).slice(0, 1);
+    // Eras jugables: lo que rompen las formas de las eras 4 a 9 dice en su dato quién se va (el más hábil en un
+    // oficio, el más viejo o el más joven que no es mayor).
+    const q = CAOS_QUIEN[caos];
+    if (q?.elegir === "mas_habil") {
+      const sk = SKILLS.indexOf(q.oficio as (typeof SKILLS)[number]);
+      const a = sk >= 0 ? this.adultosPor((p) => -pe.skillLevel(p, sk))[0] : undefined;
+      return a !== undefined ? [a] : [];
+    }
+    if (q?.elegir === "mas_viejo") return this.adultosPor((p) => -pe.ageOf(p)).slice(0, 1);
+    if (q?.elegir === "mas_joven") {
+      const j = this.joven();
+      return j >= 0 && pe.lifeStage(j) !== 2 ? [j] : [];
+    }
     return [];
   }
 
@@ -1078,7 +1094,8 @@ export function crisisSeverity(id: string, raw: RawState, def: EraDef): number {
     case "era3_crisis_voz":
       return lim(15 + Math.min(45, raw.elders * 10));
     default:
-      return 0;
+      // Eras jugables: las de las eras 4 a 9 dicen su gravedad en su dato (src/content/eras-crisis.ts).
+      return lim(CRISIS_GRAVEDAD[id]?.(raw, g) ?? 0);
   }
 }
 

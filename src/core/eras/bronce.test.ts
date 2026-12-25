@@ -210,7 +210,7 @@ describe("Bronce jugable: de punta a punta", () => {
     expect(carrosOf(sim)!.sabe("rueda")).toBe(true);
     expect(fuerzaOf(sim)!.sabe("cigonal")).toBe(true);
     expect(mercadoOf(sim)!.abre("balanza")).toBe(true);
-    // El Bronce es la última era de esta versión: no hay otra pregunta.
+    // Desde las eras jugables el Bronce tiene salida, pero sin hierro ni rueda del agua todavía no hay otra pregunta.
     expect(eras.view().paso?.estado ?? "sin_salida").not.toBe("carta");
   }, 300_000);
 });

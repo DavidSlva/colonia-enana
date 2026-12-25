@@ -21,6 +21,7 @@ import { People, DEATH_CAUSES } from "../people/people";
 import { NUM_SKILLS } from "../systems/worktypes";
 import { SKILLS } from "../people/api";
 import { DESCUBRIMIENTOS } from "../../content/saber";
+import { potenciaDe, potenciaPorEnano } from "../industria/api";
 
 /** Oficios que dan comida (los demás hacen "especialistas que no producen comida"). */
 const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate"].map((s) => (SKILLS as readonly string[]).indexOf(s)));
@@ -87,7 +88,12 @@ const s = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many
 /** Lo que suman los enanos y los nacidos al medidor de población (lugar para todos: 20). */
 export const PESO_ENANOS = 50;
 export const PESO_NACIDOS = 30;
-const ERA_SHORT: Partial<Record<EraId, string>> = { piedra_viva: "Piedra Viva", asentamiento: "era del Asentamiento", bronce_runas: "era del Bronce" };
+const ERA_SHORT: Partial<Record<EraId, string>> = {
+  piedra_viva: "Piedra Viva", asentamiento: "era del Asentamiento", bronce_runas: "era del Bronce",
+  // Eras jugables (2026-12-25).
+  hierro_reinos: "era del Hierro", gremios: "era de los Gremios", polvora_imprenta: "era de la Pólvora",
+  vapor: "era del Vapor", rayo: "era del Rayo", estrellas_profundas: "era de las Estrellas Profundas",
+};
 
 /** Mide la colonia (solo lectura). */
 export function measureRaw(sim: Sim, ctx: EventsCtx, saber: SaberApi | null): RawState {
@@ -190,7 +196,15 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
   const foodDays = Math.floor(foodT / popT);
   part2("energia", `comida guardada${pb ? " del pueblo" : ""} (${foodDays} de ${g.diasComida} días por enano)`, part(foodT, popT * g.diasComida, 20), 20);
   const need = Math.max(1, Math.ceil(raw.pop / g.enanosPorHoguera));
-  part2("energia", `hogueras encendidas (${raw.lit} de ${need})`, part(raw.lit, need, 30), 30);
+  // Eras jugables (regla 12 de "Agua, viento y energía"): desde el Vapor, la potencia de la red (11a, más lo que
+  // sumen 11c y 11g y lo que entrega la red de la 10d) pesa 20 de los 30 de las hogueras, con la causa de la red.
+  const pot = g.potenciaPorEnano ? potenciaDe(sim) : null;
+  const hog = pot ? 10 : 30;
+  part2("energia", `hogueras encendidas (${raw.lit} de ${need})`, part(raw.lit, need, hog), hog);
+  if (pot && g.potenciaPorEnano) {
+    const pe = potenciaPorEnano(pot.n, pop);
+    part2("energia", `potencia de la red (${pe} de ${g.potenciaPorEnano} por enano${pot.causa ? `; ${pot.causa}` : ""})`, part(pot.n, pop * g.potenciaPorEnano, 20), 20);
+  }
   part2("energia", `combustible (${raw.fuel} de ${pop * g.combustiblePorEnano})`, part(raw.fuel, pop * g.combustiblePorEnano, 5), 5);
   const surplus = ctx.st.surplusYears;
   part2("energia", `años con excedente (${surplus} de ${g.aniosExcedente})`, part(surplus, g.aniosExcedente, 45), 45);
@@ -202,7 +216,7 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
   );
 
   // Sin ningún fuego encendido, la energía vale la mitad: sin fuego no hay excedente que sostenga quedarse.
-  if (raw.lit === 0) {
+  if (raw.lit === 0 && !(pot && pot.n > 0)) {
     let e = 0;
     for (const r of reasons.energia) e += r.value;
     add("energia", "ningún fuego encendido", -Math.ceil(e / 2));

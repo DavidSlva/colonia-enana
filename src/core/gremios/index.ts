@@ -45,7 +45,7 @@ import { crianzaOf } from "../criaturas/crianza";
 import { saberOf } from "../saber";
 import { firstNameOf } from "../names";
 import { GREMIOS_BLOB, EDADES_FORMAT, ganchosEdades, publicarEdad, oirEdades, type EdadesFoto, type HechoEdad, type PruebaMedida } from "../edades/api";
-import { SABER_FUTURO } from "../../content/saber";
+import { DESCUBRIMIENTOS, SABER_FUTURO } from "../../content/saber";
 import {
   SABERES_GREMIOS, SABER_GREMIO, GREMIOS, GREMIO_MIN, ENSENA_DIAS, ENSENA_TOPE, AGRAVIO_DIAS, ACADEMIA_SABIOS, ACADEMIA_NIVEL,
   ACADEMIA_PIEDRA, TONEL_CADA, TONEL_LENA, TONEL_AROS_CADA, BOTELLA_CADA, BOTELLA_LENA, GRES_CADA, GRES_LENA, GRES_PIEDRA,
@@ -129,7 +129,7 @@ export function gremiosOf(sim: Sim): Gremios | undefined {
   return modules.get(sim);
 }
 
-const NOMBRE_SABER = new Map(SABER_FUTURO.map((s) => [s.id, s.name]));
+const NOMBRE_SABER = new Map([...SABER_FUTURO, ...DESCUBRIMIENTOS].map((s) => [s.id, s.name])); // eras jugables: los de 10g ya están en DESCUBRIMIENTOS
 const SKILL_GREMIO = { artesania: SKILL_ARTESANIA, agricultura: SKILL_AGRICULTURA } as const;
 const NIVELES = ["calmo", "clasico", "caotico"] as const;
 

@@ -151,6 +151,11 @@ export class Escrito implements SaberEdadesHook, EscritoHook {
     };
   }
 
+  /** Si la colonia sabe lo que abre `clave` (para las pruebas del paso de era). */
+  sabe(clave: string): boolean {
+    return this.saber?.unlocked(clave) === true;
+  }
+
   imprime(): boolean {
     return this.imprentaHook ? this.imprentaHook() : this.saber?.unlocked("libro") === true;
   }
@@ -473,6 +478,8 @@ export class Escrito implements SaberEdadesHook, EscritoHook {
 }
 
 const modulos = new WeakMap<Sim, Escrito>();
+/** Eras jugables: las tablillas del archivo que valen la prueba "gremio_archivo" (diseño: "un archivo de veinte tablillas"). */
+const ARCHIVO_PRUEBA = 20;
 
 export function escritoOf(sim: Sim): Escrito | undefined {
   return modulos.get(sim);
@@ -495,6 +502,25 @@ export function installEscrito(sim: Sim): Escrito | null {
   g.saber.push(e);
   g.escrito = e;
   g.pruebas.set("escrito", () => e.pruebaEscrito());
+  // Eras jugables (2026-12-25): lo que este tramo mide del paso a los Gremios ("un gremio formado o un archivo de
+  // veinte tablillas": compone con la del gremio de 10g, vale si cualquiera vale) y a la Pólvora (papel y prensa).
+  const prevG = g.pruebas.get("gremio_archivo");
+  const archivo = () => {
+    const n = e.tab.length;
+    return n >= ARCHIVO_PRUEBA ? { ok: true, linea: `El archivo guarda ${n} tablillas.` } : { ok: false, linea: `El archivo guarda ${n} de ${ARCHIVO_PRUEBA} tablillas.` };
+  };
+  g.pruebas.set("gremio_archivo", prevG ? () => {
+    const a = prevG();
+    if (a.ok) return a;
+    const b = archivo();
+    return b.ok ? b : a;
+  } : archivo);
+  g.pruebas.set("papel", () => (e.sabe("papel") ? { ok: true, linea: "Se hacen hojas de pulpa en el molino." } : { ok: false, linea: "Nadie sabe hacer hojas de pulpa todavía." }));
+  g.pruebas.set("prensa", () => {
+    const n = e.libros.length;
+    if (n > 0) return { ok: true, linea: `${n === 1 ? "Un libro impreso" : `${n} libros impresos`} enseñan sin maestro.` };
+    return { ok: false, linea: e.imprime() ? "La prensa está, pero todavía no salió ningún libro." : "Nadie sabe imprimir con letras sueltas todavía." };
+  });
   const prevT = vi.tarjetaExtraHook;
   vi.tarjetaExtraHook = (o) => e.tarjeta(o) ?? prevT?.(o) ?? null;
   const vg = vistaGanchos(sim);
