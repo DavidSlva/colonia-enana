@@ -107,6 +107,8 @@ export const enum SalaRegla {
   SinHelada = 11,
   /** Autonomía, tramo 3: la sala del huerto, con agua a 3 casillas (sin pasar la regla de las 2). */
   AguaCerca = 12,
+  /** Zona de cantera (zonas/cantera.ts): la cantera va en la zona que marcaste tú, lejos de la escalera si quieres. */
+  Zona = 13,
 }
 export const SALA_REGLA: readonly string[] = [
   "",
@@ -122,6 +124,7 @@ export const SALA_REGLA: readonly string[] = [
   "Donde el techo queda más lejos de toda pared",
   "Debajo de la roca que hiela: el huerto crece entero",
   "Con agua cerca: el huerto crece entero",
+  "En tu zona de cantera",
 ];
 
 /** La causa después de dos puntos, con minúscula. */

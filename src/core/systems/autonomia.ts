@@ -208,7 +208,7 @@ export class Autonomia3 {
     if (ob && (ob.obraAt(i) || ob.zonaProhibida(i) !== null)) return false;
     if (vistaOf(sim)?.ocupa(i)) return false;
     const zk = zonasOf(sim)?.zonaEn(i) ?? null;
-    if (zk === "noaqui" || zk === "nopasar") return false;
+    if (zk === "noaqui" || zk === "nopasar" || zk === "cantera") return false;
     return true;
   }
 
@@ -491,6 +491,9 @@ export class Autonomia3 {
         falta = hay < need;
         causa = FALTA.causa.piedra(hay, need);
         if (falta && !mucho) nota = FALTA.nota.mucho;
+        // Zona de cantera: tu zona no da hoy (con su causa); sacan la piedra junto a la escalera, como antes.
+        const zc = cv?.canteraZona?.avisoTexto() ?? null;
+        if (zc && mucho) nota = zc;
       } else if (f === "dormir") {
         const n = this.sinCama();
         falta = n > 0;

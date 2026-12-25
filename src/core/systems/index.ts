@@ -65,6 +65,7 @@ import { installConstruir, parseConstruirBlob, CONSTRUIR_BLOB } from "./construi
 import { installAire, parseAireBlob, AIRE_BLOB } from "./aire";
 import { installSitio, parseSitioBlob, SITIO_BLOB } from "./sitio";
 import { installZonas, parseZonasBlob } from "../zonas";
+import { installCanteraZona } from "../zonas/cantera";
 import { ZONAS_BLOB } from "../zonas/api";
 import { installPlano, parsePlanoBlob, PLANO_BLOB } from "./plano";
 import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
@@ -257,6 +258,8 @@ export interface RegisterOptions {
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
   cava?: false;
+  /** Zona de cantera (zonas/cantera.ts): false no la instala (la prueba de "sin zona, la partida de hoy" lo compara). */
+  canteraZona?: false;
   /** Fase 11, tramo 11e: false no instala el tren ni el telégrafo (src/core/tren; la prueba de la huella lo compara). */
   tren?: false;
   /** Fase 10, tramo 10e: false apaga la moneda, los mercaderes y la liga (la prueba de que sin ellos la huella es la de antes). */
@@ -420,6 +423,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Autonomía, tramo 6 (obras-grandes.ts): el motor de obras (la obra larga; Máxima libertad, el tramo 7). Después de
   // la cava, construir y la autonomía (envuelve sus trabajos y ganchos). `{ obrasGrandes: false }` lo apaga.
   if (opts.autonomia !== false && opts.obrasGrandes !== false && opts.cava !== false) installObrasGrandes(sim, st);
+  // Zona de cantera (zonas/cantera.ts, 2026-12-25): la cantera que abren solos va en tu zona de cantera y la piedra se
+  // lleva a la despensa. Después de la cava y construir (encadena el digHook). Sin zona de cantera no hace nada.
+  if (opts.cava !== false && opts.canteraZona !== false) installCanteraZona(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

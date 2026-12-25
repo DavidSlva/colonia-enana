@@ -344,7 +344,7 @@ function pintarTarjeta(): void {
   const df = defDe(zo.k);
   const linea = zo.cuarto
     ? (zo.falta.length ? ZONAS_LINEA.falta.replace("{x}", zo.falta.join(", ")) : ZONAS_LINEA.tuya).replace("{d}", `Cuarto para ${df.nombre.toLowerCase()}`)
-    : ZONAS_LINEA.tuya.replace("{d}", df.nombre);
+    : ZONAS_LINEA.tuya.replace("{d}", df.nombre) + (zo.falta.length ? ` · ${zo.falta.join(" · ")}` : "");
   const tam = zo.rects.reduce((a, r) => a + (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1), 0);
   const bot = (a: string, t: string) => `<button data-a="${a}">${esc(t)}</button>`;
   const botones = zo.cuarto
@@ -496,7 +496,7 @@ function pintarTira(): void {
   const nom = zo ? defDe(zo.k).nombre : "";
   $("zonas-ayuda")!.textContent = accion
     ? accion.tipo === "mover" ? `${nom}: arrastra desde la zona hasta donde va` : accion.tipo === "agrandar" ? `${nom}: arrastra una esquina hasta donde llega` : `${nom}: arrastra lo que se quita`
-    : eligeRect ? "Elige Huerto, Aquí no, No pasar o Adentro y arrastra un rectángulo"
+    : eligeRect ? "Elige Huerto, Aquí no, No pasar, Adentro o Cantera y arrastra un rectángulo"
       : clase === "cuarto" ? "Toca el suelo de un cuarto cerrado: ¿para qué es?"
         : `${ZONA_DEF[clase].ayuda}. ${TACTIL ? "Arrastra un rectángulo; dos dedos mueven la vista" : "Arrastra (Mayús suma, Ctrl resta)"}`;
 }

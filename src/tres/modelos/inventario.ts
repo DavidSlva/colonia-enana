@@ -415,6 +415,7 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   zona("Aquí no", "noaqui");
   zona("No pasar (con su borde de piedras)", "nopasar");
   zona("Adentro", "adentro");
+  zona("Cantera (la roca de la zona, teñida)", "cantera");
   zona("Cuarto para curar", "curar", true);
   zona("Cuarto para dormir", "dormir", true);
 }

@@ -672,10 +672,10 @@ export class Plano {
         for (let y = ya; y < yb; y++) {
           const row = base + y * W;
           for (let i = row + xa; i < row + xb; i++) {
-            // Huerto del jugador: la parcela es del huerto (como un bancal hecho); Aquí no y No pasar: no es del plano.
+            // Huerto del jugador: la parcela es del huerto (como un bancal hecho); Aquí no, No pasar y Cantera: no es del plano.
             const zk = zh.zonaEn(i);
             if (zk === "huerto") farm++;
-            else if (zk === "noaqui" || zk === "nopasar") veda++;
+            else if (zk === "noaqui" || zk === "nopasar" || zk === "cantera") veda++;
           }
         }
         r.farm[k] += farm;
@@ -1296,7 +1296,7 @@ export interface ZonasPlano {
   /** ¿Hay alguna zona de suelo del jugador? (sin ninguna, la pasada no pregunta casilla por casilla) */
   hay(): boolean;
   /** La zona del jugador en la casilla (null: ninguna). */
-  zonaEn(i: number): "huerto" | "noaqui" | "nopasar" | "adentro" | null;
+  zonaEn(i: number): "huerto" | "noaqui" | "nopasar" | "adentro" | "cantera" | null;
   /** ⊘ Aquí no (on) o Permitir sobre un rectángulo del nivel z. false si no cupo o no cambió nada. */
   noAqui(z: number, x0: number, y0: number, x1: number, y1: number, on: boolean): boolean;
 }

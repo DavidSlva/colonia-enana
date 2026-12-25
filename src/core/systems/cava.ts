@@ -68,6 +68,7 @@ import { zonasOf } from "../zonas";
 import { HechoTipo } from "../cronica/api";
 import { Autonomia, ObraTipo } from "../../content/obras";
 import { SalaTipo, SalaRegla, SALA_NOMBRE, SALA_PLANO, SALA_REGLA, CAVA, CAVA2, CAVA_COL, CAVA_TUYAS } from "../../content/cava";
+import { CANTERA_ZONA, type PorCantera } from "../../content/zonas";
 import { columnasPara, vanoDe, type Rejilla, type Vano } from "./columnas";
 import { MURO_COST } from "./tuning";
 
@@ -126,6 +127,8 @@ const MEDIDA: Readonly<Record<number, readonly [number, number]>> = {
 const DE_OBRA: ReadonlySet<number> = new Set([SalaTipo.GranSala, SalaTipo.Galeria]);
 /** Autonomía, tramo 3: lo que sirve para comer sigue picándose con hambre (la sala del huerto, su bajada, la cantera). */
 const CANTERA_CHICA: readonly [number, number] = [3, 3];
+/** Zona de cantera: casillas de una cantera en tu zona como mucho (las de la sala de siempre más su puerta). */
+const CANTERA_ZONA_MAX = 13;
 const PARA_COMER: ReadonlySet<number> = new Set([SalaTipo.Huerto, SalaTipo.Cantera]);
 
 /**
@@ -143,6 +146,17 @@ export interface PedidoSala {
   antes?: () => PedidoSala | null;
   /** Autonomía, tramo 6: la sala puesta (su id y sus casillas), para quien la pidió (el motor de obras). */
   sala?: (id: number, celdas: readonly number[]) => void;
+}
+/**
+ * Zona de cantera (zonas/cantera.ts; decisión "Zona de cantera" del 2026-12-25): lo que la cava le dice al módulo de la
+ * zona. `aviso(por)`: la zona no da (con su causa) o, con null, la zona dio o no hay zona; `puesta()`: abrieron una
+ * cantera en la zona.
+ */
+export interface CanteraZonaHook {
+  aviso(por: PorCantera | null): void;
+  puesta(): void;
+  /** El aviso de hoy en palabras (la nota de la fila Materiales), o null. */
+  avisoTexto(): string | null;
 }
 /**
  * Autonomía, tramo 4: las filas de la hoja "Lo que falta" (decisión "Autonomía, tramo 4" en docs/decisiones.md). Cada
@@ -306,6 +320,10 @@ export class Cava {
   parada: ((f: FilaId) => boolean) | null = null;
   rango: ((f: FilaId) => number) | null = null;
   private canteraChica = false;
+  /** Zona de cantera: el módulo de la zona (lo pone zonas/cantera.ts; sin guardar). */
+  canteraZona: CanteraZonaHook | null = null;
+  /** Zona de cantera: mientras se elige o se valida una cantera de tu zona, la zona Cantera no veda. */
+  private zonaOk = false;
   private largoGaleria = GALERIA_LARGO;
   /** Sube cuando cambia algo que la pantalla dibuja. */
   version = 0;
@@ -524,6 +542,8 @@ export class Cava {
     }
     const zk = zonasOf(sim)?.zonaEn(i) ?? null;
     if (zk === "noaqui" || zk === "nopasar" || zk === "huerto") return "tuyo";
+    // Zona de cantera: ahí solo se pica la cantera de la zona (las demás salas no entran).
+    if (zk === "cantera" && !this.zonaOk) return "tuyo";
     const co = construirOf(sim);
     if (co && (co.pulida(i) || co.esMuro(i) || co.losa(i))) return "pulido";
     if (vistaOf(sim)?.ocupa(i)) return "obra";
@@ -562,6 +582,105 @@ export class Cava {
     const v = this.vedadoPor(i, conVeto);
     if (v) return v;
     return this.mojada(i) ? "agua" : null;
+  }
+
+  /** Zona de cantera: ¿la casilla es de una cantera abierta en tu zona? (zonas/cantera.ts lleva su piedra) */
+  deZona(i: number): boolean {
+    const s = this.porCelda.get(i);
+    return !!s && s.t === SalaTipo.Cantera && s.r1 === SalaRegla.Zona;
+  }
+
+  /**
+   * Zona de cantera (decisión "Zona de cantera" del 2026-12-25): las casillas de la próxima cantera dentro de tus zonas
+   * de cantera (roca sana, libre, seca y sin nada tuyo, desde la roca que alguien alcanza desde `pie`, la más cercana
+   * primero; bajo tierra, sin dejar un vano que pida columnas), o por qué ninguna da. null: no hay zona de cantera.
+   * No cambia nada. Costo: las casillas de las zonas de cantera, una vez por pedido (a lo sumo uno por día).
+   */
+  salaEnZona(pie: number): { celdas: number[] } | { por: PorCantera } | null {
+    const zonas = zonasOf(this.sim)?.canteras() ?? [];
+    if (!zonas.length) return null;
+    const m = this.sim.map;
+    const W = m.w,
+      H = m.h,
+      plane = W * H;
+    // Si ninguna da, se dice la causa más útil: el agua, el camino, el techo y, al final, que se agotó.
+    const peso: Record<PorCantera, number> = { agotada: 0, techo: 1, camino: 2, agua: 3 };
+    let peor: PorCantera = "agotada";
+    const px = pie >= 0 ? pie % W : 0,
+      py = pie >= 0 ? Math.floor((pie % plane) / W) : 0,
+      pz = pie >= 0 ? Math.floor(pie / plane) : 0;
+    this.zonaOk = true;
+    try {
+      for (const zo of zonas) {
+        const z = zo.z;
+        const libres = new Set<number>();
+        let mojadas = 0;
+        for (const r of zo.rects)
+          for (let y = r.y0; y <= r.y1; y++)
+            for (let x = r.x0; x <= r.x1; x++) {
+              const i = z * plane + y * W + x;
+              if (m.tiles[i] !== Tile.Rock || libres.has(i)) continue; // el suelo blando y la mena no dan piedra
+              const p = this.porNo(i);
+              if (p === null) libres.add(i);
+              else if (p === "agua") mojadas++;
+            }
+        let por: PorCantera;
+        if (!libres.size) por = mojadas > 0 ? "agua" : "agotada";
+        else {
+          // Por dónde se entra: la roca que alguien alcanza (suelo caminable al lado, conectado con la bajada), la más
+          // cercana primero.
+          const bordes: [number, number][] = [];
+          for (const i of libres) {
+            const x = i % W,
+              y = Math.floor((i % plane) / W);
+            let llega = false;
+            for (let d = 0; d < 4 && !llega; d++) {
+              const xx = x + DX[d],
+                yy = y + DY[d];
+              if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+              const j = i + DX[d] + DY[d] * W;
+              llega = m.walkable(j) && pie >= 0 && this.pf.reachable(pie, j);
+            }
+            if (llega) bordes.push([Math.max(Math.abs(x - px), Math.abs(y - py)) + 4 * Math.abs(z - pz), i]);
+          }
+          if (!bordes.length) por = mojadas > 0 ? "agua" : "camino";
+          else {
+            // Desde la entrada más cercana, la roca libre de la zona en 4 direcciones (orden fijo); si ese trozo se
+            // acaba (piedras sueltas en la superficie), sigue desde la entrada siguiente, hasta lo de una cantera.
+            bordes.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+            const celdas: number[] = [];
+            const visto = new Set<number>();
+            for (let e = 0; e < bordes.length && celdas.length < CANTERA_ZONA_MAX; e++) {
+              const ini = bordes[e][1];
+              if (visto.has(ini)) continue;
+              visto.add(ini);
+              const desde = celdas.length;
+              celdas.push(ini);
+              for (let h = desde; h < celdas.length && celdas.length < CANTERA_ZONA_MAX; h++) {
+                const i = celdas[h];
+                for (let d = 0; d < 4 && celdas.length < CANTERA_ZONA_MAX; d++) {
+                  const x = (i % W) + DX[d],
+                    y = Math.floor((i % plane) / W) + DY[d];
+                  if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                  const j = i + DX[d] + DY[d] * W;
+                  if (visto.has(j) || !libres.has(j)) continue;
+                  visto.add(j);
+                  celdas.push(j);
+                }
+              }
+            }
+            // Bajo tierra, nunca un vano que pida columnas (el derrumbe mira el vano): lo último se deja.
+            if (z > 0) while (celdas.length && this.vanoSala(celdas).mayor >= COLUMNAS_DESDE) celdas.pop();
+            if (celdas.length) return { celdas };
+            por = "techo";
+          }
+        }
+        if (peso[por] > peso[peor]) peor = por;
+      }
+    } finally {
+      this.zonaOk = false;
+    }
+    return { por: peor };
   }
 
   /** ¿Se puede cavar la celda para una sala? */
@@ -1166,6 +1285,20 @@ export class Cava {
     }
     if (quiere === null) return;
     const pideAqui = nivel === Autonomia.Preguntan || this.asiNo.has(quiere);
+    // Zona de cantera (zonas/cantera.ts): la piedra que sacan solos (la reserva, los huertos, la obra larga) sale de tu
+    // zona y no junto a la escalera; si la zona no da, se dice por qué y vale la regla de siempre.
+    if (quiere === SalaTipo.Cantera) {
+      const ez = this.salaEnZona(pie);
+      this.canteraZona?.aviso(ez && "por" in ez ? ez.por : null);
+      if (ez && "celdas" in ez) {
+        const cz = CANTERA_ZONA.causa(causa);
+        const s = this.poner(quiere, ez.celdas, SalaRegla.Zona, SalaRegla.Ninguna, cz, pideAqui);
+        if (ped && ped.t === quiere) ped.puesta?.(s.celdas.length);
+        this.canteraZona?.puesta();
+        this.anunciar(pideAqui ? CAVA.piden(quiere, cz) : CAVA.vamos(quiere, cz), s.celdas[0]);
+        return;
+      }
+    }
     const abierto = (i: number) => m.walkable(i) && this.pf.reachable(pie, i);
     let b = this.buscarSala(quiere, pie, abierto, nivel === Autonomia.Mucho);
     // Autonomía, tramo 3: lo pedido por lo que falta puede ir al pie de otra bajada (la más honda primero) si el de
@@ -1399,6 +1532,8 @@ export class Cava {
     let cambio = false;
     for (const s of this.salas.slice()) {
       if (s.estado === Estado.Hecha) continue;
+      // Zona de cantera: la cantera de tu zona no se veda por la zona (las demás salas sí).
+      this.zonaOk = s.r1 === SalaRegla.Zona;
       if (s.pide && nivel !== Autonomia.Preguntan && !this.asiNo.has(s.t)) {
         s.pide = 0;
         s.inicio = Math.max(s.inicio, sim.tick);
@@ -1513,6 +1648,7 @@ export class Cava {
         cambio = true;
       }
     }
+    this.zonaOk = false;
     if (cambio) this.reindex();
   }
 
@@ -1624,6 +1760,7 @@ export class Cava {
     const z = Number.isInteger(to) && to >= 0 && to < m.size ? m.zOf(to) : -1;
     const no = (texto: string): PruebaMover => ({ ok: false, t: s.t, z, celdas: [], texto });
     if (s.t === SalaTipo.Escalera) return no(CAVA2.noMover.bajada);
+    if (s.r1 === SalaRegla.Zona) return no(CANTERA_ZONA.noMover);
     if (!this.movible(s)) return no(CAVA2.noMover.empezada);
     if (z < 0) return no(CAVA2.aquiNo(CAVA2.por.borde));
     const p0 = this.porNo(to, s, false);

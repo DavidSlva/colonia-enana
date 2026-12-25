@@ -28,6 +28,9 @@ export const SIN_CASILLAS: readonly string[] = [
   "mercado", "liga", "tren", "escrito", "conquista", "independencia", "caidas", "maldiciones", "criaturas-oficios",
   // Autonomía, tramo 3 (systems/autonomia.ts): solo cuenta las casillas de cantera puestas, no cuáles.
   "autonomia",
+  // Zona de cantera (zonas/cantera.ts): [agente, piedras, trabajo, montón] de lo que llevan en las manos y el aviso; la
+  // casilla del trabajo vive en el tablero (estado vivo) y las de la cantera en el bloque "cava".
+  "zona-cantera",
 ];
 
 /** Los sucesos raros de las eras (edades/rarezas.ts y industria/rarezas.ts, el mismo estado): la casilla del hecho. */

@@ -243,3 +243,10 @@ export const JOB_HORNO_BAJO = 130;
 export const JOB_FORJA = 131;
 export const JOB_CARGA = 132;
 export const JOB_OBRA_GREMIO = 133;
+
+/**
+ * Zona de cantera (src/core/zonas/cantera.ts; decisión "Zona de cantera" del 2026-12-25): llevar la piedra picada en tu
+ * zona de cantera a la despensa o al montón más cercano (minería, desde una vecina). Lo crea y lo valida la zona de
+ * cantera para quien picó la roca. Número alto (los demás tramos agregan trabajos en paralelo).
+ */
+export const JOB_ACARREO = 150;
