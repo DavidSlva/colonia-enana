@@ -119,6 +119,8 @@ const diag = {
   rabietas: 0, rabColera: 0, rabEstres: 0, rabOdio: 0, rabTodo: 0, opinionMin: 0, estresMax: 0,
   graves: 0, fiebres: 0, agravados: 0, agravadosDebiles: 0,
   ganasMax: 0, metaMax: 0, metaRazonMax: 0,
+  /** Las partes de la meta más alta (k:p), para ver qué empuja las ganas. */
+  partesMax: "" as string,
 };
 const ppAny = pe as unknown as {
   count: number; dead: Uint8Array; facet: Uint8Array; stressOf(p: number): number; opinion(a: number, b: number): number;
@@ -186,6 +188,7 @@ function mirarDia(): void {
     for (const e of g.esc) diag.ganasMax = Math.max(diag.ganasMax, e.g);
     for (const ps of g.partes.values()) {
       const m = Math.max(0, Math.min(100, ps.reduce((a, b) => a + b.p, 0)));
+      if (m > diag.metaMax) diag.partesMax = ps.map((x) => `${x.k}:${x.p}`).join(" ");
       diag.metaMax = Math.max(diag.metaMax, m);
       if (ps.some((x) => ["agravio", "sangre", "rencor", "codicia", "fe"].includes(x.k) && x.p >= 10)) diag.metaRazonMax = Math.max(diag.metaRazonMax, m);
     }
