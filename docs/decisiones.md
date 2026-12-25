@@ -5431,3 +5431,15 @@ La pesca pasó a ser el noveno oficio (personas FORMAT 4) y dos pruebas de antes
 **Medido** (60 días en "Hacen mucho", partidas de `obras-grandes.test.ts`): semilla 3, comedor el día 16, primera pieza el 17, completo y cuidado el 21, digno el 60 (la obra larga le puso losas); semilla 7, comedor el 16, completo y cuidado el 17; semilla 5 muere igual con y sin el módulo. En "Lo básico solos" (semillas 1 y 5 de `cava2.test.ts`), el comedor queda completo entre 1 y 4 días después de abierto. Las piezas salen toscas o comunes (los artesanos del principio tienen nivel bajo), así que cambiar una pieza casi no pasa en los primeros meses. Los números estimados del diseño quedan así: 5 piedras por comedor (se mantuvo), unos 360 ticks la mesa y 180 cada pieza chica, y la lámpara no gasta leña (es parte del equipo; la luz de verdad no cambia).
 
 **Por qué.** Es lo de los dos juegos que funciona (el cuarto se entiende por lo que tiene, la mesa alegra, la calidad se ve) sin lo que frustra: aquí la colonia lo hace sola, a la vista, con piedra que no hace falta, y la tarjeta dice en una línea qué le falta. Nombres, textos y arte propios.
+
+## 2026-12-25 · Salas, parte 1: la cuarta pieza del comedor se tallaba sin fin (rama salas-1-fix)
+
+**La duda.** Con `salas-1`, la prueba "sin órdenes, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio" (`elaboracion.test.ts`) fallaba en la semilla 1: aparecía la carta "Doran pide piedra buena" (`elab:material`, regla 13), que la prueba no admite. ¿Era la talla de muebles quitándole piedra o turno a las herramientas, o un error?
+
+**Qué pasaba.** Un error de `systems/salas.ts`: al terminar de tallar, `tallado()` pasaba la tarea a "llevar" (`k = 1`) antes de buscar su destino, con `t` todavía en el puesto de tallado. `destino()` cuenta las tareas de llevar de la sala como casillas tapadas, así que con tres piezas puestas sumaba cuatro (el tope `PIEZAS_POR_SALA`) y no encontraba lugar. El segundo banco se desarmaba y se volvía a pedir: en la semilla 1, en 45 días hubo 100 tallas para un comedor de 4 piezas (quedó con 3), la piedra terminó en 10 y la artesanía de Doran subió de 4 a 12 (en main se queda en 4). Con artesanía 8 y obsidiana a la vista salía la carta. No era el diseño: primero comida, camas y herramientas, y las salas solo con lo que sobra.
+
+**Qué hacen los dos juegos.** No aplica: no es una duda de diseño (en Dwarf Fortress y RimWorld un mueble hecho que no tiene dónde ir queda en el depósito; nunca se rehace).
+
+**Qué decidimos.** (1) `tallado()` busca el destino antes de pasar la tarea a "llevar". (2) `pasar()` solo empieza una pieza que falta si `destino()` le encuentra lugar en la sala: sin lugar no se gasta piedra en algo que se desarmaría. La prueba y la semilla no cambian. Con el arreglo, la semilla 1 hace 5 tallas, completa el comedor (4 piezas), termina con 34 piedras y Doran con artesanía 6; la prueba da 796/851 = 0,935 y no sale ninguna carta.
+
+**Por qué.** El bucle gastaba la piedra que sobra y entrenaba a un solo artesano a la fuerza, en contra de "las salas se equipan con lo que sobra".
