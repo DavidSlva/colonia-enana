@@ -6434,6 +6434,8 @@ Leído hoy en sus wikis (rimworldwiki.com: "Power", "Short circuit", "Pollution"
 
 **Sucesos raros de la era:** **"La puerta de la fiesta"** (en la fiesta queda abierta la puerta sellada: el aire del barrio baja; la carta nombra quién la abrió), **"El tanque verde"** (las algas enferman con el agua sucia: baja el aire del cuarto), **"El calor que subió"** (el pozo cavado de más), **"Los que nunca vieron el cielo"** (una generación nacida sellada pide subir: social) y **"El agua que no volvió"** (un caño roto: el tanque baja y la tarjeta lo dijo días antes).
 
+**Hecho en 11g (25 de diciembre de 2026; decisión "Fase 11, tramo 11g" de `docs/decisiones.md`):** el cuarto sellado cierra solo sin escaleras, bajo tierra y hasta un barrio (4096 casillas); nace con el aire de afuera (100 en el mapa de hoy; 30 en la roca honda y 0 junto a la brasa, por `HondoHook`); el desmayo es herida leve en calmo, grave en clásico y muerte a aire 0 en desquiciado; la planta se cansa a los 60 días de trabajo; el agua cerrada va en unidades (tanque de 100, bebe 1 por enano y día, repone 10 por tanque de agua viva a 6 casillas); las pruebas del paso son 60 días de agua cerrada y 10 días de aire propio. **Huecos que esperan:** la luz de los tanques y el consumo de la planta en la red (11c), el pozo y el sol en el mapa real (6c-3) y su vista (11j).
+
 ### Cadenas con causa de las eras 7 a 9 (11i)
 
 Cada tramo **publica** lo que pasa (`publicarIndustria`, con la señal en el mundo) y 11i arma sucesos y **cadenas**, como 10h. Ejemplos que 11i debe poder contar enteros en su "¿Por qué?":

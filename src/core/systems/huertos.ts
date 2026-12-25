@@ -1851,3 +1851,13 @@ export function installHuertos(sim: Sim, st: SystemsState): Huertos {
 function surcos(sim: Sim, pct: number): number {
   return tieneForma(sim, "surcos") ? Math.floor((pct * EFECTO_FORMA.cosechaPct) / 100) : pct;
 }
+
+/**
+ * Fase 11, tramo 11g (src/core/sellado): los tanques de cultivo como bancales cerrados. Su comida del día (con la ley
+ * del mínimo de su tarjeta) suma a lo que se espera de los huertos, envolviendo `foodPerDay` en la instancia. Sin
+ * tanques no se llama.
+ */
+export function ponerTanques(h: Huertos, comidaDia: () => number): void {
+  const antes = h.foodPerDay.bind(h);
+  h.foodPerDay = (season: number, withFallow = false, cared: Cuidado = true) => antes(season, withFallow, cared) + comidaDia();
+}

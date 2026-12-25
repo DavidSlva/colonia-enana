@@ -81,6 +81,8 @@ export const enum Mark {
   Carga = 28,
   /** Fase 11, tramo 11a (src/core/vapor): la línea de vapor que espera su trabajo (MARCA_INDUSTRIA.lineaVapor). */
   LineaVapor = 30,
+  /** Fase 11, tramo 11g (src/core/sellado): la puerta sellada que espera su trabajo (MARCA_INDUSTRIA.sello). */
+  Sello = 33,
 }
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */

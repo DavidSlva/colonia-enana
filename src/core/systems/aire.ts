@@ -218,7 +218,8 @@ export class Aire {
       plane = W * H;
     const z = Math.floor(pos / plane);
     this.abierta = new Set();
-    if (z === 0 || pos < 0 || pos >= m.size || !m.walkable(pos)) return null;
+    const sello = puertasSelladas.get(this); // 11g: la puerta sellada cerrada no deja pasar el humo
+    if (z === 0 || pos < 0 || pos >= m.size || !m.walkable(pos) || sello?.(pos)) return null;
     const seen = new Set<number>([pos]);
     const q = [pos];
     for (let h = 0; h < q.length; h++) {
@@ -227,7 +228,7 @@ export class Aire {
         y = Math.floor((t % plane) / W);
       const nb = [x > 0 ? t - 1 : -1, x < W - 1 ? t + 1 : -1, y > 0 ? t - W : -1, y < H - 1 ? t + W : -1];
       for (const j of nb) {
-        if (j < 0 || seen.has(j) || !m.walkable(j)) continue;
+        if (j < 0 || seen.has(j) || !m.walkable(j) || sello?.(j)) continue;
         seen.add(j);
         q.push(j);
         if (q.length > BOLSA_MAX) {
@@ -680,4 +681,16 @@ export function installAire(sim: Sim, st: SystemsState): Aire {
   sim.addSystem({ name: "aire", period: TICKS_PER_DAY, offset: 611, run: () => ai.dia() });
   sim.saveHooks.set(AIRE_BLOB, () => ai.serialize());
   return ai;
+}
+
+// Fase 11, tramo 11g (src/core/sellado): el cuarto sellado como bolsa que no se mezcla. Las puertas selladas cerradas
+// cortan el relleno del cuarto (el humo no sale por ellas); sin el tramo no hay puertas y todo es como antes.
+const puertasSelladas = new WeakMap<Aire, (i: number) => boolean>();
+export function sellarBolsas(ai: Aire, esPuerta: (i: number) => boolean): void {
+  puertasSelladas.set(ai, esPuerta);
+  olvidarBolsas(ai);
+}
+/** Las puertas cambiaron sin que cambie el mapa: los cuartos se rehacen en la próxima mirada. */
+export function olvidarBolsas(ai: Aire): void {
+  (ai as unknown as { cacheVer: number }).cacheVer = -1;
 }
