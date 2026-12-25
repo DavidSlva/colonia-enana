@@ -324,6 +324,8 @@ interface SavedElab {
   pruebaNo?: number[][];
   /** Fase 9, tramo 9c (dentro del FORMAT 4, opcional): [nivel de la reserva de armas, armar a todos]; falta = [1, 0]. */
   arm?: number[];
+  /** Ranuras libres entre piezas vivas: cuántas filas de `p` van antes de cada una (solo si hay; guardar y seguir). */
+  lib?: number[];
   /** FORMAT 4 (E5 a E8): el estado de los oficios (EstadoOficios.toJSON) y las esperas de la carta de piedra buena. */
   of?: number[];
   ofNo?: number[][];
@@ -2915,9 +2917,14 @@ export class Elaboracion {
   serialize(): ArrayBuffer {
     const p: number[][] = [];
     const px: number[][] = [];
+    const lib: number[] = [];
     const idx = new Int32Array(Math.max(1, this.n)).fill(-1);
     for (let k = 0; k < this.n; k++) {
-      if (this.flags[k] & FL_LIBRE) continue;
+      if (this.flags[k] & FL_LIBRE) {
+        // La ranura libre se guarda: la próxima pieza nueva la ocupa, y sin ella iría al final (otro orden al seguir).
+        lib.push(p.length);
+        continue;
+      }
       idx[k] = p.length;
       const row = [this.forma[k], this.mat[k], this.grado[k], this.flags[k], this.dur[k], this.max[k], this.atadas[k], this.autor[k], this.tick[k], this.holder[k], this.herrG[k]];
       for (let j = 0; j < NUM_PTS; j++) row.push(this.pts[k * NUM_PTS + j]);
@@ -2978,6 +2985,7 @@ export class Elaboracion {
       dotacion: this.dotacion,
       // Fase 9, tramo 9c: solo si no es lo de siempre (una partida sin armas guarda lo mismo que antes).
       ...(this.nivelArmas !== 1 || this.armarTodos ? { arm: [this.nivelArmas, this.armarTodos ? 1 : 0] } : {}),
+      ...(lib.length ? { lib } : {}),
     } as SavedElab;
     const u8 = new TextEncoder().encode(JSON.stringify(o));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -2986,11 +2994,23 @@ export class Elaboracion {
   restore(o: SavedElab): void {
     const ag = this.sim.agents;
     this.ensureAgents(Math.max(ag.capacity, o.oficio.length));
-    this.grow(o.p.length);
-    this.n = 0;
     const int = (x: unknown, d = 0) => (typeof x === "number" && Number.isFinite(x) ? Math.trunc(x) : d);
+    const lib = (o.lib ?? []).map((x) => int(x, -1)).filter((x) => x >= 0 && x <= o.p.length).sort((x, y) => x - y);
+    this.grow(o.p.length + lib.length);
+    this.n = 0;
+    let li = 0;
+    const libres = (fila: number) => {
+      for (; li < lib.length && lib[li] <= fila; li++) {
+        const k = this.n++;
+        this.flags[k] = FL_LIBRE;
+        this.holder[k] = -1;
+        this.sitio[k] = -1;
+        this.nid[k] = 0;
+      }
+    };
     const deFila = new Int32Array(Math.max(1, o.p.length)).fill(-1);
     for (let fila = 0; fila < o.p.length; fila++) {
+      libres(fila);
       const r = o.p[fila];
       // FORMAT 1 guardaba seis puntos; el 2, siete; el 3, ocho (lo que falta cuenta 0).
       if (!Array.isArray(r) || r.length < 11 + 6) continue;
@@ -3026,6 +3046,8 @@ export class Elaboracion {
         hu[h] = k;
       } else this.holder[k] = -1;
     }
+    libres(o.p.length);
+    while (this.n > 0 && this.flags[this.n - 1] & FL_LIBRE) this.n--;
     // Los huecos del cinto y del cuerpo se guardan aparte (índices de fila): mandan sobre el holder.
     const ponerHueco = (arr: number[] | undefined, hu: Int32Array) =>
       (arr ?? []).forEach((fila, a) => {
@@ -3141,7 +3163,7 @@ export function parseElabBlob(buf: ArrayBuffer): SavedElab {
   const arr = (v: unknown) => (Array.isArray(v) ? (v as number[]) : []);
   const opt = <T>(v: unknown): T | undefined => (v === undefined ? undefined : (v as T));
   return {
-    ...(o.v === ELAB_FORMAT ? { of: opt<number[]>(o.of), ofNo: opt<number[][]>(o.ofNo), arm: opt<number[]>(o.arm) } : {}),
+    ...(o.v === ELAB_FORMAT ? { of: opt<number[]>(o.of), ofNo: opt<number[][]>(o.ofNo), arm: opt<number[]>(o.arm), lib: opt<number[]>(o.lib) } : {}),
     ...(o.v === ELAB_FORMAT || o.v === 3
       ? {
           mano: opt<number[][]>(o.mano), manoDias: opt<number[][]>(o.manoDias), obrasN: opt<number>(o.obrasN),

@@ -206,7 +206,7 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
     },
   },
   grandes: {
-    claves: ["f", "g", "nv", "nac", "of", "li", "ra", "caz", "mu", "hm", "lm", "rn", "en", "ca"],
+    claves: ["f", "g", "nv", "nac", "of", "li", "ra", "caz", "mu", "lt", "hm", "lm", "rn", "en", "ca"],
     f: (r, o) => {
       // La Grande en el mapa: [grande, casilla, boca, hasta, meta, cosas, golpes, cd, refugio, sale, atacada, meta del
       // camino, ...camino casilla por casilla].
@@ -220,6 +220,8 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       const caz = o.caz as unknown[];
       if (Array.isArray(caz)) for (let k = 1; k < caz.length; k += 2) caz[k] = r.i(caz[k]);
       r.lista(o.mu);
+      // Las hogueras encendidas medidas hoy (casillas; solo si hay alguna).
+      if (Array.isArray(o.lt)) r.lista(o.lt);
       // Lugares de muerte: la casilla es del mapa de su ciudad (solo se renumera la de esta).
       for (const l of (o.lm as unknown[][]) ?? []) if (Array.isArray(l) && l[2] === r.ciudad) l[3] = r.i(l[3]);
     },
@@ -250,7 +252,7 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       "v", "p", "oficio", "usa", "demanda", "usado", "vasijas", "lotes", "tiestos", "nivel", "hitos", "faltaDias", "vaciaDias", "vaciaDicha", "rarasDichas",
       "fosaHasta", "diaAviso", "px", "cinto", "ropa", "odre", "cost", "nombres", "nextNid", "cuerda", "pozales", "encargos", "bancoCard", "bancoNo", "bancoSi",
       "sinBanco", "primeros", "mano", "manoDias", "obrasN", "apr", "aprCard", "aprPar", "aprNo", "mtros", "prueba", "pruebaNo", "of", "ofNo", "lascas",
-      "humedoDia", "abrigoDia", "dotacion", "arm",
+      "humedoDia", "abrigoDia", "dotacion", "arm", "lib",
     ],
     f: (r, o) => {
       r.filas(o.px, [0]);
