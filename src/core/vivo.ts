@@ -360,3 +360,25 @@ export function liveRestore(sim: Sim, parsed?: Map<string, ObjVal>): boolean {
   if (reg) for (const e of reg.values()) e.after?.();
   return true;
 }
+
+/**
+ * Fase 6c-3, tajada 3 ("tomar tierra", marco/remapeo.ts): el bloque "vivo" como árbol de objetos planos (por nombre),
+ * para renumerar sus casillas, y de vuelta a bytes. Leer y escribir sin cambiar nada da los mismos bytes.
+ */
+export function liveTree(buf: ArrayBuffer): Map<string, Record<string, unknown>> {
+  const out = new Map<string, Record<string, unknown>>();
+  for (const [k, v] of parseLiveBlob(buf)) out.set(k, materialize(v) as Record<string, unknown>);
+  return out;
+}
+
+export function liveTreeBytes(tree: Map<string, Record<string, unknown>>): ArrayBuffer {
+  const w = new Writer();
+  w.u32(LIVE_MAGIC);
+  w.u32(LIVE_VERSION);
+  w.u32(tree.size);
+  for (const [n, o] of tree) {
+    w.str(n);
+    writeObject(w, o, n, {});
+  }
+  return w.buf.slice(0, w.o).buffer;
+}

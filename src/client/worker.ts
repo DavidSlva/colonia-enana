@@ -71,7 +71,7 @@ import { TILE_INFO } from "../core/map";
 import { Geology } from "../core/world";
 import { comercioOf } from "../core/comercio";
 import type { PathFinder } from "../core/path";
-import type { PlacePressure, TileMsg, DeepInfo, DangerInfo, VisitorCamp, PersonMsg } from "../core/protocol";
+import type { PlacePressure, TileMsg, DeepInfo, DangerInfo, VisitorCamp, PersonMsg, TierraVista } from "../core/protocol";
 import { TresEstado, tresFoto } from "./tres-worker";
 import { relacionLabel } from "../content/mundo";
 import { saberOf } from "../core/saber";
@@ -79,6 +79,8 @@ import { SaberEraFeed, candidatesOf, personSaberesOf } from "./saber-data";
 import { crisisOptionNotes } from "./crisis-notes";
 import { erasOf } from "../core/eras";
 import { ciudadesOf, irA, alAlba, puedeIr } from "../core/ciudades";
+import { marcoOf } from "../core/marco";
+import { MARCO_TXT } from "../content/marco";
 import { armarPueblo } from "./pueblo-demo";
 import { armarIndependencia } from "./independencia-demo";
 import { armarMercado } from "./mercado-demo";
@@ -599,11 +601,40 @@ function caidaFin(s: Sim): Caida | null {
   return s.agents.alive <= 0 && worldOf(s) ? caidaDe(s) : null;
 }
 
+/**
+ * Fase 6c-3, tajada 3 ("tomar tierra"): al alba con la franja medida, la partida renace en el mapa ancho (como ir a otra
+ * ciudad: la pantalla la recibe como una carga). Si algo de lo guardado todavía no se sabe renumerar, sigue como está.
+ */
+function renacerTierra(s: Sim): boolean {
+  const mk = marcoOf(s);
+  if (!mk?.debeRenacer()) return false;
+  const t0 = performance.now();
+  let r: ReturnType<typeof mk.renacer> = null;
+  try {
+    r = mk.renacer((b) => registerSystems(b));
+  } catch (err) {
+    diag.anotar("error", "marco", `No se pudo tomar la tierra: ${err instanceof Error ? err.message : String(err)}`, cuando());
+  }
+  if (!r) return false;
+  start(r.sim, r.pf);
+  diag.anotar("info", "marco", `Tierra tomada: ${r.sim.map.w}×${r.sim.map.h}×${r.sim.map.d} en ${Math.round(performance.now() - t0)} ms`, cuando());
+  post({ type: "loaded", tag: "ciudad" });
+  return true;
+}
+
+/** Lo que el panel 🏘 Pueblo muestra de la tierra (6c-3, tajada 3), o undefined sin marco. */
+function tierraVista(s: Sim): TierraVista | undefined {
+  const mk = marcoOf(s);
+  if (!mk) return undefined;
+  return { w: s.map.w, h: s.map.h, este: mk.porQueNo("este"), sur: mk.porQueNo("sur"), pct: mk.franja ? mk.avance() : -1 };
+}
+
 /** Un tick y la pausa automática (EXP-03). Devuelve true si la simulación quedó en pausa. */
 function stepAndCheck(): boolean {
   const s = sim!;
   const e0 = s.events.length;
   s.step();
+  if (renacerTierra(s)) return true;
   const fresh = s.events.length >= e0 ? s.events.slice(e0) : s.events.slice();
   let newCards: EventCard[] | null = null;
   for (const c of s.cards)
@@ -815,21 +846,21 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       }
       break;
     case "pueblo":
-      post({ type: "pueblo", view: sim ? (ciudadesOf(sim)?.view() ?? null) : null });
+      post({ type: "pueblo", view: sim ? (ciudadesOf(sim)?.view() ?? null) : null, tierra: sim ? tierraVista(sim) : undefined });
       break;
     case "ciudad_exp":
       // Fase 7b: la carta de la expedición (lo valida src/core/ciudades).
       if (!sim || !Number.isInteger(msg.x) || !Number.isInteger(msg.y)) break;
       sim.apply({ type: "ciudad", act: "expedicion", x: msg.x, y: msg.y });
       afterCommand();
-      post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null });
+      post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null, tierra: tierraVista(sim) });
       break;
     case "ciudad_orden":
       // Fase 7b, tramo 2: envíos, mudanzas y perillas (las valida src/core/ciudades; la expedición va por ciudad_exp).
       if (!sim || msg.cmd?.type !== "ciudad" || msg.cmd.act === "expedicion") break;
       sim.apply(msg.cmd);
       afterCommand();
-      post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null });
+      post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null, tierra: tierraVista(sim) });
       break;
     case "ciudad_ir": {
       // Fase 7b: ir a mirar otra ciudad. Lo que queda del día corre de golpe (el reloj de la otra salta días enteros).
@@ -848,11 +879,24 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         start(r.sim, r.pf);
         diag.anotar("info", "ciudades", `De ${from} a ${ciudadesOf(r.sim)!.entry(msg.id)!.nombre} en ${Math.round(performance.now() - t0)} ms`, cuando());
         post({ type: "loaded", tag: "ciudad" });
-        post({ type: "pueblo", view: ciudadesOf(r.sim)?.view() ?? null });
+        post({ type: "pueblo", view: ciudadesOf(r.sim)?.view() ?? null, tierra: tierraVista(r.sim) });
       } catch (err) {
         diag.anotar("error", "ciudades", `No se pudo ir a la otra ciudad: ${err instanceof Error ? err.message : String(err)}`, cuando());
         post({ type: "error", message: err instanceof Error ? err.message : String(err), tag: "ciudad" });
       }
+      break;
+    }
+    case "tierra": {
+      // Fase 6c-3, tajada 3: tomar una franja al este o al sur (si no se puede, la causa va a la pantalla).
+      if (!sim || (msg.lado !== "este" && msg.lado !== "sur")) break;
+      const no = marcoOf(sim)?.porQueNo(msg.lado) ?? MARCO_TXT.tierraSin;
+      if (no) {
+        post({ type: "error", message: no, tag: "tierra" });
+        break;
+      }
+      sim.apply({ type: "tierra", lado: msg.lado });
+      afterCommand();
+      post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null, tierra: tierraVista(sim) });
       break;
     }
     case "pause":
@@ -1249,7 +1293,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         const again = loadSim(saveSim(d));
         start(again);
         post({ type: "loaded", tag: "ciudad" });
-        post({ type: "pueblo", view: ciudadesOf(again)?.view() ?? null });
+        post({ type: "pueblo", view: ciudadesOf(again)?.view() ?? null, tierra: tierraVista(again) });
       } catch (err) {
         post({ type: "error", message: err instanceof Error ? err.message : String(err) });
       }
