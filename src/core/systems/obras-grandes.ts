@@ -639,28 +639,38 @@ export class ObrasGrandes {
     }
     const piso: number[] = [];
     const visto = new Set<number>();
+    // La búsqueda por nivel en arreglos que se reusan (COSTO-02): `marca[local] === gen` es "ya visto" y `padre[local]`
+    // su padre; la cola es la de siempre, en el mismo orden. Antes eran un Map y un Set nuevos por nivel (~8 ms).
+    const bfs = this.bfsNivel(plane);
+    const { padre, marca, cola } = bfs;
     for (const [z, src] of [...fuentes].sort((a, b) => a[0] - b[0])) {
       const quiere = new Set(destinos.get(z) ?? []);
-      const padre = new Map<number, number>([[src, -1]]);
-      const cola = [src];
+      const base = z * plane;
+      const gen = ++bfs.gen;
+      const visto0 = (v: number) => v >= base && v < base + plane && marca[v - base] === gen;
+      marca[src - base] = gen;
+      padre[src - base] = -1;
+      cola[0] = src;
+      let nc = 1;
       let agua = z === 0 ? -1 : -2;
-      for (let h = 0; h < cola.length && padre.size < CAMINO_BUSCA; h++) {
+      for (let h = 0; h < nc && nc < CAMINO_BUSCA; h++) {
         const i = cola[h];
         const x = i % W,
           y = Math.floor((i % plane) / W);
-        const vec = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < m.h - 1 ? i + W : -1];
-        for (const v of vec) {
-          if (v < 0 || padre.has(v)) continue;
+        for (let d = 0; d < 4; d++) {
+          const v = d === 0 ? (x > 0 ? i - 1 : -1) : d === 1 ? (x < W - 1 ? i + 1 : -1) : d === 2 ? (y > 0 ? i - W : -1) : y < m.h - 1 ? i + W : -1;
+          if (v < 0 || marca[v - base] === gen) continue;
           if (agua === -1 && m.tiles[v] === Tile.Water) agua = i;
           if (!m.walkable(v)) continue;
-          padre.set(v, i);
-          cola.push(v);
+          marca[v - base] = gen;
+          padre[v - base] = i;
+          cola[nc++] = v;
         }
       }
-      const fines = [...quiere].filter((q) => padre.has(q));
+      const fines = [...quiere].filter(visto0);
       if (agua >= 0) fines.push(agua);
       for (const fin of fines) {
-        for (let c = fin, n = 0; c >= 0 && n < CAMINO_LARGO; c = padre.get(c) ?? -1, n++) {
+        for (let c = fin, n = 0; c >= 0 && n < CAMINO_LARGO; c = padre[c - base], n++) {
           if (visto.has(c)) continue;
           visto.add(c);
           if (c === src || co.queSuelo(c) !== null || co.losa(c) || this.porCasilla.has(c) || this.vedada(c) || m.marks[c] !== Mark.None) continue;
@@ -672,6 +682,14 @@ export class ObrasGrandes {
       if (piso.length >= CAMINO_MAX) break;
     }
     return piso.length >= CAMINO_MIN ? { piso, paredes: [] } : null;
+  }
+
+  /** Los arreglos de la búsqueda de caminos (un nivel), reusados entre llamadas; `gen` vuelve a 0 al agrandarlos. */
+  private bfs: { padre: Int32Array; marca: Uint32Array; cola: Int32Array; gen: number } | null = null;
+  private bfsNivel(plane: number) {
+    if (!this.bfs || this.bfs.marca.length < plane || this.bfs.gen > 0xfffffff0)
+      this.bfs = { padre: new Int32Array(plane), marca: new Uint32Array(plane), cola: new Int32Array(Math.min(plane, CAMINO_BUSCA + 4)), gen: 0 };
+    return this.bfs;
   }
 
   /** Una casa de 5 × 5 cerca de la hoguera de arriba: 16 de muro menos la puerta (hacia el fuego) y 9 de losas. */
@@ -1008,18 +1026,26 @@ export class ObrasGrandes {
   /** Abre la próxima obra si hay cupo: la elegida primero, luego las otras de la carta, luego el catálogo. */
   private abrir(): void {
     if (!this.activo() || this.parada() || this.estacion < 0 || this.carta || this.obras.length >= this.cupo()) return;
-    const cands = this.candidatas();
-    if (!cands.length) return;
+    // Las que entran hoy (sin mirar el sitio), en el orden de siempre. El sitio (lo caro: la búsqueda de caminos, los
+    // anillos de la casa…) se busca recién al llegar a cada una y una sola vez (COSTO-02): elige la misma obra y el
+    // mismo sitio que filtrar todas por sitio y luego ordenar, porque buscar un sitio no cambia nada.
+    const ents = OBRAS_GRANDES.filter((d) => !d.soloPedida && this.entra(d));
+    if (!ents.length) return;
     const orden = (d: ObraGrandeDef) => (d.id === this.elegida ? 0 : 1);
     // Después de la elegida, la que menos veces hicieron (así se renuevan: la plaza, las casas, el muro, el templo…).
     const veces = (d: ObraGrandeDef) => this.cuantas.get(d.id) ?? 0;
-    cands.sort((a, b) => orden(a) - orden(b) || veces(a) - veces(b) || OBRAS_GRANDES.indexOf(a) - OBRAS_GRANDES.indexOf(b));
+    ents.sort((a, b) => orden(a) - orden(b) || veces(a) - veces(b) || OBRAS_GRANDES.indexOf(a) - OBRAS_GRANDES.indexOf(b));
+    const sitios = new Map<ObraGrandeDef, Sitio | null>();
+    const sitioDe = (d: ObraGrandeDef): Sitio | null => {
+      if (!sitios.has(d)) sitios.set(d, SITIOS[d.sitio](this, d));
+      return sitios.get(d)!;
+    };
     // No dos de la misma a la vez si hay otra que cabe (la elegida, sí: va primero).
     const abiertas = new Set(this.obras.map((o) => o.def));
-    const d = cands.find((x) => !abiertas.has(x.id)) ?? (abiertas.has(this.elegida) ? null : cands[0]);
+    let d = ents.find((x) => !abiertas.has(x.id) && sitioDe(x) !== null) ?? null;
+    if (!d && !abiertas.has(this.elegida)) d = ents.find((x) => sitioDe(x) !== null) ?? null;
     if (!d) return;
-    const sitio = SITIOS[d.sitio](this, d);
-    if (!sitio) return;
+    const sitio = sitioDe(d)!;
     this.abrirObra(d, sitio, this.quienes(d).quien);
   }
 
