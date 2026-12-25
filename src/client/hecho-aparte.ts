@@ -310,6 +310,30 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
       ctx.fillStyle = "rgba(255, 240, 180, 0.8)";
       ctx.fillRect(px + 9 * u, py + 4.5 * u, u * 0.8, u * 0.8);
     }
+  } else if (tipo === 46) {
+    // Salas equipadas (systems/salas.ts): la mesa, el banco y la lámpara de piedra (n = tinte × 256 + forma × 8 + grado).
+    const f = (n >> 3) & 31, g = n & 7;
+    ctx.fillStyle = "#a8a296";
+    if (f === 26) {
+      ctx.fillRect(px + 5 * u, py + 4 * u, 2 * u, 6.5 * u);
+      ctx.fillRect(px + 3.5 * u, py + 3 * u, 5 * u, 1.5 * u);
+      ctx.fillStyle = (Math.floor(time / 220) & 1) ? "#ffc060" : "#ff9a3a";
+      ctx.fillRect(px + 5.2 * u, py + 1.4 * u, 1.6 * u, 1.6 * u);
+    } else if (f === 11) {
+      ctx.fillRect(px + 1 * u, py + 4.5 * u, 10 * u, 2 * u);
+      ctx.fillStyle = "#7a746a";
+      ctx.fillRect(px + 2 * u, py + 6.5 * u, 2 * u, 4 * u);
+      ctx.fillRect(px + 8 * u, py + 6.5 * u, 2 * u, 4 * u);
+    } else {
+      ctx.fillRect(px + 2 * u, py + 6.5 * u, 8 * u, 1.5 * u);
+      ctx.fillStyle = "#7a746a";
+      ctx.fillRect(px + 2.5 * u, py + 8 * u, 1.5 * u, 2.5 * u);
+      ctx.fillRect(px + 8 * u, py + 8 * u, 1.5 * u, 2.5 * u);
+    }
+    if (g >= 3) {
+      ctx.fillStyle = "rgba(255, 240, 180, 0.8)";
+      ctx.fillRect(px + 9.5 * u, py + 4 * u, u * 0.8, u * 0.8);
+    }
   } else if (tipo === 17) {
     // Arreglos f7 (ficha G31): la manta de tela doblada a los pies del jergón, con una franja y el motivo de la cultura.
     ctx.fillStyle = TELA;

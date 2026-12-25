@@ -771,6 +771,15 @@ export class People implements PeopleAPI {
     this.addThoughtIdx(id, t, otherId !== undefined && this.valid(otherId) ? otherId : -1, 0);
   }
 
+  /** Salas equipadas (2026-12-25): el pensamiento `thought` de `id` vence ya (cuenta solo la mejor sala del día). */
+  olvidarThought(id: number, thought: string): void {
+    const t = THOUGHT_INDEX.get(thought);
+    if (t === undefined || !this.valid(id)) return;
+    const tick = this.sim.tick;
+    const base = id * MAX_THOUGHTS;
+    for (let k = 0; k < MAX_THOUGHTS; k++) if (this.thT[base + k] === t + 1 && this.thUntil[base + k] > tick) this.thUntil[base + k] = tick;
+  }
+
   private thought(id: number, thought: ThoughtId, other = -1, extra = 0): void {
     this.addThoughtIdx(id, T(thought), other, extra);
   }

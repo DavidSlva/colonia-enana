@@ -72,6 +72,7 @@ import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
 import { installAutonomia } from "./autonomia";
 import { installPuestos } from "./puestos";
 import { installObrasGrandes } from "./obras-grandes";
+import { installSalas } from "./salas";
 import { installOcurrencias } from "./ocurrencias";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
@@ -215,6 +216,8 @@ export interface RegisterOptions {
   puestos?: false;
   /** Autonomía, tramo 6 (obras-grandes.ts): la obra larga desde "Hacen mucho". `false` la apaga. */
   obrasGrandes?: false;
+  /** Salas equipadas, parte 1 (systems/salas.ts): el comedor con mesa y el confort. false lo apaga. */
+  salas?: false;
   /** false: sin el marco de la 6c-3 (src/core/marco): el mapa no crece hacia abajo. */
   marco?: false;
   /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
@@ -429,6 +432,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Autonomía, tramo 6 (obras-grandes.ts): el motor de obras (la obra larga; Máxima libertad, el tramo 7). Después de
   // la cava, construir y la autonomía (envuelve sus trabajos y ganchos). `{ obrasGrandes: false }` lo apaga.
   if (opts.autonomia !== false && opts.obrasGrandes !== false && opts.cava !== false) installObrasGrandes(sim, st);
+  if (opts.salas !== false && opts.cava !== false) installSalas(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

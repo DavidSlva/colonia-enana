@@ -140,6 +140,16 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       r.filas(o.ob, [], [6, 7, 13, 16, 17, 21], 23, "ob");
     },
   },
+  // Salas equipadas, parte 1 (systems/salas.ts): las piezas puestas [id, sala, forma, material, grado, escalón, autor,
+  // día, casilla] y lo que está en marcha [k, sala, forma, casilla, cambia, desde, material, grado, escalón, autor, día].
+  // ok, no, cam y me son salas, ticks, estaciones y personas; ca es [carta, sala]; es, un tick.
+  salas: {
+    claves: ["v", "n", "h", "pz", "tr", "ok", "no", "cam", "me", "ca", "es"],
+    f: (r, o) => {
+      r.filas(o.pz, [8], [], 9, "pz");
+      r.filas(o.tr, [3], [], 11, "tr");
+    },
+  },
   // De quién es cada marca (autonomía, tramo 1; `GameMap.deSistema`, sim.ts): las casillas marcadas por un sistema, en
   // orden. Renumerar conserva el orden (z, y, x), y al leerlo es un conjunto.
   marcas: {
