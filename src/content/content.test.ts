@@ -143,6 +143,14 @@ describe("contenido: eventos de la era 1", () => {
         if (pv.texto) errs.push(...lengthError(pv.texto, LIMITES.texto, `${w} texto (primera vez)`), ...variableErrors(pv.texto, roles, `${w} texto 1.ª`));
         if (pv.cronica) errs.push(...lengthError(pv.cronica, LIMITES.cronica, `${w} crónica (primera vez)`), ...variableErrors(pv.cronica, roles, `${w} crónica 1.ª`));
       }
+      const sf = e.sinFuego;
+      if (sf) {
+        for (const [k, t, lim] of [["título", sf.titulo, LIMITES.titulo], ["texto", sf.texto, LIMITES.texto], ["causa", sf.causa, LIMITES.causa], ["crónica", sf.cronica, LIMITES.cronica]] as const)
+          if (t) {
+            errs.push(...lengthError(t, lim, `${w} ${k} (sin fuego)`), ...variableErrors(t, roles, `${w} ${k} sin fuego`));
+            if (/fuego|hoguera|humo|brasa/i.test(t.replace("No había fuego", ""))) errs.push(`${w}: el texto sin fuego habla de fuego: «${t}»`);
+          }
+      }
       // Lo que se repite no dice "primera": eso va en primeraVez (REV-P2).
       if (e.enfriamiento > 0 && !e.condiciones.some((c) => "noOcurrio" in c && c.dias === undefined && c.noOcurrio === e.id))
         for (const t of [e.titulo, e.texto, e.cronica]) if (/\bprimer[ao]?\b/i.test(t) && !/primero/i.test(t)) errs.push(`${w}: dice «primera» y se repite: «${t}»`);

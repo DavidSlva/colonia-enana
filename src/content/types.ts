@@ -273,6 +273,11 @@ export interface EventoPlantilla {
    * los de siempre, que no deben decir "primera". Lo que falte, igual que siempre.
    */
   primeraVez?: { titulo?: string; texto?: string; cronica?: string };
+  /**
+   * Textos para cuando la colonia no tiene ninguna hoguera encendida (cimiento 16: el texto no habla de un fuego que no
+   * existe). Lo que falte, igual que siempre. `primeraVez` manda sobre esto.
+   */
+  sinFuego?: { titulo?: string; texto?: string; causa?: string; cronica?: string };
 }
 
 // ---------------------------------------------------------------------------------------------

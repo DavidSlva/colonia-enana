@@ -524,9 +524,12 @@ export class Director {
     const now = ctx.tick;
     // "Primeras veces" (la primera figura, la primera canción): su texto propio solo la primera vez.
     const pv = !st.lastFired.has(t.id) ? t.primeraVez : undefined;
-    const titulo = pv?.titulo ?? t.titulo;
-    const texto = pv?.texto ?? t.texto;
-    const cronica = pv?.cronica ?? t.cronica;
+    // Sin hoguera encendida, el texto que no habla de fuego (cimiento 16).
+    const sf = t.sinFuego && !ctx.hooks.litHearth?.() ? t.sinFuego : undefined;
+    const titulo = pv?.titulo ?? sf?.titulo ?? t.titulo;
+    const texto = pv?.texto ?? sf?.texto ?? t.texto;
+    const cronica = pv?.cronica ?? sf?.cronica ?? t.cronica;
+    const causa = sf?.causa ?? t.causa;
     const vars = baseVars(ctx, actors);
     ctx.lore?.cardVars(t, actors, vars);
     const run = { actors, vars, rng: this.rng };
@@ -547,9 +550,9 @@ export class Director {
       options: t.opciones ? optIdx.map((k) => fill(t.opciones![k].texto)) : [],
       personId: actors[0] >= 0 ? actors[0] : undefined,
       gravity: t.gravedad,
-      cause: fill(t.causa),
+      cause: fill(causa),
       // Historia entre dos: con dos actores, la cita real de lo que pasó entre ellos va después de la causa.
-      ...(actors.length >= 2 && actors[0] >= 0 && actors[1] >= 0 ? conCita(sim, actors[0], actors[1], fill(t.causa), undefined, false) : {}),
+      ...(actors.length >= 2 && actors[0] >= 0 && actors[1] >= 0 ? conCita(sim, actors[0], actors[1], fill(causa), undefined, false) : {}),
       source: t.id,
       spiritId: this.spiritOf(t, vars),
       optionEffects: t.opciones ? meterEffects(t, optIdx) : undefined,
