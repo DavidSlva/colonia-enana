@@ -27,7 +27,7 @@ export type Metrica =
   | "escaleras"
   | "profundidad_max" // nivel z más hondo que la colonia alcanzó (0 = superficie)
   | "casillas_excavadas" // casillas excavadas bajo tierra desde el inicio
-  | "sala_mayor" // casillas abiertas de la sala más grande bajo tierra (para derrumbes)
+  | "sala_mayor" // casillas abiertas de la sala más grande bajo tierra (las columnas no la parten; los derrumbes miran vano_mayor)
   | "agua_expuesta" // casillas excavadas junto a agua
   | "animo_medio" // -100..100
   | "animo_min" // ánimo del colono más triste
@@ -44,7 +44,8 @@ export type Metrica =
   | "lugar_libre" // enanos que todavía caben según lo excavado (cupo de lugar − población)
   | "sin_pareja" // adultos jóvenes sin pareja que no tienen en la colonia con quién formar familia
   | "familias_posibles" // parejas en edad fértil + parejas que podrían formarse entre solteros en edad fértil
-  | "faltan_familias"; // sin_pareja + lo que le falta a familias_posibles para llegar a 2 (gente que haría crecer la colonia)
+  | "faltan_familias" // sin_pareja + lo que le falta a familias_posibles para llegar a 2 (gente que haría crecer la colonia)
+  | "vano_mayor"; // casillas del mayor vano sin apoyo bajo tierra: suelo a más de 2 pasos de roca, muro o columna (derrumbes)
 
 export type Op = "<" | "<=" | ">" | ">=" | "==";
 

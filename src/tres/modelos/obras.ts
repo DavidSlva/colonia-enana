@@ -1,7 +1,8 @@
 /**
  * Vista 3D, modelos: las obras solas (`Snapshot.obras`, de a cuatro: x, y, forma, estado; systems/obras.ts) y las
  * casillas "No aquí" (`Snapshot.noObras`). Formas: 0 hueco cavado, 1 jergón del corro, 2 jergón de rincón o nicho,
- * 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado; 9 hoguera propuesta. Estado 0 fantasma, 1 en
+ * 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado; 9 hoguera propuesta; 10 columna que la cava va a
+ * levantar (el fuste fantasma). Estado 0 fantasma, 1 en
  * obra, 2 hecha. Lo que todavía no está va al 40 % (material fantasma) con un contorno de puntos color hueso, más
  * tupido si ya trabajan, y la chispa de "obra sola" que flota en la esquina; el hueco por cavar es la sombra del hueco.
  * "No aquí": una lámina ocre rayada, muy tenue, sobre el piso.
@@ -60,6 +61,11 @@ const J = juego(6, 512, {
   llamaF: [(k) => k.cono(0.12, 0.34, 0xff9a3c, { y: 0.05, ao: false, vari: 0 }), { mat: "fantasma", sombra: false }],
   puntos: [contorno(5), { sombra: false }],
   puntosObra: [contorno(9), { sombra: false }],
+  columnaF: [(k) => {
+    k.cil(0.34, 0.36, 0.1, 0xd8c8a0, { lados: 10 });
+    k.cil(0.3, 0.3, 0.8, 0xd8c8a0, { y: 0.1, lados: 10 });
+    k.cil(0.36, 0.34, 0.1, 0xd8c8a0, { y: 0.9, lados: 10 });
+  }, { mat: "fantasma", sombra: false }],
   chispa: [(k) => k.punta(0.06, 0xefe4c8, { ao: false, vari: 0, s: [0.8, 1.2, 0.8] }), { mat: "brillo", sombra: false }],
   noAqui: [(k) => {
     k.losa(0.98, 0.98, 0xc49646, { y: 0.01, ao: false, vari: 0 });
@@ -74,9 +80,11 @@ const capas = new Capas();
 export function emitirObra(emitir: Emitir, x: number, y: number, Y: number, forma: number, estado: number, t: number): void {
   const X = x + 0.5, Z = y + 0.5;
   const ghost = estado !== 2;
-  const tall = forma === 8, hog = forma === 9, f = forma & 3, roll = !hog && !tall && (forma & 4) !== 0;
+  const col = forma === 10;
+  const tall = forma === 8, hog = forma === 9 || col, f = forma & 3, roll = !hog && !tall && (forma & 4) !== 0;
   const g = (ruidoCasilla(x, y, 21) - 0.5) * 0.3;
-  if (hog) {
+  if (col) emitir(I.columnaF, X, Y, Z, 0);
+  else if (hog) {
     emitir(I.aroF, X, Y, Z, 0);
     emitir(I.llamaF, X, Y, Z, 0, [1, 0.9 + 0.1 * Math.sin(t * 4), 1]);
   } else if (tall) emitir(ghost ? I.talladoF : I.tallado, X, Y, Z, g);

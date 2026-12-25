@@ -61,8 +61,20 @@ function armed(seed = 7, tick = DAY10_SPRING): { sim: Sim; ev: EventsModule; peo
   return { sim, ev, people };
 }
 
+/** La sala del escenario, alargada a 10 × 12 sin pilares: deja un vano sin apoyo de más de 30 casillas. */
+function salaSinColumnas(sim: Sim): void {
+  const m = sim.map;
+  for (let y = 13; y <= 16; y++) for (let x = 5; x <= 14; x++) m.setTile(m.idx(x, y, 1), Tile.Open);
+  const mt = eventsOf(sim)!.ctx.metrics;
+  mt.markDirty();
+  mt.refresh(true);
+}
+
 /** Ajustes por plantilla para que su causa exista. */
 const TWEAKS: Record<string, (sim: Sim) => void> = {
+  // Autonomía, tramo 2 ("Columnas que sostienen"): el derrumbe pide un vano sin apoyo de 30 (vano_mayor), no 30
+  // casillas juntas: la sala del escenario (10 × 8, con agua a un lado) deja 26; se alarga a 10 × 12 (sin pilares).
+  subsuelo_derrumbe: (sim) => salaSinColumnas(sim),
   natural_helada: (sim) => (sim.tick = 3 * TICKS_PER_SEASON + 9 * TICKS_PER_DAY),
   natural_otono_generoso: (sim) => (sim.tick = 2 * TICKS_PER_SEASON + 2 * TICKS_PER_DAY),
   social_reparto_escaso: (sim) => (sim.stock.food = 5),
@@ -283,6 +295,7 @@ describe("contenido: cada evento puede dispararse", () => {
 
   it("el derrumbe tapa parte de la sala mayor, nunca una escalera, y deja heridos fuera de la roca", () => {
     const { sim, ev } = armed();
+    salaSinColumnas(sim); // el derrumbe mira el vano sin apoyo (autonomía, tramo 2)
     const before = colonyMetrics(sim);
     ev.director.trigger("subsuelo_derrumbe");
     const after = colonyMetrics(sim);

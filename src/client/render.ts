@@ -925,14 +925,24 @@ export class Renderer {
     if (!ob || !ob.length) return;
     for (let k = 0; k + 3 < ob.length; k += 4) {
       // Forma (systems/obras.ts, `nivel`): 0 hueco cavado sin jergón, 1 jergón del corro, 2 jergón de rincón o nicho,
-      // 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado; 9 hoguera propuesta.
-      const x = ob[k], y = ob[k + 1], tall = ob[k + 2] === 8, hog = ob[k + 2] === 9, forma = ob[k + 2] & 3, roll = !hog && !tall && (ob[k + 2] & 4) !== 0, estado = ob[k + 3];
+      // 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado; 9 hoguera propuesta; 10 columna de la cava.
+      const col = ob[k + 2] === 10;
+      const x = ob[k], y = ob[k + 1], tall = ob[k + 2] === 8, hog = ob[k + 2] === 9 || col, forma = ob[k + 2] & 3, roll = !hog && !tall && (ob[k + 2] & 4) !== 0, estado = ob[k + 3];
       if (x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
       const px = ox + x * ts, py = oy + y * ts;
       const ghost = estado !== 2;
       ctx.save();
       if (ghost) ctx.globalAlpha = 0.4;
-      if (hog) {
+      if (col) {
+        // Columna que la cava va a levantar (autonomía, tramo 2): el fuste redondo apenas dibujado.
+        ctx.fillStyle = "#b9ab93";
+        ctx.strokeStyle = "#3a3026";
+        ctx.lineWidth = Math.max(1, ts / 16);
+        ctx.beginPath();
+        ctx.arc(px + ts / 2, py + ts / 2, ts * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (hog) {
         // Hoguera propuesta: el anillo de piedras y la llama apenas dibujada (lo que pidieron, todavía no está).
         ctx.fillStyle = "#8d8a84";
         ctx.strokeStyle = "#3a3632";

@@ -329,14 +329,15 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     gravedad: "amenaza",
     eras: E12,
     peso: 3,
-    modPeso: [{ si: [{ m: "sala_mayor", op: ">=", v: 60 }], x: 2 }],
-    condiciones: [{ m: "dia", op: ">=", v: 8 }, { m: "sala_mayor", op: ">=", v: 30 }],
+    modPeso: [{ si: [{ m: "vano_mayor", op: ">=", v: 60 }], x: 2 }],
+    // Autonomía, tramo 2 ("Columnas que sostienen"): el vano sin apoyo, no el suelo junto (las columnas lo parten).
+    condiciones: [{ m: "dia", op: ">=", v: 8 }, { m: "vano_mayor", op: ">=", v: 30 }],
     actores: [{ rol: "a", filtro: { profundidad: 1, disponible: false } }],
     enfriamiento: 10,
     costo: 20,
     titulo: "¡Derrumbe!",
     texto: "Con un crujido largo, el techo de la sala grande se vino abajo. {a.nombre} estaba debajo.",
-    causa: "La sala más grande no tiene columnas; la roca no aguanta tanto vacío.",
+    causa: "Un vano de la sala grande quedó sin columnas ni paredes cerca; la roca no aguanta tanto vacío.",
     efectos: [
       { tipo: "mapa", cambio: "derrumbe", radio: 3 },
       { tipo: "herida", a: "a", gravedad: "grave" },

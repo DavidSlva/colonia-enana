@@ -238,6 +238,7 @@ obra("Hueco por cavar", "fantasma", 0, 0);
 obra("Rincón de tallado", "hecho", 8, 2);
 obra("Rincón de tallado", "fantasma", 8, 0);
 obra("Hoguera propuesta", "fantasma", 9, 0);
+obra("Columna de la cava", "fantasma", 10, 0);
 add(OS, "No aquí", "rayado ocre", "obras", "noObras", (e, x, y) => e.push("noObras", x, y));
 
 // ---------------------------------------------------------------- agua y aire
@@ -303,6 +304,8 @@ add(CO, "Acabado", "losa", "construir", "pulidas bit 2", (e, x, y) => e.push("pu
 add(CO, "Acabado", "suelo pulido", "construir", "pulidas bit 1", (e, x, y) => e.push("pulidas", x, y, 1, 0));
 add(CO, "Acabado", "losa grabada", "construir", "pulidas bit 4", (e, x, y) => e.push("pulidas", x, y, 2 | 4, 5));
 add(CO, "Acabado", "pared pulida y grabada", "construir", "pulidas en pared", (e, x, y) => { e.casilla(x, y, Tile.Rock, 7); e.push("pulidas", x, y, 1 | 4, 0); });
+add(CO, "Acabado", "columna", "construir", "pulidas bit 8", (e, x, y) => { e.casilla(x, y, Tile.Rock, 7); e.push("pulidas", x, y, 8, 7); });
+add(CO, "Acabado", "columna (fantasma)", "construir", "pulidas bit 16", (e, x, y) => e.push("pulidas", x, y, 16, 0));
 
 // ---------------------------------------------------------------- sociedad, plano, rarezas, comercio
 const SO = "Sociedad y comercio";

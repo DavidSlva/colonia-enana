@@ -1,5 +1,5 @@
 /**
- * Textos del menú 🔨 Construir (systems/construir.ts y la pantalla): Demoler, Pulir, Muro, Suelo y Grabar. Propios: ninguno viene de
+ * Textos del menú 🔨 Construir (systems/construir.ts y la pantalla): Demoler, Pulir, Muro, Suelo, Grabar y Columna. Propios: ninguno viene de
  * otro juego. Las causas de lo que no se puede caben en un aviso (≤ 70 letras).
  */
 
@@ -10,6 +10,7 @@ export const COSA = {
   escalera: "la escalera",
   acequia: "la acequia",
   muro: "el muro",
+  columna: "la columna",
   losa: "la losa",
 } as const;
 
@@ -37,6 +38,8 @@ export const CONSTRUIR = {
     sueloPiedra: "No hay piedra para losas: excava roca primero.",
     grabarPulir: "Se graba sobre piedra pulida: púlela antes (✨ Pulir).",
     grabado: "Ya tiene un grabado.",
+    columnaSuelo: "La columna va sobre suelo libre, sin nada encima.",
+    columnaSuelta: "La columna va suelta: con suelo libre alrededor.",
   },
   /** Lo que conviene confirmar antes (habitado o valioso). */
   aviso: {
@@ -45,6 +48,7 @@ export const CONSTRUIR = {
     unicaHoguera: "Es la única hoguera: sin ella no hay luz, calor ni cocina.",
     acequia: (n: number) => `Se quita la acequia entera (${n} ${n === 1 ? "casilla" : "casillas"}).`,
     grabado: "Tiene un grabado: se pierde con la losa.",
+    columna: (n: number) => `Sostiene el techo: sin ella, ${n === 1 ? "una casilla queda" : `${n} casillas quedan`} sin apoyo.`,
   },
   /** Al terminar (el registro). */
   hecho: {
@@ -55,6 +59,8 @@ export const CONSTRUIR = {
     mudo: (quien: string, cosa: string) => `${quien} llevó ${cosa} a otro lugar junto al fuego.`,
     pulio: (quien: string, que: string) => `${quien} pulió ${que}: brilla como agua quieta.`,
     muro: (quien: string, mat: string) => `${quien} levantó un muro de ${mat}.`,
+    columna: (quien: string, mat: string) => `${quien} levantó una columna de ${mat}: el techo ya tiene dónde apoyarse.`,
+    columnaNo: "No levantaron la columna: ya no quedaba suelta, con suelo libre alrededor.",
     faltoMaterial: (mat: string) => `Faltó ${mat} para un muro: se deja la marca.`,
     suelo: (quien: string, mat: string) => `${quien} enlosó el suelo con ${mat}.`,
     faltoSuelo: (mat: string) => `Faltó ${mat} para una losa: se deja la marca.`,
@@ -77,4 +83,10 @@ export const CONSTRUIR = {
   },
   /** Nombre del material sin nombre (piedra de cuentas viejas, tratos o lo devuelto). */
   piedraSuelta: "piedra suelta",
+} as const;
+
+/** Columnas que sostienen (autonomía, tramo 2): lo que dice la tarjeta (el menú y la ayuda están en main.ts). */
+export const COLUMNA = {
+  tarjeta: (mat: string) => `🏛 Columna de ${mat}: sostiene el techo a 2 pasos a la redonda. Sin columnas ni paredes cerca, un techo ancho puede caer.`,
+  marcada: "🏛 Marcada para levantar una columna.",
 } as const;

@@ -9,7 +9,7 @@ import { esc } from "./colony-ui";
 import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml, tallerHtml } from "./obras-ui";
 import { aguaTileHtml } from "./agua-ui";
 import { elabUi } from "./elab-lazy";
-import { CONSTRUIR } from "../content/construir";
+import { CONSTRUIR, COLUMNA } from "../content/construir";
 import { sociedadTileHtml } from "./sociedad-ui";
 import { diosTileHtml } from "./dioses-ui";
 import { magiaTileHtml } from "./magia-ui";
@@ -123,6 +123,7 @@ export function planoTileHtml(p: NonNullable<TileMsg["plano"]>): string {
 function construirHtml(t: TileMsg): string {
   const c = t.construir!;
   let h = "";
+  if (c.columna) h += `<p class="card-text">${esc(COLUMNA.tarjeta(c.columna))}</p>`;
   if (c.muro) h += `<p class="card-text">🧱 Muro de ${esc(c.muro)}, levantado por la colonia. Demolerlo devuelve la mitad.</p>`;
   if (c.losa) h += `<p class="card-text">▦ Suelo de losas de ${esc(c.losa)}: suma a la calidad del cuarto y se puede pulir.</p>`;
   if (c.grabado) h += `<p class="card-text">${esc(c.grabado)}</p>`;
@@ -131,6 +132,7 @@ function construirHtml(t: TileMsg): string {
     demoler: "🗑 Marcada para demoler.",
     pulir: "✨ Marcada para pulir.",
     muro: "🧱 Marcada para levantar un muro.",
+    columna: COLUMNA.marcada,
     suelo: "▦ Marcada para enlosar.",
     grabar: "🖋 Marcada para grabar: el tema lo elige quien grabe.",
     excavar: "🗑 Marcada para demoler.",

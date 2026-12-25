@@ -18,6 +18,11 @@
  * Definiciones:
  *  - sala_mayor: mayor grupo de casillas de suelo (abiertas o huerto, no escaleras), conexas en
  *    4 direcciones dentro de un mismo nivel z ≥ 1. Las escaleras y la roca la parten.
+ *  - vano_mayor (autonomía, tramo 2, "Columnas que sostienen"): el mayor grupo conexo (4 direcciones, un nivel z ≥ 1)
+ *    de casillas de suelo (abiertas o huerto) que quedan a más de APOYO_PASOS (2) pasos de todo apoyo: roca, tierra,
+ *    mena, hongos, un muro o una columna (systems/columnas.ts; el agua no sostiene). Lo calcula la misma pasada del
+ *    nivel que la sala mayor (solo los niveles que cambiaron, solo los bloques con suelo): cada casilla de suelo mira
+ *    a lo sumo 24 vecinas y sale en la primera que sostiene. Es lo que miran el derrumbe y su encargo.
  *  - agua_expuesta: casillas caminables en z ≥ 1 con agua en alguna de sus 4 vecinas.
  *  - casillas_excavadas: casillas caminables en z ≥ 1 (el mapa nace macizo bajo tierra) menos las
  *    que abrió un evento (cavernas).
@@ -31,13 +36,14 @@
  */
 import type { Sim } from "../sim";
 import { Activity } from "../agents";
-import { Tile, TILE_LOG_SIZE } from "../map";
+import { Tile, TILE_INFO, TILE_LOG_SIZE } from "../map";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
 import type { Metrica } from "../../content/types";
 import { DIRECTOR_PRESETS } from "../../content/director";
 import type { People } from "../people";
 import { housingFor } from "../people/life";
 import type { EventsState } from "./state";
+import { ANILLOS } from "../systems/columnas";
 
 export const METRICAS: readonly Metrica[] = [
   "dia",
@@ -68,6 +74,7 @@ export const METRICAS: readonly Metrica[] = [
   "sin_pareja",
   "familias_posibles",
   "faltan_familias",
+  "vano_mayor",
 ];
 const METRIC_INDEX: Readonly<Record<Metrica, number>> = Object.fromEntries(METRICAS.map((m, i) => [m, i])) as Record<Metrica, number>;
 
@@ -84,19 +91,26 @@ const RECENT_DEATHS = 5 * TICKS_PER_DAY;
 
 const M = METRIC_INDEX;
 /** Campos de las cuentas por bloque: derivados del mapa, no van en el estado vivo (systems/vivo.ts). */
-export const METRIC_CHUNK_FIELDS = ["cw", "ch", "cFarm", "cStair", "cDug", "cExposed", "cFloor", "cDirty", "dirtyList", "dirtyN", "recountAll", "tileSeq", "floodMin"] as const;
+export const METRIC_CHUNK_FIELDS = ["cw", "ch", "cFarm", "cStair", "cDug", "cExposed", "cFloor", "cDirty", "dirtyList", "dirtyN", "recountAll", "tileSeq", "floodMin", "vanoSello", "vanoId"] as const;
 // Copias locales de los valores de Tile: en los bucles calientes evitan leer el enum importado.
 const OPEN: number = Tile.Open;
 const FARM: number = Tile.Farm;
 const STAIR: number = Tile.Stair;
 const WATER: number = Tile.Water;
 const HEARTH: number = Tile.Hearth;
+/** ¿El tipo de casilla sostiene el techo? (lo macizo menos el agua; un tipo desconocido, sí) */
+const SOSTIENE = (() => {
+  const a = new Uint8Array(256).fill(1);
+  for (let t = 0; t < TILE_INFO.length; t++) a[t] = TILE_INFO[t].solid && t !== Tile.Water ? 1 : 0;
+  return a;
+})();
 /** Lado de los bloques de las cuentas del mapa (como los de path/). */
 const CB = 16;
 const CB_SHIFT = 4;
 
 export class ColonyMetrics {
-  readonly v = new Int32Array(METRICAS.length);
+  /** No readonly: una partida guardada antes de una métrica nueva trae un arreglo más corto (se alarga al cargar). */
+  v = new Int32Array(METRICAS.length);
   /** Colonos N0 vivos en orden de agente: agente y persona (los N1 no protagonizan cartas ni relatos). */
   rosterAgent = new Int32Array(64);
   rosterPerson = new Int32Array(64);
@@ -107,6 +121,8 @@ export class ColonyMetrics {
   hungry = 0;
   /** Una casilla de la sala mayor (o -1). */
   bigRoomSeed = -1;
+  /** Una casilla del mayor vano sin apoyo (o -1): ahí apunta el derrumbe. */
+  bigVanoSeed = -1;
 
   private lastTick = -1;
   private mapVersion = -1;
@@ -122,6 +138,12 @@ export class ColonyMetrics {
   private lvExposed: Int32Array;
   private lvBest: Int32Array;
   private lvSeed: Int32Array;
+  /** Mayor vano sin apoyo por nivel y una casilla suya (-1: ninguno). */
+  private lvVano: Int32Array;
+  private lvVanoSeed: Int32Array;
+  /** Sellos del vano de un nivel: vanoId = sin apoyo, vanoId + 1 = ya contado (derivados, no se guardan). */
+  private vanoSello: Uint32Array;
+  private vanoId = 0;
   /** Sellos del relleno de la sala mayor, de un nivel (se reusan en todos). */
   private stamp: Uint32Array;
   private stampId = 0;
@@ -168,6 +190,9 @@ export class ColonyMetrics {
     this.lvExposed = new Int32Array(d);
     this.lvBest = new Int32Array(d);
     this.lvSeed = new Int32Array(d).fill(-1);
+    this.lvVano = new Int32Array(d);
+    this.lvVanoSeed = new Int32Array(d).fill(-1);
+    this.vanoSello = new Uint32Array(map.w * map.h);
     this.stack = new Int32Array(Math.max(1024, sim.map.w * sim.map.h));
   }
 
@@ -474,7 +499,13 @@ export class ColonyMetrics {
     let best = 0;
     let bestSeed = -1;
     let stairZ = 0;
+    let vano = 0;
+    let vanoSeed = -1;
     for (let z = 0; z < d; z++) {
+      if (this.lvVano[z] > vano) {
+        vano = this.lvVano[z];
+        vanoSeed = this.lvVanoSeed[z];
+      }
       farms += this.lvFarm[z];
       stairs += this.lvStair[z];
       dug += this.lvDug[z];
@@ -493,10 +524,26 @@ export class ColonyMetrics {
     v[M.agua_expuesta] = exposed;
     v[M.sala_mayor] = best;
     this.bigRoomSeed = bestSeed;
+    v[M.vano_mayor] = vano;
+    this.bigVanoSeed = vanoSeed;
   }
 
   /** Al cargar: las cuentas por bloque se rehacen del mapa en el próximo recorrido (dan lo mismo que las de antes). */
   recountChunksLater(): void {
+    // Una partida guardada antes de una métrica nueva (vano_mayor): el arreglo se alarga y todo el mapa se vuelve a
+    // recorrer (los niveles que faltan en el guardado salen del mapa, igual que en la partida que no se guardó).
+    if (this.v.length !== METRICAS.length) {
+      const nv = new Int32Array(METRICAS.length);
+      nv.set(this.v.subarray(0, Math.min(this.v.length, nv.length)));
+      this.v = nv;
+      this.dirtyAll = true;
+    }
+    const d = this.sim.map.d;
+    if (this.lvVano.length !== d || this.lvVanoSeed.length !== d) {
+      this.lvVano = new Int32Array(d);
+      this.lvVanoSeed = new Int32Array(d).fill(-1);
+      this.dirtyAll = true;
+    }
     this.recountAll = true;
     this.dirtyN = 0;
     this.cDirty.fill(0);
@@ -567,6 +614,96 @@ export class ColonyMetrics {
     this.lvExposed[z] = exposed;
     this.lvBest[z] = best;
     this.lvSeed[z] = bestSeed;
+    if (z > 0) this.scanVano(z);
+    else {
+      this.lvVano[z] = 0;
+      this.lvVanoSeed[z] = -1;
+    }
+  }
+
+  /**
+   * El mayor vano sin apoyo del nivel z (systems/columnas.ts, `sinApoyo` y `vanoDe`, en línea y sin crear objetos):
+   * solo los bloques con suelo; cada casilla de suelo mira su anillo de 1 y de 2 pasos y sale en el primer apoyo.
+   */
+  private scanVano(z: number): void {
+    const map = this.sim.map;
+    const tiles = map.tiles;
+    const w = map.w, h = map.h;
+    const cw = this.cw, ch = this.ch;
+    const c0 = z * cw * ch, c1 = c0 + cw * ch;
+    const base = z * w * h;
+    if (this.vanoId >= 0xfffffff0) {
+      this.vanoSello.fill(0);
+      this.vanoId = 0;
+    }
+    const sin = (this.vanoId += 2);
+    const sello = this.vanoSello;
+    let hay = false;
+    for (let c = c0; c < c1; c++) {
+      if (this.cFloor[c] === 0) continue;
+      const k = c - c0;
+      const bx = k % cw, by = (k - bx) / cw;
+      const x0 = bx << CB_SHIFT, y0 = by << CB_SHIFT;
+      const x1 = Math.min(w, x0 + CB), y1 = Math.min(h, y0 + CB);
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const t = tiles[base + y * w + x];
+          if (t !== OPEN && t !== FARM) continue;
+          let apoyo = false;
+          for (let a = 0; a < ANILLOS.length && !apoyo; a++) {
+            const xx = x + ANILLOS[a][0], yy = y + ANILLOS[a][1];
+            if (xx < 0 || yy < 0 || xx >= w || yy >= h || SOSTIENE[tiles[base + yy * w + xx]]) apoyo = true;
+          }
+          if (!apoyo) {
+            sello[y * w + x] = sin;
+            hay = true;
+          }
+        }
+    }
+    let best = 0, bestSeed = -1;
+    if (hay) {
+      const plane = w * h;
+      let stack = this.stack;
+      for (let c = c0; c < c1; c++) {
+        if (this.cFloor[c] === 0) continue;
+        const k = c - c0;
+        const bx = k % cw, by = (k - bx) / cw;
+        const x0 = bx << CB_SHIFT, y0 = by << CB_SHIFT;
+        const x1 = Math.min(w, x0 + CB), y1 = Math.min(h, y0 + CB);
+        for (let y = y0; y < y1; y++)
+          for (let x = x0; x < x1; x++) {
+            const li = y * w + x;
+            if (sello[li] !== sin) continue;
+            // Relleno 4-conexo de las casillas sin apoyo (sello sin → sin + 1).
+            let sp = 0, size = 0, min = li;
+            stack[sp++] = li;
+            sello[li] = sin + 1;
+            while (sp > 0) {
+              const r = stack[--sp];
+              size++;
+              if (r < min) min = r;
+              const rx = r % w;
+              for (let q = 0; q < 4; q++) {
+                const j = q === 0 ? (rx > 0 ? r - 1 : -1) : q === 1 ? (rx < w - 1 ? r + 1 : -1) : q === 2 ? r - w : r + w;
+                if (j < 0 || j >= plane || sello[j] !== sin) continue;
+                sello[j] = sin + 1;
+                if (sp === stack.length) {
+                  const s2 = new Int32Array(stack.length * 2);
+                  s2.set(stack);
+                  this.stack = stack = s2;
+                }
+                stack[sp++] = j;
+              }
+            }
+            if (size > best || (size === best && base + min < bestSeed)) {
+              best = size;
+              bestSeed = base + min;
+            }
+          }
+      }
+    }
+    this.lvVano[z] = best;
+    this.lvVanoSeed[z] = bestSeed;
   }
 
   /** Menor índice (en el nivel) de la última sala rellenada. */
@@ -618,6 +755,40 @@ export class ColonyMetrics {
     }
     this.floodMin = min;
     return size;
+  }
+
+  /** Casillas del mayor vano sin apoyo (o del vano que contiene `seed`), en orden: donde cae el techo. */
+  vanoTiles(seed: number = this.bigVanoSeed): number[] {
+    if (seed < 0) return [];
+    const map = this.sim.map;
+    const w = map.w, h = map.h, plane = w * h;
+    const z = Math.floor(seed / plane), base = z * plane;
+    const g = { w, h, apoyo: (li: number) => SOSTIENE[map.tiles[base + li]] === 1 };
+    const suelo = (li: number) => map.tiles[base + li] === Tile.Open || map.tiles[base + li] === Tile.Farm;
+    const sinA = (li: number) => {
+      const x = li % w, y = (li - x) / w;
+      for (const [dx, dy] of ANILLOS) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h || g.apoyo(yy * w + xx)) return false;
+      }
+      return true;
+    };
+    const s0 = seed - base;
+    if (!suelo(s0) || !sinA(s0)) return [];
+    const seen = new Set<number>([s0]);
+    const q = [s0];
+    const out: number[] = [];
+    while (q.length) {
+      const i = q.pop()!;
+      out.push(base + i);
+      const x = i % w;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j < 0 || j >= plane || seen.has(j) || !suelo(j) || !sinA(j)) continue;
+        seen.add(j);
+        q.push(j);
+      }
+    }
+    return out.sort((a, b) => a - b);
   }
 
   /** Casillas de la sala que contiene `seed` (para el derrumbe). */

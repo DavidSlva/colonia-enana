@@ -3561,7 +3561,7 @@ export class Obras {
   /**
    * Obras y zonas del nivel z para el dibujo: [x, y, forma, estado]… y [x, y]…. Forma: 0 hueco (casilla cavada sin
    * jergón), 1 jergón del corro, 2 jergón de un rincón o nicho, 3 jergón chico; +4 si está enrollado ("Aquí dormía");
-   * 8 el rincón de tallado; 9 la hoguera propuesta.
+   * 8 el rincón de tallado; 9 la hoguera propuesta; 10 una columna que la cava va a levantar (cava.ts).
    */
   nivel(z: number): { obras: Int16Array; zonas: Int16Array } {
     const m = this.sim.map;

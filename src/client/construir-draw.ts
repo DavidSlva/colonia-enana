@@ -6,6 +6,8 @@
  *  - Muro: un muro fantasma de piedra con sus hiladas (lo que va a haber).
  *  - Suelo: la cuadrícula de losas punteada sobre arena (lo que va a haber).
  *  - Grabar: un cincel en diagonal con una chispa de oro.
+ *  - Columna (acabado 8, autonomía tramo 2): sobre la roca de la columna, el suelo alrededor y el fuste redondo visto
+ *    desde arriba, con su capitel claro y la sombra hacia abajo; marcada (16), el círculo punteado del fuste.
  */
 import { Mark } from "../core/map";
 import { UI } from "../art/palette";
@@ -141,6 +143,40 @@ export function drawAcabados(ctx: CanvasRenderingContext2D, a: Int16Array, ts: n
       ctx.moveTo(px + ts * 0.42, py + ts * 0.86);
       ctx.lineTo(px + ts * 0.86, py + ts * 0.42);
       ctx.stroke();
+    }
+    if (b & 8) {
+      // Columna hecha: suelo de su material alrededor (se camina) y el fuste redondo con capitel y sombra.
+      const cx = px + ts / 2, cy = py + ts / 2;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#3b332a";
+      ctx.fillRect(px, py, ts, ts);
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(cx + ts * 0.06, cy + ts * 0.1, ts * 0.36, ts * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = LOSA_TONOS[a[k + 3] % LOSA_TONOS.length];
+      ctx.strokeStyle = "#241c14";
+      ctx.lineWidth = Math.max(1, ts / 14);
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#efe6d2";
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.22, Math.PI * 0.9, Math.PI * 1.7);
+      ctx.stroke();
+    }
+    if (b & 16) {
+      // Columna marcada: el fuste punteado sobre la marca del muro.
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = "#f2e8d0";
+      ctx.lineWidth = Math.max(1, ts / 12);
+      ctx.setLineDash([Math.max(2, ts / 8), Math.max(2, ts / 10)]);
+      ctx.beginPath();
+      ctx.arc(px + ts / 2, py + ts / 2, ts * 0.34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
     if (b & 4) {
       // Grabado: una espiral tallada (surco oscuro) con su borde de luz.
