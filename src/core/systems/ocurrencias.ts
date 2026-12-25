@@ -14,6 +14,14 @@
  * de "Máxima libertad" (nivel 3, tramo 7). Con el motor se convive así: una ocurrencia nunca elige ni quita una
  * casilla marcada por una obra larga (`ajenas`).
  *
+ * LA CAVERNA QUE ABRIÓ EL MIRADOR (solo Desquiciado; decisión "Autonomía, tramo 8: la caverna que abre el mirador tiene
+ * consecuencias", 2026-12-25): al abrirse, se tira qué hay detrás (PCT_CAV_AGUA: el agua de una charca de la caverna;
+ * PCT_CAV_BICHOS: lo que vive ahí; el resto, nada más). La carta de la caverna y la barra dicen la señal (se oye agua,
+ * algo rasca) y AVISO_CAVERNA_DIAS días después pasa, salvo que la boca ya no comunique la caverna con la colonia (un
+ * muro): el agua entra por `AguaObras.abrirFiltracion` (la misma filtración de siempre, con "Tapar la grieta") y las
+ * criaturas son la fauna de caverna de siempre (`stoneage`, según `faunaPlan`: el tragaluz si el lugar lo tiene, si no
+ * trotahongos), que después se mueven y atacan como siempre. Se guarda en `cv` (solo mientras espera).
+ *
  * PELEAS POR UN LUGAR: si otro adulto con otra ocurrencia quiere el mismo lugar, `decidirDisputa` (pura) dice qué
  * pasa en cada modo; `Ocurrencias.disputa` es también el gancho para las obras grandes del tramo 7 en Desquiciado.
  *
@@ -45,6 +53,9 @@ import { dificultadDeSim } from "../enfermeria/muerte";
 import { Autonomia } from "../../content/obras";
 import { SalaTipo } from "../../content/cava";
 import { COMIDA_DIAS } from "./autonomia";
+import { aguaOf } from "./agua";
+import { SPECIES, SP_TRAGALUZ, SP_TROTAHONGO, faunaPlan } from "./fauna";
+import { FAUNA_ARRIVE_PCT, FAUNA_GROWN_TICKS } from "./tuning";
 import { OCURRENCIAS, OCU, POR_RASGO, type OcurrenciaId, type OcurrenciaDef } from "../../content/ocurrencias";
 import type { DificultadId } from "../../content/dificultad";
 
@@ -65,6 +76,27 @@ const MISMO_LUGAR = 6;
 const RESERVA = 10;
 const LOSAS_MAX = 4;
 const DIA_OFFSET = 733;
+/** La caverna que abre el mirador en Desquiciado: % de que entre el agua, % de que salgan criaturas (el resto, nada). */
+export const PCT_CAV_AGUA = 40;
+export const PCT_CAV_BICHOS = 35;
+/** Días entre la señal (la carta de la caverna) y lo que pasa. */
+export const AVISO_CAVERNA_DIAS = 2;
+/** Casillas de la caverna que se miran buscando su charca (desde el hueco, caminando). */
+const CHARCA_BUSCA = 800;
+
+/** Lo que espera detrás de la caverna abierta (se guarda en `cv`). */
+export interface CavPend {
+  /** Tick desde el que pasa. */
+  t: number;
+  k: "agua" | "bichos";
+  p: number;
+  /** El hueco de la caverna, la boca (punta de la galería) y la charca (agua) o −1. */
+  cav: number;
+  boca: number;
+  src: number;
+  /** Especie que sale (bichos) o −1. */
+  sp: number;
+}
 
 /** Una ocurrencia lista para hacerse (o en curso). */
 export interface Prop {
@@ -144,6 +176,8 @@ interface Blob {
   mem: number[];
   dn: Dano[];
   n: number;
+  /** Solo mientras espera lo de la caverna (sin él, el bloque es el de antes). */
+  cv?: CavPend;
 }
 
 const modules = new WeakMap<Sim, Ocurrencias>();
@@ -171,6 +205,8 @@ export class Ocurrencias {
   danos: Dano[] = [];
   /** Cuántas hubo. */
   n = 0;
+  /** Lo que espera detrás de la caverna que abrió un mirador (Desquiciado), o null. */
+  cv: CavPend | null = null;
   /**
    * Gancho hacia el motor de obras (tramo 6, `obrasGrandesOf`): recibe una ocurrencia de obra grande
    * (OCURRENCIAS_OBRA_GRANDE) y dice si la tomó. Nulo hasta que el tramo 7 sume esas obras al catálogo con una entrada
@@ -179,6 +215,8 @@ export class Ocurrencias {
   motorObras: ((pedido: { id: string; p: number; motivo: string }) => boolean) | null = null;
   /** Solo pruebas: % por día en lugar de PCT_DIA (no cambia nada más). */
   pctDia = PCT_DIA;
+  /** Solo pruebas: [% agua, % criaturas] de la caverna abierta en lugar de PCT_CAV_AGUA y PCT_CAV_BICHOS. */
+  pctCav: [number, number] = [PCT_CAV_AGUA, PCT_CAV_BICHOS];
   /** Lo marcado por las obras largas, leído al proponer (sin guardar: se rearma cada vez). */
   private obraLarga: Set<number> = new Set();
   private activa = false;
@@ -511,6 +549,11 @@ export class Ocurrencias {
   }
 
   dia(): void {
+    if (this.cv && this.sim.tick >= this.cv.t) {
+      const c = this.cv;
+      this.cv = null;
+      this.soltarCaverna(c);
+    }
     if (this.pend && !this.sim.cards.some((c) => c.id === this.pend!.card)) this.pend = null;
     if (this.act) {
       this.seguir(this.act);
@@ -848,7 +891,13 @@ export class Ocurrencias {
     switch (a.k) {
       case "mirador": {
         if (a.mal && a.cav >= 0) {
-          malo(OCU.mal.caverna.titulo(n), OCU.mal.caverna.texto(n, z), OCU.mal.caverna.causa(n));
+          const cv = this.planCaverna(a);
+          const senal = cv ? OCU.mal.caverna.senal[cv.k] : "";
+          malo(OCU.mal.caverna.titulo(n), senal ? `${OCU.mal.caverna.texto(n, z)} ${senal}` : OCU.mal.caverna.texto(n, z), OCU.mal.caverna.causa(n));
+          if (cv) {
+            this.cv = cv;
+            sim.say(senal);
+          }
           return;
         }
         if (a.mal) {
@@ -929,6 +978,109 @@ export class Ocurrencias {
     }
   }
 
+  // ------------------------------------------------------------------ la caverna que abrió el mirador (Desquiciado)
+
+  /** La primera charca (agua con agua) a la que se llega caminando desde el hueco de la caverna, en su nivel; o −1. */
+  private charcaDe(cav: number): number {
+    const sim = this.sim;
+    const m = sim.map;
+    const aq = aguaOf(sim);
+    if (!aq || !m.walkable(cav)) return -1;
+    const seen = new Set<number>([cav]);
+    const q = [cav];
+    for (let h = 0; h < q.length && h < CHARCA_BUSCA; h++) {
+      const [x, y, z] = this.xyz(q[h]);
+      for (const [dx, dy] of D4) {
+        if (!m.inBounds(x + dx, y + dy, z)) continue;
+        const j = m.idx(x + dx, y + dy, z);
+        if (seen.has(j)) continue;
+        seen.add(j);
+        if (m.tiles[j] === Tile.Water) {
+          if (aq.liveWater(j)) return j;
+        } else if (m.walkable(j)) q.push(j);
+      }
+    }
+    return -1;
+  }
+
+  /** La criatura de caverna del lugar (la fauna de siempre según `faunaPlan`): el tragaluz si vive aquí, si no trotahongos. */
+  private bichoDe(): number {
+    if (!stoneAgeOf(this.sim)) return -1;
+    const caps = faunaPlan(this.sim.site, FAUNA_ARRIVE_PCT, this.sim.map.d).caps;
+    return caps[SP_TRAGALUZ] > 0 ? SP_TRAGALUZ : SP_TROTAHONGO;
+  }
+
+  /** Qué hay detrás de la caverna abierta (una tirada del flujo propio): agua, criaturas o nada más. */
+  private planCaverna(a: Act): CavPend | null {
+    if (a.c.length === 0) return null;
+    const r = this.sim.stream(FLUJO).int(100);
+    const [pa, pb] = this.pctCav;
+    if (r >= pa + pb) return null;
+    const src = r < pa ? this.charcaDe(a.cav) : -1;
+    const sp = src >= 0 ? -1 : this.bichoDe();
+    if (src < 0 && sp < 0) return null;
+    return { t: this.sim.tick + AVISO_CAVERNA_DIAS * TICKS_PER_DAY, k: src >= 0 ? "agua" : "bichos", p: a.p, cav: a.cav, boca: a.c[a.c.length - 1], src, sp };
+  }
+
+  /** Pasaron los días de la señal: si la boca sigue abierta, entra el agua o salen las criaturas. */
+  private soltarCaverna(c: CavPend): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const n = this.nombre(c.p);
+    const z = m.zOf(c.boca);
+    const desde = this.ancla();
+    const abierta = desde >= 0 && m.walkable(c.boca) && m.walkable(c.cav) && this.pf.reachable(desde, c.cav);
+    if (!abierta) {
+      const linea = OCU.mal.caverna.cerrada(n, c.k);
+      sim.say(linea);
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, a: c.p, s: "ocurrencia:caverna:cerrada", x: linea });
+      return;
+    }
+    const porque = (causa: string) => [OCU.mal.caverna.causa(n), causa, OCU.modo.caotico];
+    if (c.k === "agua") {
+      const T = OCU.mal.caverna.agua;
+      const titulo = T.titulo(n), texto = T.texto(n, z), causa = T.causa(n);
+      const pq = porque(causa);
+      const card = aguaOf(sim)?.obras.abrirFiltracion(c.boca, c.src, { title: titulo, text: texto, cause: pq.join(" "), porque: pq, source: "ocurrencia:caverna:agua", personId: c.p }) ?? -1;
+      if (card < 0) return;
+      this.contarCaverna(c, titulo, texto, causa);
+      return;
+    }
+    const sa = stoneAgeOf(sim);
+    if (!sa || c.sp < 0) return;
+    const def = SPECIES[c.sp];
+    const cuantos = c.sp === SP_TRAGALUZ ? 1 : 2;
+    let k = 0, pos = c.cav;
+    for (let v = 0; v < cuantos; v++) {
+      if (sa.fauna.add(c.sp, pos, sim.tick - FAUNA_GROWN_TICKS) < 0) break;
+      k++;
+      // La siguiente, en una vecina pisable (en orden).
+      const [x, y, zz] = this.xyz(pos);
+      for (const [dx, dy] of D4) {
+        if (!m.inBounds(x + dx, y + dy, zz)) continue;
+        const j = m.idx(x + dx, y + dy, zz);
+        if (m.walkable(j) && m.tiles[j] === Tile.Open) {
+          pos = j;
+          break;
+        }
+      }
+    }
+    if (k === 0) return;
+    const T = OCU.mal.caverna.bichos;
+    const titulo = T.titulo(n, def.plural), texto = T.texto(n, z, k, def.name, def.plural, def.desc), causa = T.causa(n);
+    const pq = porque(causa);
+    sim.addCard({ title: titulo, text: texto, options: [], gravity: "mala", personId: c.p, lugar: c.cav, cause: pq.join(" "), porque: pq, source: "ocurrencia:caverna:bichos" });
+    this.contarCaverna(c, titulo, texto, causa);
+  }
+
+  /** Barra, crónica y daño de lo que pasó en la caverna (siempre con su causa). */
+  private contarCaverna(c: CavPend, titulo: string, texto: string, causa: string): void {
+    const sim = this.sim;
+    sim.say(`${titulo}: ${causa}`);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: c.p, s: `ocurrencia:caverna:${c.k}`, x: `${texto} ${causa}` });
+    this.dano(c.p, `caverna:${c.k}`, texto, causa);
+  }
+
   /** El primer adulto (no `p`) que cumple `f`, o -1. */
   private alguien(p: number, f: (q: number) => boolean): number {
     for (const [, q] of this.adultos()) if (q !== p && f(q)) return q;
@@ -938,7 +1090,7 @@ export class Ocurrencias {
   // ------------------------------------------------------------------ guardado
 
   serialize(): ArrayBuffer {
-    const b: Blob = { v: FORMAT, est: this.est, act: this.act, pend: this.pend, mem: this.mem, dn: this.danos, n: this.n };
+    const b: Blob = { v: FORMAT, est: this.est, act: this.act, pend: this.pend, mem: this.mem, dn: this.danos, n: this.n, ...(this.cv ? { cv: this.cv } : {}) };
     return new TextEncoder().encode(JSON.stringify(b)).buffer as ArrayBuffer;
   }
 
@@ -949,6 +1101,7 @@ export class Ocurrencias {
     this.mem = d.mem.slice();
     this.danos = d.dn.slice();
     this.n = d.n;
+    this.cv = d.cv ?? null;
     this.activar();
   }
 }

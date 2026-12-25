@@ -92,6 +92,19 @@ describe("autonomía, tramo 3: comer y sacar piedra solos", () => {
     expect(sim.saveHooks.has(AUTONOMIA_BLOB)).toBe(true);
   }, 60_000);
 
+  // Lo que se arregló el 2026-12-25 ("Comida temprana", docs/decisiones.md): en las semillas 5 y 14 de la medida del
+  // año (secas, el agua solo bajo tierra) la sed y el hambre frenaban la cava desde el día 2; la primera bajada quedaba
+  // a medias, su dormitorio sin picar le guardaba el sitio a la sala del huerto (el tope de 24 juntas) y la colonia
+  // moría el día 22 sin haberla abierto. Con hambre la cava sigue con la sala del huerto y su bajada (diseño aprobado).
+  for (const seed of [5, 14])
+    it(`semilla ${seed}: con hambre y sed, la bajada se termina y la sala del huerto se abre en los primeros días`, () => {
+      const sim = partida(seed);
+      dias(sim, 5);
+      const cv = cavaOf(sim)!;
+      expect(cv.salas.some((s) => s.t === SalaTipo.Escalera && s.estado === HECHA)).toBe(true);
+      expect(huertosEn(sim, SalaTipo.Huerto).length).toBeGreaterThan(0);
+    }, 60_000);
+
   it("un solo evaluador: con ❄ 3, debajo de la roca que hiela; la tarjeta y la estrategia leen lo mismo", () => {
     const sim = partida(16); // Escarchales de la Larga Noche: la roca somera hiela
     const z = nivelSinHelada(sim);
