@@ -290,7 +290,7 @@ export const CISMA = {
     `${p} y ${n - 1} más ya no rezan como manda la doctrina de ${e0}: siguen la palabra de ${e}. Causa: ${causa}. Si no eliges, decide quien habla.`,
   cartaCausa: "Se alejaron solos: nadie lo armó.",
   opciones: ["Que cada cual rece a quien quiera", "Que vuelvan a la doctrina"] as const,
-  cronica: (p: string, e0: string, e: string, causa: string) => `${p} y los suyos dejaron la doctrina de ${e0} por la palabra de ${e}. Pesó que ${aPasado(causa)}.`,
+  cronica: (p: string, e0: string, e: string, causa: string) => `${p} y los suyos se apartaron de la doctrina de ${e0} por la palabra de ${e}. Pesó que ${aPasado(causa)}.`,
   barra: (p: string, e: string) => `${p} y los suyos se apartan: siguen la palabra de ${e}.`,
   vuelven: (e: string) => `Los de la palabra de ${e} volvieron a la doctrina.`,
   bando: (e: string) => `Los de ${e}`,

@@ -36,7 +36,7 @@ const PASADO: Readonly<Record<string, string>> = {
   pasamos: "pasábamos", dependen: "dependían", damos: "dábamos", cargan: "cargaban", recuerdan: "recordaban",
   desconfían: "desconfiaban", venera: "veneraba", chocan: "chocaban", responde: "respondía", reza: "rezaba",
   afilan: "afilaban", miran: "miraban", sobra: "sobraba", sostiene: "sostenía", quieren: "querían", quiere: "quería",
-  puede: "podía", pueden: "podían", tose: "tosía", duerme: "dormía", corre: "corría", pudre: "pudría",
+  puede: "podía", pueden: "podían", tose: "tosía", duerme: "dormía", corre: "corría", pudre: "pudría", respira: "respiraba",
 };
 
 /**
