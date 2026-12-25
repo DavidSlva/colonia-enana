@@ -14,6 +14,7 @@ export { placeStoreHtml } from "./world-ui";
 export { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./place-ui";
 export { renderTrato, tratoStoreHtml, bindTratoStore, piedraCardHtml } from "./trato-ui";
 export { autonomiaHtml, tallerHtml, cuartoHtml } from "./obras-ui";
+export { faltaHtml, faltaClic } from "./falta-ui"; // Autonomía, tramo 4: la hoja "Lo que falta"
 export { saberPanelHtml, candidatesHtml, learnersHtml, learnerOptions, teacherOf } from "./saber-ui";
 export { eraPanelHtml, eraMomentHtml } from "./eras-ui";
 export { hechoStoreHtml, bindHechoStore } from "./hecho-ui";

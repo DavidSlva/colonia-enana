@@ -56,7 +56,7 @@ import { aguaOf } from "./agua";
 import { construirOf } from "./construir";
 import { vistaOf, OBJ_TUMBA, OBJ_PIEDRA } from "./vista";
 import { sitioOf } from "./sitio";
-import { releaseJob } from "./jobs";
+import { releaseJob, cancelJob } from "./jobs";
 import { CAMA_NODOS, CAVA_FOOD_MARGIN, HUNT_FOOD_DAYS, TUYA_SIN_LLEGAR_TICKS } from "./tuning";
 import { forageTargetDays } from "./forage";
 import { climateOf } from "./clima";
@@ -144,6 +144,38 @@ export interface PedidoSala {
   /** Autonomía, tramo 6: la sala puesta (su id y sus casillas), para quien la pidió (el motor de obras). */
   sala?: (id: number, celdas: readonly number[]) => void;
 }
+/**
+ * Autonomía, tramo 4: las filas de la hoja "Lo que falta" (decisión "Autonomía, tramo 4" en docs/decisiones.md). Cada
+ * sala que la cava abre va a una sola fila; Parar la deja quieta y Primero adelanta lo que pide la fila.
+ */
+// Autonomía, tramo 6: "obra" es la obra larga (systems/obras-grandes.ts): sus salas y sus marcas.
+export type FilaId = "comer" | "beber" | "dormir" | "piedra" | "defensa" | "crecer" | "cuidar" | "obra";
+/** La fila de una sala (o de lo que se pide): la bajada según por qué se abre. */
+export function filaDeSala(t: SalaTipo, r1: SalaRegla = SalaRegla.Ninguna, r2: SalaRegla = SalaRegla.Ninguna): FilaId {
+  switch (t) {
+    case SalaTipo.Huerto:
+    case SalaTipo.Despensa:
+    case SalaTipo.Comedor:
+      return "comer";
+    case SalaTipo.Dormir:
+      return "dormir";
+    case SalaTipo.Cantera:
+    case SalaTipo.Taller:
+      return "piedra";
+    case SalaTipo.Curar:
+    case SalaTipo.Cementerio:
+      return "cuidar";
+    case SalaTipo.GranSala:
+    case SalaTipo.Galeria:
+      return "obra";
+    case SalaTipo.Escalera:
+      // La bajada hasta debajo de la roca que hiela es del huerto; la primera (duermen a la intemperie), de dormir.
+      return r2 === SalaRegla.SinHelada ? "comer" : r1 === SalaRegla.CercaNucleo ? "dormir" : "crecer";
+    default:
+      return "crecer";
+  }
+}
+
 /** CAVA-03: ir a comer al comedor si está a lo sumo a estos pasos; un intento por agente cada COMER_REINTENTO ticks. */
 const COMER_PASOS = 40;
 const COMER_REINTENTO = 200;
@@ -270,6 +302,9 @@ export class Cava {
   pedirObra: (() => PedidoSala | null) | null = null;
   /** Autonomía, tramo 6: ¿espera la obra larga? (sus salas no marcan nuevas casillas mientras tanto) */
   obraEspera: (() => boolean) | null = null;
+  /** Autonomía, tramo 4 (los pone systems/autonomia.ts): ¿la fila está parada? ¿en qué lugar la subiste? (Infinity: no) */
+  parada: ((f: FilaId) => boolean) | null = null;
+  rango: ((f: FilaId) => number) | null = null;
   private canteraChica = false;
   private largoGaleria = GALERIA_LARGO;
   /** Sube cuando cambia algo que la pantalla dibuja. */
@@ -334,6 +369,57 @@ export class Cava {
   /** Las salas abiertas (hechas) de un tipo. */
   hechas(t: SalaTipo): Sala[] {
     return this.salas.filter((s) => s.t === t && s.estado === Estado.Hecha);
+  }
+
+  /** Autonomía, tramo 4: la fila de la sala y si está parada. */
+  filaDe(s: Sala): FilaId {
+    return filaDeSala(s.t, s.r1, s.r2);
+  }
+  paradaSala(s: Sala): boolean {
+    return this.parada !== null && s.estado !== Estado.Hecha && this.parada(this.filaDe(s));
+  }
+  /** Las salas sin terminar de una fila, en orden. */
+  abiertasDe(f: FilaId): Sala[] {
+    return this.salas.filter((s) => s.estado !== Estado.Hecha && this.filaDe(s) === f);
+  }
+  /** Celdas ya cavadas (o columnas en pie) de la sala, y si todavía es fantasma. */
+  progreso(s: Sala): { hechas: number; total: number; fantasma: boolean } {
+    let hechas = 0;
+    for (const c of s.celdas) if (this.cavada(s, c)) hechas++;
+    return { hechas, total: s.celdas.length, fantasma: s.estado === Estado.Fantasma };
+  }
+  /** La primera casilla sin terminar de la sala (o la puerta). */
+  primeraSin(s: Sala): number {
+    for (const c of s.celdas) if (!this.cavada(s, c)) return c;
+    return s.celdas[0];
+  }
+  /**
+   * Parar (tramo 4): borra en el acto las marcas de la colonia que quedan sin cavar en la sala y cancela sus trabajos
+   * (quien picaba suelta la herramienta ya). Lo cavado queda; la sala sigue en la lista, quieta.
+   */
+  private soltarMarcas(s: Sala): boolean {
+    const m = this.sim.map;
+    const jobs = this.st.jobs;
+    let algo = false;
+    for (const c of s.celdas) {
+      if (!this.marcadas.has(c)) continue;
+      this.marcadas.delete(c);
+      if (this.cavada(s, c)) continue;
+      const mk = m.marks[c];
+      if (mk === Mark.Dig || mk === Mark.Stair || (s.t === SalaTipo.Columnas && mk === Mark.Muro)) {
+        const id = jobs.jobAt[c];
+        if (id >= 0 && jobs.kind[id] === mk) cancelJob(this.sim, this.st, id);
+        m.clearMark(c);
+      }
+      algo = true;
+    }
+    return algo;
+  }
+  /** Para todas las salas de la fila (lo llama la orden Parar). */
+  pararFila(f: FilaId): void {
+    let algo = false;
+    for (const s of this.abiertasDe(f)) algo = this.soltarMarcas(s) || algo;
+    if (algo) this.reindex();
   }
 
   /** Lo que se dibuja: el hueco punteado de lo que falta cavar (forma 0 de `Obras.nivel`). */
@@ -924,13 +1010,16 @@ export class Cava {
     this.mudar();
     if (this.salas.length >= SALAS_MAX) this.olvidarHechas();
     const nivel = this.autonomia();
-    const abiertas = this.salas.filter((s) => s.estado !== Estado.Hecha);
+    // Tramo 4: una sala parada no ocupa el cupo (dos filas paradas no frenan todo lo demás).
+    const abiertas = this.salas.filter((s) => s.estado !== Estado.Hecha && !this.paradaSala(s));
+    const filaOk = (f: FilaId) => !this.parada?.(f);
     const tope = nivel === Autonomia.Mucho ? 2 : 1;
     if (abiertas.filter((s) => !s.pide).length >= tope) return;
     if (abiertas.some((s) => s.pide)) return; // lo que espera tu sí, primero (no se llena de pedidos)
     const pie = this.pie();
     const nz = m.zOf(pl.nucleo);
     if (pie < 0) {
+      if (!filaOk("dormir")) return; // tramo 4: la primera bajada es de Dormir
       // La primera bajada: cuando la mayoría duerme a la intemperie (sin roca encima) un día.
       const g = this.gente(nz + 1);
       if (g.pop === 0 || g.arriba * 2 < g.pop) {
@@ -966,7 +1055,7 @@ export class Cava {
     this.arriba = 0;
     if (abiertas.some((s) => s.t === SalaTipo.Escalera)) return; // la bajada de más abajo, primero
     // Autonomía, tramo 2: un techo ancho sin apoyo cerca de la bajada pide columnas antes que otra sala.
-    if (!abiertas.some((s) => s.t === SalaTipo.Columnas)) {
+    if (!abiertas.some((s) => s.t === SalaTipo.Columnas) && filaOk("crecer")) {
       const col = this.columnasFaltan(pie);
       if (col) {
         const causaCol = CAVA.causa.vano(col.vano);
@@ -991,9 +1080,51 @@ export class Cava {
     let quiere: SalaTipo | null = null;
     let causa = "";
     const abiertaDe = (t: SalaTipo) => abiertas.some((s) => s.t === t);
+    // Lo que pide cada fila hoy, en el orden de siempre (tramo 4: sin filas paradas; Primero reordena). Con un pedido
+    // de la autonomía, el dormitorio va antes (como siempre); sin él, el cuarto de curar.
+    type Cand = { t: SalaTipo; causa: string; fila: FilaId };
+    const cadena = (): Cand[] => {
+      const out: Cand[] = [];
+      if (pl.pideCurar() && !hay(SalaTipo.Curar)) out.push({ t: SalaTipo.Curar, causa: CAVA.causa.curar, fila: "cuidar" });
+      if (g.arriba > 0 && sim.tick >= TICKS_PER_DAY && lleno())
+        out.push({ t: SalaTipo.Dormir, causa: hay(SalaTipo.Dormir) ? CAVA.causa.lleno(g.arriba) : CAVA.causa.arriba(g.arriba, g.pop), fila: "dormir" });
+      // CAVA-03: el cementerio, cuando hay tumbas al raso o un muerto sin sepultura y ningún cementerio con lugar.
+      if (hay(SalaTipo.Dormir) && !abiertaDe(SalaTipo.Cementerio) && this.tumbaEn(-1) < 0) {
+        const raso = this.tumbasRaso();
+        const muertos = this.muertos();
+        if (raso > 0 || muertos > 0)
+          out.push({ t: SalaTipo.Cementerio, causa: this.hechas(SalaTipo.Cementerio).length ? CAVA2.causa.lleno : raso > 0 ? CAVA2.causa.tumbas(raso) : CAVA2.causa.muerto, fila: "cuidar" });
+      }
+      if (hay(SalaTipo.Dormir) && !hay(SalaTipo.Despensa) && sim.stock.food > 0) out.push({ t: SalaTipo.Despensa, causa: CAVA.causa.despensa(Math.floor(sim.stock.food)), fila: "comer" });
+      // CAVA-03: el comedor, cuando ayer comieron todos donde los agarró el hambre (o ya son muchos por comedor).
+      if (hay(SalaTipo.Despensa) && g.pop >= 4 && !abiertaDe(SalaTipo.Comedor)) {
+        const n = this.hechas(SalaTipo.Comedor).length;
+        if (n === 0 && this.fueraAyer >= g.pop) out.push({ t: SalaTipo.Comedor, causa: CAVA2.causa.comedor(this.fueraAyer), fila: "comer" });
+        else if (n > 0 && g.pop > COMEDOR_POR * n && this.fueraAyer * 2 >= g.pop) out.push({ t: SalaTipo.Comedor, causa: CAVA2.causa.comedorMas(g.pop), fila: "comer" });
+      }
+      if (hay(SalaTipo.Despensa) && !hay(SalaTipo.Taller)) {
+        const sa = stoneAgeOf(sim);
+        const tallas = sa ? sa.tools : 0;
+        if (tallas > 0 || g.pop >= 5) out.push({ t: SalaTipo.Taller, causa: CAVA.causa.taller(tallas), fila: "piedra" });
+      }
+      return out.filter((c) => filaOk(c.fila));
+    };
+    const rango = (f: FilaId) => this.rango?.(f) ?? Infinity;
+    const subida = (cs: Cand[]): Cand | null => {
+      let best: Cand | null = null;
+      for (const c of cs) if (rango(c.fila) < (best ? rango(best.fila) : Infinity)) best = c;
+      return best;
+    };
     // Autonomía, tramo 3 (systems/autonomia.ts): la sala del huerto o la cantera, cuando falta comida o piedra. La
-    // comida va primero; si la quiere más abajo, primero la bajada (sin helada).
+    // comida va primero; si la quiere más abajo, primero la bajada (sin helada). (La autonomía ya no pide lo de una
+    // fila parada.)
     let ped = nivel === Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
+    let cs: Cand[] | null = null;
+    // Primero (tramo 4): lo que pide una fila subida va antes que el pedido de la autonomía, si su fila va más arriba.
+    if (ped && !abiertaDe(ped.t)) {
+      const sb = subida((cs = cadena()));
+      if (sb && rango(sb.fila) < rango(filaDeSala(ped.t))) ped = null;
+    }
     if (ped && ped.z > zs && !abiertaDe(ped.t)) {
       const bc = this.bajadas(pie, true);
       if (bc.length) {
@@ -1011,45 +1142,19 @@ export class Cava {
       quiere = ped.t;
       causa = ped.causa;
     }
-    if (quiere === null && pl.pideCurar() && !hay(SalaTipo.Curar)) {
-      quiere = SalaTipo.Curar;
-      causa = CAVA.causa.curar;
-    } else if (g.arriba > 0 && sim.tick >= TICKS_PER_DAY && lleno()) {
-      quiere = SalaTipo.Dormir;
-      causa = hay(SalaTipo.Dormir) ? CAVA.causa.lleno(g.arriba) : CAVA.causa.arriba(g.arriba, g.pop);
-    }
-    // CAVA-03: el cementerio, cuando hay tumbas al raso o un muerto sin sepultura y ningún cementerio con lugar.
-    if (quiere === null && hay(SalaTipo.Dormir) && !abiertaDe(SalaTipo.Cementerio) && this.tumbaEn(-1) < 0) {
-      const raso = this.tumbasRaso();
-      const muertos = this.muertos();
-      if (raso > 0 || muertos > 0) {
-        quiere = SalaTipo.Cementerio;
-        causa = this.hechas(SalaTipo.Cementerio).length ? CAVA2.causa.lleno : raso > 0 ? CAVA2.causa.tumbas(raso) : CAVA2.causa.muerto;
-      }
-    }
-    if (quiere === null && hay(SalaTipo.Dormir) && !hay(SalaTipo.Despensa) && sim.stock.food > 0) {
-      quiere = SalaTipo.Despensa;
-      causa = CAVA.causa.despensa(Math.floor(sim.stock.food));
-    }
-    // CAVA-03: el comedor, cuando ayer comieron todos donde los agarró el hambre (o ya son muchos por comedor).
-    if (quiere === null && hay(SalaTipo.Despensa) && g.pop >= 4 && !abiertaDe(SalaTipo.Comedor)) {
-      const n = this.hechas(SalaTipo.Comedor).length;
-      if (n === 0 && this.fueraAyer >= g.pop) {
-        quiere = SalaTipo.Comedor;
-        causa = CAVA2.causa.comedor(this.fueraAyer);
-      } else if (n > 0 && g.pop > COMEDOR_POR * n && this.fueraAyer * 2 >= g.pop) {
-        quiere = SalaTipo.Comedor;
-        causa = CAVA2.causa.comedorMas(g.pop);
-      }
-    }
-    if (quiere === null && hay(SalaTipo.Despensa) && !hay(SalaTipo.Taller)) {
-      const sa = stoneAgeOf(sim);
-      const tallas = sa ? sa.tools : 0;
-      if (tallas > 0 || g.pop >= 5) {
-        quiere = SalaTipo.Taller;
-        causa = CAVA.causa.taller(tallas);
-      }
-    }
+    cs ??= cadena();
+    const sb = subida(cs);
+    const pr = (c: Cand | null) => {
+      if (!c) return;
+      quiere = c.t;
+      causa = c.causa;
+    };
+    if (sb && (quiere === null || rango(sb.fila) < rango(filaDeSala(quiere)))) pr(sb);
+    else if (quiere !== null) {
+      // Con un pedido, el dormitorio va antes (como siempre).
+      const dorm = cs.find((c) => c.t === SalaTipo.Dormir) ?? null;
+      if (dorm) pr(dorm);
+    } else pr(cs[0] ?? null);
     // Autonomía, tramo 6 (systems/obras-grandes.ts): cuando no falta nada más, lo que pide la obra larga.
     let obraPed: PedidoSala | null = null;
     if (quiere === null && nivel >= Autonomia.Mucho && this.pedirObra) {
@@ -1090,7 +1195,7 @@ export class Cava {
     }
     // El nivel ya no da más salas secas (o juntaría una sala grande que se derrumba): otra bajada, desde lo cavado.
     // Lo de la obra larga que no cabe no baja: el motor de obras busca otra cosa.
-    if (nivel === Autonomia.Preguntan || obraPed) return;
+    if (nivel === Autonomia.Preguntan || obraPed || !filaOk("crecer")) return;
     const cands = this.bajadas(pie, true);
     if (!cands.length) {
       // Autonomía, tramo 6: lo que falta no tiene dónde ni se puede bajar; la obra larga no espera a eso.
@@ -1351,6 +1456,11 @@ export class Cava {
       if (s.celdas.every((c) => this.cavada(s, c))) {
         this.terminar(s);
         cambio = true;
+        continue;
+      }
+      // Tramo 4: la fila está parada: queda como está (sin marcas nuevas; las que quedaban se sueltan).
+      if (this.paradaSala(s)) {
+        if (this.soltarMarcas(s)) cambio = true;
         continue;
       }
       if (s.pide || sim.tick < s.inicio) continue;

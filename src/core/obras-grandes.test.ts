@@ -15,7 +15,7 @@ import { describe, it, expect } from "vitest";
 import { Sim } from "./sim";
 import { registerSystems } from "./systems";
 import { obrasOf } from "./systems/obras";
-import { partidaNueva } from "./systems/autonomia";
+import { partidaNueva, autonomiaOf } from "./systems/autonomia";
 import { obrasGrandesOf, OBRAS_GRANDES_BLOB, PASADA_MAX, CAVADAS_OBRA_POR_ADULTO } from "./systems/obras-grandes";
 import { stateHash } from "./hash";
 import { saveSim, loadSim } from "./save";
@@ -144,6 +144,31 @@ describe("autonomía, tramo 6: la obra larga", () => {
     expect(bloquesConocidos()).toContain(OBRAS_GRANDES_BLOB);
   }, 120_000);
 
+  it("la hoja «Lo que falta» tiene la fila de la obra larga y Parar la deja quieta hasta soltarla", () => {
+    const sim = partida(3);
+    dias(sim, 16);
+    const og = obrasGrandesOf(sim)!;
+    const au = autonomiaOf(sim)!;
+    expect(og.obras.length).toBeGreaterThan(0);
+    const fila = au.vista().filas.find((f) => f.id === "obra");
+    expect(fila).toBeDefined();
+    expect(fila!.parable).toBe(true);
+    expect(fila!.hacen).toContain("%");
+    expect(au.parar("obra")).toBe(true);
+    // En el acto, ninguna marca de la obra; y en los días que siga parada, ninguna nueva ni obra cerrada por no avanzar.
+    expect(og.obras.every((o) => o.marcadas.size === 0)).toBe(true);
+    const abiertas = og.obras.length;
+    const hecho = og.obras.map((o) => o.hecho);
+    dias(sim, 5);
+    expect(og.obras.length).toBe(abiertas);
+    expect(og.obras.every((o) => o.marcadas.size === 0)).toBe(true);
+    expect(og.obras.map((o) => o.hecho)).toEqual(hecho);
+    expect(au.vista().filas.find((f) => f.id === "obra")!.parada).toBe(true);
+    expect(au.soltar("obra")).toBe(true);
+    dias(sim, 2);
+    expect(og.obras.some((o) => o.marcadas.size > 0) || og.obras.length !== abiertas).toBe(true);
+  }, 120_000);
+
   it("costo: el frente y la tajada del día, por debajo de 0,2 ms", () => {
     const sim = partida(3);
     dias(sim, 18);
@@ -160,6 +185,7 @@ describe("autonomía, tramo 6: la obra larga", () => {
       og.paso();
       peor = Math.max(peor, performance.now() - t0);
     }
+    console.log(`[obra larga] frente ${frente.toFixed(3)} ms, peor tajada ${peor.toFixed(3)} ms`);
     expect(frente).toBeLessThan(perfLimit(0.2));
     expect(peor).toBeLessThan(perfLimit(0.2, 5));
   }, 60_000);

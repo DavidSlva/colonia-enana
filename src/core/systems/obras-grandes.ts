@@ -47,6 +47,8 @@ import { aguaOf } from "./agua";
 import { vistaOf } from "./vista";
 import { zonasOf } from "../zonas";
 import { autonomiaOf, PIEDRA_RESERVA } from "./autonomia";
+import { cancelJob } from "./jobs";
+import { FALTA } from "../../content/falta";
 import { columnasPara, type Rejilla } from "./columnas";
 import { erasOf } from "../eras";
 import { People } from "../people/people";
@@ -255,6 +257,46 @@ export class ObrasGrandes {
     return (obrasOf(this.sim)?.autonomia ?? Autonomia.Basico) >= Autonomia.Mucho;
   }
 
+  /** Parada desde la hoja "Lo que falta" (tramo 4): queda como está hasta soltarla. */
+  parada(): boolean {
+    return autonomiaOf(this.sim)?.paradas.has("obra") ?? false;
+  }
+
+  /** Parar (la orden de la hoja): las marcas de todas las obras se borran en el acto y sus trabajos se cancelan. */
+  pararTodo(): void {
+    const m = this.sim.map;
+    const jobs = this.st.jobs;
+    for (const o of this.obras) {
+      for (const i of o.marcadas) {
+        const r = o.resta.get(i);
+        const ex = r ? ORDENES[ORDEN_LISTA[r[1]]] : undefined;
+        if (!ex || m.marks[i] !== ex.mark || m.marcaDelJugador(i)) continue;
+        const id = jobs.jobAt[i];
+        if (id >= 0 && jobs.kind[id] === ex.mark) cancelJob(this.sim, this.st, id);
+        m.clearMark(i);
+      }
+      o.marcadas.clear();
+    }
+    this.version++;
+  }
+
+  /** Lo que la hoja dice de la obra larga: la primera obra abierta, su etapa y su %. */
+  hoja(): { texto: string; pos: number } | null {
+    const v = this.vista();
+    if (!v.length) return null;
+    const o = v[0];
+    let texto = FALTA.hacen.obra(o.nombre, o.nombreEtapa, o.pct);
+    if (v.length > 1) texto += FALTA.hacen.mas(v.length - 1);
+    return { texto, pos: o.pos };
+  }
+
+  /** Las casillas de las obras abiertas (para contar las manos de la fila). */
+  casillas(): number[] {
+    const out: number[] = [];
+    for (const o of this.obras) out.push(...o.marcadas);
+    return out;
+  }
+
   private nivel(): number {
     return obrasOf(this.sim)?.autonomia ?? Autonomia.Basico;
   }
@@ -359,23 +401,33 @@ export class ObrasGrandes {
   /** Hasta SALAS_POR_OBRA salas abiertas del mismo nivel con algo por terminar, que no estén en otra obra. */
   salasSinTerminar(): { piso: number[]; paredes: number[] } | null {
     const cv = cavaOf(this.sim);
-    if (!cv) return null;
-    const m = this.sim.map;
-    const salas = cv.salas
-      .filter((s) => PARA_TERMINAR.has(s.t) && cv.estadoSala(s.id) === "hecha" && !s.celdas.some((c) => this.porCasilla.has(c) || this.vedada(c)))
-      .sort((a, b) => a.z - b.z || a.id - b.id);
-    const pul = this.sabe("piedra_pulida");
     const co = construirOf(this.sim);
-    if (!co) return null;
-    for (const s of salas) {
-      const elegidas = [s, ...salas.filter((x) => x !== s && x.z === s.z)].slice(0, SALAS_POR_OBRA);
-      const piso: number[] = [];
-      for (const x of elegidas) for (const c of x.celdas) if (m.tiles[c] === Tile.Open) piso.push(c);
-      const paredes = this.paredesDe(piso);
-      const falta = piso.some((c) => co.queSuelo(c) === null) || (pul && [...piso, ...paredes].some((c) => co.quePulir(c) === null));
-      if (falta) return { piso, paredes };
+    if (!cv || !co) return null;
+    const m = this.sim.map;
+    const pul = this.sabe("piedra_pulida");
+    // ¿Le falta algo a la sala? Lo hecho (losa, pulida) se descarta sin más preguntas: una sala terminada cuesta poco.
+    const falta = (celdas: readonly number[]): boolean => {
+      for (const c of celdas) {
+        if (m.tiles[c] !== Tile.Open) continue;
+        if (!co.losa(c) && co.queSuelo(c) === null) return true;
+        if (pul && !co.pulida(c) && co.quePulir(c) === null) return true;
+      }
+      if (pul) for (const c of this.paredesDe(celdas)) if (!co.pulida(c) && co.quePulir(c) === null) return true;
+      return false;
+    };
+    const libre = (celdas: readonly number[]) => !celdas.some((c) => this.porCasilla.has(c) || this.vedada(c));
+    const salas = cv.salas.filter((x) => PARA_TERMINAR.has(x.t) && cv.estadoSala(x.id) === "hecha").sort((a, b) => a.z - b.z || a.id - b.id);
+    const elegidas: (typeof salas)[number][] = [];
+    for (const x of salas) {
+      if (elegidas.length && x.z !== elegidas[0].z) break;
+      if (!falta(x.celdas) || !libre(x.celdas)) continue;
+      elegidas.push(x);
+      if (elegidas.length >= SALAS_POR_OBRA) break;
     }
-    return null;
+    if (!elegidas.length) return null;
+    const piso: number[] = [];
+    for (const x of elegidas) for (const c of x.celdas) if (m.tiles[c] === Tile.Open) piso.push(c);
+    return { piso, paredes: this.paredesDe(piso) };
   }
 
   /** Una sala nueva de la cava (Gran Sala, galería), si el tope de lo excavado la deja. */
@@ -461,7 +513,7 @@ export class ObrasGrandes {
   private cartaDeEstacion(): void {
     const sim = this.sim;
     const est = Math.floor(sim.tick / TICKS_PER_SEASON);
-    if (est === this.estacion || !this.activo()) return;
+    if (est === this.estacion || !this.activo() || this.parada()) return;
     const cv = cavaOf(sim);
     if (!cv || cv.salas.filter((s) => s.t !== SalaTipo.Escalera && s.t !== SalaTipo.Columnas && cv.estadoSala(s.id) === "hecha").length < SALAS_ANTES) return;
     const cands = this.candidatas()
@@ -514,7 +566,7 @@ export class ObrasGrandes {
 
   /** Abre la próxima obra si hay cupo: la elegida primero, luego las otras de la carta, luego el catálogo. */
   private abrir(): void {
-    if (!this.activo() || this.estacion < 0 || this.carta || this.obras.length >= this.cupo()) return;
+    if (!this.activo() || this.parada() || this.estacion < 0 || this.carta || this.obras.length >= this.cupo()) return;
     const sim = this.sim;
     const cands = this.candidatas();
     if (!cands.length) return;
@@ -591,7 +643,7 @@ export class ObrasGrandes {
 
   /** Lo que la cava pide por la obra larga (el gancho `Cava.pedirObra`): la primera sala que espera. */
   pedirSala(): PedidoSala | null {
-    if (!this.activo() || this.frenada()) return null;
+    if (!this.activo() || this.parada() || this.frenada()) return null;
     for (const o of this.obras) {
       if (o.sala !== -2 || o.parada) continue;
       const d = this.def(o);
@@ -632,6 +684,11 @@ export class ObrasGrandes {
   private revisar(o: Obra): void {
     const sim = this.sim;
     const d = this.def(o);
+    // Parada desde la hoja: queda como está (no se cierra por no avanzar).
+    if (this.parada()) {
+      o.avance = sim.tick;
+      return;
+    }
     if (this.etapaCava(o)) {
       if (o.sala === -2) {
         if (sim.tick - o.avance > SIN_AVANCE_TICKS) return this.cerrar(o, T.por.sitio);
@@ -651,7 +708,7 @@ export class ObrasGrandes {
       return;
     }
     if (o.resta.size === 0) return this.siguienteEtapa(o);
-    if (o.parada) {
+    if (o.parada || this.parada()) {
       o.avance = sim.tick;
       return;
     }
@@ -728,7 +785,7 @@ export class ObrasGrandes {
   // ---------------------------------------------------------------- el frente (cada FRENTE_PERIODO ticks)
 
   frente(): void {
-    if (!this.obras.length) return;
+    if (!this.obras.length || this.parada()) return;
     const sim = this.sim;
     const m = sim.map;
     let freno: boolean | undefined;
@@ -1044,6 +1101,8 @@ export function installObrasGrandes(sim: Sim, st: SystemsState): ObrasGrandes {
       },
     };
   }
+  const au = autonomiaOf(sim);
+  if (au) au.obraHoja = { hacen: () => og.hoja(), casillas: () => og.casillas(), parar: (on) => (on ? og.pararTodo() : undefined) };
   const cv = cavaOf(sim);
   if (cv) {
     cv.pedirObra = () => og.pedirSala();
