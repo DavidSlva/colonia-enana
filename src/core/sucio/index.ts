@@ -770,6 +770,7 @@ export function installSucio(sim: Sim, st: SystemsState, dificultad?: string): S
   sim.onCommand("choose", (_s, c) => {
     if (c.type === "choose" && s.activo) s.onChoose(c.card, c.option);
   });
+  sim.onCommand("sucio", (_s, c) => c.type === "sucio" && ordenSucio(sim, c)); // 11j: la orden de la pantalla
   sim.addSystem({ name: "sucio", period: TICKS_PER_DAY, offset: 31, run: () => s.diaPasa() });
   sim.addSystem({ name: "sucio-hora", period: HORA_SUCIO, offset: 37, run: () => s.horaPasa() });
   return s;

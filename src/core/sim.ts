@@ -207,7 +207,13 @@ export type Command =
   /** Fase 10, tramo 10b (src/core/carros): trazar en L un camino allanado o una vía, hacer rampa una escalera, o quitar. */
   | { type: "carros"; act: "allanar" | "via" | "rampa" | "quitar"; x0: number; y0: number; x1: number; y1: number; z: number }
   /** Fase 10, tramo 10g (src/core/gremios): encender, apagar o levantar el horno que no duerme, trazar el monte de turnos, poner la carga de polvo. */
-  | import("./gremios/index").OrdenGremios;
+  | import("./gremios/index").OrdenGremios
+  /** Fase 11, tramo 11j: las órdenes de las eras 7 a 9 (11a, 11b, 11c, 11d y 11g; las valida cada tramo con su `onCommand`). */
+  | import("./vapor/index").OrdenVapor
+  | import("./sucio/index").OrdenSucio
+  | import("./rayo/index").OrdenRayo
+  | import("./barrios/index").OrdenBarrios
+  | import("./sellado/index").OrdenSellado;
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

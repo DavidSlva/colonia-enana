@@ -170,6 +170,7 @@ function start(s: Sim, registered?: PathFinder, dificultad?: DificultadId): void
   sim = s;
   pf = p;
   edadesOlvidar(); // 10i: la foto de las eras viaja entera en la partida nueva
+  industriaOlvidar(); // 11j: la de las eras 7 a 9 también
   diag.partidaNueva();
   diagEra = erasOf(s)?.current() ?? "";
   diagAgents = s.agents.count;
@@ -487,6 +488,9 @@ function snapshot(): void {
   // Fase 10, tramo 10i: todo lo de las eras para la vista (src/client/edades-vista.ts), solo cuando cambia.
   const ed = edadesFoto(sim);
   if (ed) snap.edades = ed;
+  // Fase 11, tramo 11j: lo de las eras 7 a 9 para la vista (src/client/industria-vista.ts), solo cuando cambia.
+  const ind = industriaFoto(sim);
+  if (ind) snap.industria = ind;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -1481,6 +1485,29 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply(msg);
       afterCommand();
       break;
+    case "vapor":
+    case "sucio":
+    case "rayo":
+    case "barrios":
+    case "sellado": {
+      // Fase 11, tramo 11j: las órdenes de las eras 7 a 9 (las valida cada tramo; sin su saber no hacen nada).
+      if (!sim) break;
+      const nums = Object.entries(msg).filter(([k]) => k !== "type" && k !== "act" && k !== "k" && k !== "uso" && k !== "c");
+      if (!nums.every(([, v]) => typeof v === "boolean" || Number.isInteger(v))) break;
+      sim.apply(msg);
+      afterCommand();
+      break;
+    }
+    case "demo_industria": {
+      // 11j, solo con `?demo=industria`: una muestra de cada cosa de las eras 7 a 9 junto al fuego (src/client/industria-demo.ts).
+      if (!sim) break;
+      const r = demoIndustria(sim, typeof msg.caso === "string" ? msg.caso : "");
+      sim.say(r.dice);
+      if (r.look) post({ type: "demo_agua", look: r.look });
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
     case "demo_edades": {
       // 10i, solo con `?demo=edades`: una muestra de cada cosa de las eras junto al fuego (src/client/edades-demo.ts).
       if (!sim) break;
@@ -1876,6 +1903,8 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (no) out.noObras = no;
   const edT = edadesTarjeta(s, i); // 10i: la obra de fuerza con su barra, el camino, los vehículos y el mercado
   if (edT) out.edades = edT;
+  const inT = industriaTarjeta(s, i); // 11j: la obra de las eras 7 a 9 con sus botones, la barra del rayo, humo, agua, barrio
+  if (inT) out.industria = inT;
   return out;
 }
 
@@ -2445,3 +2474,7 @@ import { demoCarros } from "./carros-demo";
 // --- Fase 10, tramo 10i: la foto y la tarjeta de las eras (src/client/edades-vista.ts) y `?demo=edades` ---
 import { edadesFoto, edadesTarjeta, edadesOlvidar } from "./edades-vista";
 import { demoEdades } from "./edades-demo";
+
+// --- Fase 11, tramo 11j: la foto y la tarjeta de las eras 7 a 9 (src/client/industria-vista.ts) y `?demo=industria` ---
+import { industriaFoto, industriaTarjeta, industriaOlvidar } from "./industria-vista";
+import { demoIndustria } from "./industria-demo";
