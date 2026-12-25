@@ -24,7 +24,7 @@ import { DESCUBRIMIENTOS } from "../../content/saber";
 import { potenciaDe, potenciaPorEnano } from "../industria/api";
 
 /** Oficios que dan comida (los demás hacen "especialistas que no producen comida"). */
-const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate"].map((s) => (SKILLS as readonly string[]).indexOf(s)));
+const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate", "pesca"].map((s) => (SKILLS as readonly string[]).indexOf(s)));
 /** Nivel desde el que un oficio cuenta como especialidad, y desde el que un enano es maestro (sin módulo del saber). */
 const SPECIALIST_LEVEL = 5;
 const MASTER_LEVEL = 10;

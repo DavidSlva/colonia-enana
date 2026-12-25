@@ -1132,7 +1132,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "fish":
       if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
-      sim.apply({ type: "fish", x: msg.x, y: msg.y, z: msg.z, on: !!msg.on });
+      sim.apply({ type: "fish", x: msg.x, y: msg.y, z: msg.z, on: !!msg.on, ...(msg.act === "quitar" || msg.act === "noaqui" || msg.act === "permitir" ? { act: msg.act } : {}) });
       afterCommand();
       break;
     case "agua":

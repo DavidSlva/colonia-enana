@@ -96,7 +96,7 @@ export const ROLES = ["a", "b", "c"] as const;
 export type Rol = (typeof ROLES)[number];
 
 /** Oficios: deben coincidir con SKILLS de src/core/people/api.ts (lo comprueba la prueba). */
-export type Oficio = "mineria" | "agricultura" | "construccion" | "cocina" | "artesania" | "combate" | "social" | "medicina";
+export type Oficio = "mineria" | "agricultura" | "construccion" | "cocina" | "artesania" | "combate" | "social" | "medicina" | "pesca";
 
 export interface FiltroActor {
   /** Nivel mínimo de un oficio (0..20). */

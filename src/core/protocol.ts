@@ -475,6 +475,8 @@ export interface WaterTileInfo {
   canFish: boolean;
   noFish: string;
   endless: boolean;
+  /** La pesca por su cuenta (systems/pesca-sola.ts): puesto que eligieron ellos, fantasma, orilla cansada o vedada. */
+  sola?: import("./systems/agua").PuestoSoloInfo;
 }
 
 export interface FarmTileInfo {

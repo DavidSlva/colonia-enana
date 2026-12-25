@@ -69,6 +69,7 @@ import { ZONAS_BLOB } from "../zonas/api";
 import { installPlano, parsePlanoBlob, PLANO_BLOB } from "./plano";
 import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
 import { installAutonomia } from "./autonomia";
+import { installPescaSola } from "./pesca-sola";
 import { installObrasGrandes } from "./obras-grandes";
 import { installOcurrencias } from "./ocurrencias";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
@@ -211,6 +212,8 @@ export interface RegisterOptions {
   autonomia?: false;
   /** Autonomía, tramo 6 (obras-grandes.ts): la obra larga desde "Hacen mucho". `false` la apaga. */
   obrasGrandes?: false;
+  /** La pesca por su cuenta (pesca-sola.ts): eligen solos dónde pescar desde "Hacen mucho". `false` la apaga. */
+  pescaSola?: false;
   /** false: sin el marco de la 6c-3 (src/core/marco): el mapa no crece hacia abajo. */
   marco?: false;
   /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
@@ -417,6 +420,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Autonomía, tramo 3 (autonomia.ts): comer y sacar piedra solos desde "Hacen mucho" (la sala del huerto y la cantera
   // las cava la cava; la siembra, buildFarm). Después de la cava (le pone `pedirSala`). `{ autonomia: false }` lo apaga.
   if (opts.autonomia !== false) installAutonomia(sim, st, opts.dificultad);
+  // La pesca por su cuenta (pesca-sola.ts, 2026-12-25): desde "Hacen mucho" eligen dónde pescar, con fantasma, causa y
+  // veto, y la orilla pescada todos los días se cansa. Después de la autonomía (fila Comer). `{ pescaSola: false }`.
+  if (opts.autonomia !== false && opts.pescaSola !== false) installPescaSola(sim, pf);
   // Autonomía, tramo 6 (obras-grandes.ts): el motor de obras (la obra larga; Máxima libertad, el tramo 7). Después de
   // la cava, construir y la autonomía (envuelve sus trabajos y ganchos). `{ obrasGrandes: false }` lo apaga.
   if (opts.autonomia !== false && opts.obrasGrandes !== false && opts.cava !== false) installObrasGrandes(sim, st);
