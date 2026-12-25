@@ -677,9 +677,10 @@ export class Salas {
         this.mudanza(s, mu.f, mu.t, ads);
         return;
       }
-      const fs = this.faltanDe(s);
-      if (fs.length) {
-        pick = { s, f: fs[0], swap: -1 };
+      // Solo se talla lo que tiene dónde ir: sin lugar en la sala, no se gasta piedra en una pieza que se desarmaría.
+      const f = this.faltanDe(s).find((x) => this.destino(s, x) >= 0);
+      if (f !== undefined) {
+        pick = { s, f, swap: -1 };
         break;
       }
     }
@@ -1024,13 +1025,15 @@ export class Salas {
     pts[PTS_COSTUMBRE] = puntosCostumbre(elaboracionOf(sim)?.costumbreDe(pid, 3) ?? 0);
     const g = Math.min(Grado.Maestro, gradoDe6(pts));
     pp?.addThought(pid, "creo_algo");
+    // El destino se busca antes de pasar la tarea a "llevar": con k 1 y `t` aún en el puesto, `destino` la contaba como
+    // una casilla tapada de la sala y la cuarta pieza nunca tenía lugar (se tallaba, se desarmaba y se volvía a tallar).
+    const dest = ta.swap >= 0 ? (this.piezas.find((p) => p.id === ta.swap)?.pos ?? -1) : this.destino(s, ta.f);
     ta.k = 1;
     ta.mat = mat;
     ta.g = g;
     ta.esc = escalonDe(ta.f, mat);
     ta.autor = pid;
     ta.dia = Math.floor(sim.tick / TICKS_PER_DAY);
-    const dest = ta.swap >= 0 ? (this.piezas.find((p) => p.id === ta.swap)?.pos ?? -1) : this.destino(s, ta.f);
     if (dest < 0 || !this.mandarOPedir(a, dest)) {
       this.quitarTarea(ta);
       sim.stock.stone += Math.floor(d.piedra / 2);
