@@ -207,6 +207,8 @@ export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
 export interface RegisterOptions {
   /** false: sin la autonomía del tramo 3 (systems/autonomia.ts: comer y sacar piedra solos): todo como antes. */
   autonomia?: false;
+  /** false: sin el tramo 5 (systems/puestos.ts: puesto del día y rato libre): todo como antes. */
+  puestos?: false;
   /** false: sin el marco de la 6c-3 (src/core/marco): el mapa no crece hacia abajo. */
   marco?: false;
   /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
