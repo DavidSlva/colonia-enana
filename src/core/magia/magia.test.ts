@@ -85,12 +85,23 @@ function huecoHondo(sim: Sim): number {
   return -1;
 }
 
+/** Apaga los lugares de poder de la semilla (como los apaga un desborde de la Vigilia): no se hallan ni se velan. */
+function apagarLugares(sim: Sim): void {
+  const mg = magiaOf(sim);
+  if (mg) for (let n = 0; n < mg.semilla.length; n++) mg.lugarG(n).apagado = true;
+}
+
 describe("MD2 · sin uso, la partida es la de antes", () => {
   for (const seed of [1, 2026])
     it(`semilla ${seed}: 60 días con y sin el módulo dan las mismas partes, sin bloque ni flujos`, () => {
       // Sin las salas solas (2026-12-24): al cavar hallan un lugar de la semilla y alguien con don aprende a velar.
+      // Y con los lugares de poder de la semilla apagados (David, 2026-12-25): con el derrumbe en el vano (columnas) la
+      // colonia de la semilla 1 llega a uno el día 17. Se apagan en las dos partidas para que el escenario sea el mismo
+      // (sin el módulo no hay lugares que apagar).
       const a = partida(seed, { cava: false });
       const b = partida(seed, { magia: false, cava: false });
+      apagarLugares(a.sim);
+      apagarLugares(b.sim);
       a.step(60);
       b.step(60);
       expect(hashParts(a.sim)).toEqual(hashParts(b.sim));

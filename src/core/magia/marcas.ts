@@ -122,7 +122,10 @@ function sitioDe(mg: Magia, k: MarcaK): number {
     case "firmeza": {
       const ev = eventsOf(sim);
       if (!ev) return -1;
-      const room = ev.ctx.metrics.roomTiles(ev.ctx.metrics.bigRoomSeed);
+      // La firmeza va donde caería el techo: el mayor vano sin apoyo (columnas.ts) o, si no hay, la sala mayor.
+      const mt = ev.ctx.metrics;
+      const vano = mt.vanoTiles();
+      const room = vano.length ? vano : mt.roomTiles(mt.bigRoomSeed);
       return room.length ? room[room.length >> 1] : -1;
     }
     case "frescor": {

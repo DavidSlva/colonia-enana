@@ -23,7 +23,7 @@ export const PISTAS: readonly Pista[] = [
   { id: "pista_inalcanzable", tema: "excavar", momento: "excavacion_inalcanzable", prioridad: 70, ancla: "herramienta_escalera", texto: "Nadie llega a esa marca. Hace falta una escalera (🔨 Construir → 🪜 Escalera) o un pasillo hasta ella." },
   { id: "pista_cancelar", tema: "excavar", prioridad: 20, ancla: "herramienta_cancelar", si: [{ m: "casillas_excavadas", op: ">=", v: 20 }], texto: "¿Marcaste de más? ✖ Cancelar borra las marcas que arrastres." },
   { id: "pista_mineral", tema: "excavar", momento: "primer_mineral", prioridad: 50, ancla: "hud_piedra", texto: "Las vetas brillantes dan mineral ✨. Hay más cuanto más hondo cavas." },
-  { id: "pista_derrumbe", tema: "peligro", prioridad: 75, ancla: "mapa", si: [{ m: "sala_mayor", op: ">=", v: 25 }], texto: "Las salas muy grandes pueden derrumbarse. Deja columnas de roca sin cavar." },
+  { id: "pista_derrumbe", tema: "peligro", prioridad: 75, ancla: "mapa", si: [{ m: "vano_mayor", op: ">=", v: 20 }], texto: "Un techo lejos de toda pared puede caer. Pon columnas (🔨 Construir) o deja pilares de roca sin cavar." },
   { id: "pista_agua", tema: "peligro", prioridad: 65, ancla: "mapa", si: [{ m: "agua_expuesta", op: ">=", v: 1 }], texto: "Cavaste junto al agua. Las paredes húmedas pueden filtrar y anegar la galería." },
 
   // --- Comida ---

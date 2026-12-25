@@ -111,11 +111,15 @@ export function derrumbe(ctx: EventsCtx, actor: number, r: number, rng: Rng): Ma
   const m = ctx.metrics;
   m.markDirty();
   m.refresh(true);
-  const room = m.roomTiles(m.bigRoomSeed);
-  if (room.length === 0) return { tiles: 0, trapped: [] };
+  // Autonomía, tramo 2: cae el techo del mayor vano sin apoyo (columnas.ts), no cualquier rincón de la sala. Sin
+  // vano (un temblor que encadena el derrumbe) cae donde siempre: en la sala mayor.
+  const vano = m.vanoTiles();
+  const room = m.roomTiles(vano.length ? vano[0] : m.bigRoomSeed);
+  const pool = vano.length ? vano : room;
+  if (pool.length === 0) return { tiles: 0, trapped: [] };
   const map = ctx.sim.map;
   const ap = actorPos(ctx, actor);
-  const center = ap >= 0 && room.includes(ap) ? ap : room[rng.int(room.length)];
+  const center = ap >= 0 && pool.includes(ap) ? ap : pool[rng.int(pool.length)];
   // "Magia y dioses": lo que sostiene la roca (la montaña quieta de un dios; las marcas de firmeza de MD2).
   const sostiene = ctx.st.arcano.derrumbe(center);
   if (sostiene) {

@@ -9,6 +9,8 @@
  *  - Grabar: el cincel en diagonal con una chispa de oro.
  * Acabados: la losa (cuatro piedras con juntas, del tono de su material), lo pulido (un velo claro y brillante en la
  * cara que da al cuarto, o en el piso) y el grabado (la espiral en relieve en esa cara).
+ * Columna (autonomía, tramo 2; bit 8 de los acabados): basa y capitel que sobresalen del bloque de roca y cuatro
+ * estrías por cara, del tono de su material; marcada (bit 16), el fuste fantasma.
  */
 import type { Emitir, FotoModelos, Modelo3D } from "./api";
 import { Capas, cadaUno, carasAbiertas, idx, juego, pared } from "./comun";
@@ -72,6 +74,20 @@ const J = juego(7, 4096, {
       k.caja(0.06, 0.06, 0.03, 0x3a3026, { x: Math.cos(a) * r, y: 0.5 + Math.sin(a) * r, z: 0.51, rz: a, ao: false, vari: 0.05 });
     }
   }, { sombra: false }],
+  // Columna: basa y capitel algo más anchos que el bloque, y estrías verticales en las cuatro caras.
+  columna: [(k) => {
+    k.caja(1.06, 0.12, 1.06, 0xffffff, { y: 0, vari: 0.05 });
+    k.caja(1.08, 0.1, 1.08, 0xffffff, { y: 0.9, vari: 0.05 });
+    const n = k.alto ? 4 : 2;
+    for (let j = 0; j < n; j++) {
+      const o = -0.36 + (j * 0.72) / Math.max(1, n - 1);
+      k.caja(0.05, 0.76, 0.02, 0x2a241c, { x: o, y: 0.13, z: 0.505, ao: false, vari: 0 });
+      k.caja(0.05, 0.76, 0.02, 0x2a241c, { x: o, y: 0.13, z: -0.505, ao: false, vari: 0 });
+      k.caja(0.02, 0.76, 0.05, 0x2a241c, { z: o, y: 0.13, x: 0.505, ao: false, vari: 0 });
+      k.caja(0.02, 0.76, 0.05, 0x2a241c, { z: o, y: 0.13, x: -0.505, ao: false, vari: 0 });
+    }
+  }, { colorPorInstancia: true }],
+  columnaF: [(k) => k.cil(0.32, 0.32, 1, 0xd8c8a0, { lados: 10 }), { mat: "fantasma", sombra: false }],
   grabadoPiso: [(k) => {
     const n = k.alto ? 22 : 9;
     for (let j = 0; j < n; j++) {
@@ -111,6 +127,8 @@ const caras: number[] = [];
 export function emitirAcabado(emitir: Emitir, f: FotoModelos | null, x: number, y: number, z: number, bits: number, mat: number): void {
   const X = x + 0.5, Z = y + 0.5, Y = -z;
   const esPared = f ? pared(f.mapa, x, y, z) : false;
+  if (bits & 8) emitir(I.columna, X, Y, Z, 0, 1, LOSA_TONOS[mat % LOSA_TONOS.length]);
+  if (bits & 16) emitir(I.columnaF, X, Y, Z, 0);
   if (bits & 2) emitir(I.losa, X, Y, Z, 0, 1, LOSA_TONOS[mat % LOSA_TONOS.length] ?? hexDe(colorDe(Tile.Rock, mat)));
   if (esPared) {
     carasAbiertas(f!.mapa, x, y, z, caras);

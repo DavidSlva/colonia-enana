@@ -288,8 +288,11 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // Valores de antes de las eras 4 a 9 con la misma partida. Eran los de main (6bcda9c); desde la autonomía (tramo 1
     // "Destrabar", que cambia toda partida nueva a propósito) son los de su rama sin las eras 4 a 9 (89062a0), y con
     // ellas dan lo mismo: lo que mide la prueba sigue igual.
+    // Autonomía, tramo 2 (2026-12-25, columnas): el estado de las métricas lleva el vano y "construir" pasa a FORMAT 3,
+    // así que cambian los bytes de toda partida, y donde haya un techo ancho sin apoyo la cava pide columnas (diseño del
+    // tramo): son los de la rama del tramo 2 unida con main (detalle en docs/decisiones.md, entrada del tramo 2).
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [822863448, 436924479, 4144599450];
+const HASHES_DE_HOY = [550935492, 1653718748, 3748099926];

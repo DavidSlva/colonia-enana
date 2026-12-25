@@ -205,7 +205,7 @@ export const RAREZAS_CRIATURAS: readonly Detonante[] = [
     tasa: 40,
     causas: [
       { si: { gancho: "cr_campana", dias: 10 }, t: "Hace {v} días que la campana de hueso cuelga junto a la boca." },
-      { si: { c: { m: "sala_mayor", op: ">=", v: 25 } }, t: "La sala más grande bajo tierra tiene {v} casillas sin columna." },
+      { si: { c: { m: "vano_mayor", op: ">=", v: 25 } }, t: "La sala más grande bajo tierra tiene {v} casillas sin columna." },
     ],
     gancho: "cr_campana",
     lugar: "sala",

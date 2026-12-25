@@ -15,7 +15,8 @@ export const enum SalaTipo {
   Comedor = 6,
   /** CAVA-03: el cementerio cavado, apartado. */
   Cementerio = 7,
-  // 8 queda para las columnas (autonomía, tramo 2, rama paralela).
+  /** Autonomía, tramo 2: columnas que sostienen un techo ancho (no se cava: se levantan sobre el suelo). */
+  Columnas = 8,
   /** Autonomía, tramo 3: la sala donde plantan para comer (se cava y se siembra su suelo). */
   Huerto = 9,
   /** Autonomía, tramo 3: la cantera, roca que se pica solo por la piedra. */
@@ -31,6 +32,7 @@ export const SALA_NOMBRE: Readonly<Record<number, string>> = {
   5: "Cuarto de curar",
   6: "Comedor bajo la roca",
   7: "Cementerio bajo la roca",
+  8: "Columnas para el techo",
   9: "Sala del huerto",
   10: "Cantera",
 };
@@ -42,6 +44,7 @@ export const SALA_EL: Readonly<Record<number, string>> = {
   5: "el cuarto de curar",
   6: "el comedor",
   7: "el cementerio",
+  8: "las columnas",
   9: "la sala del huerto",
   10: "la cantera",
 };
@@ -54,6 +57,7 @@ export const SALA_PLURAL: Readonly<Record<number, string>> = {
   5: "cuartos de curar",
   6: "comedores",
   7: "cementerios",
+  8: "columnas",
   9: "salas de huerto",
   10: "canteras",
 };
@@ -66,6 +70,7 @@ export const SALA_PLANO: Readonly<Record<number, string>> = {
   5: "curar",
   6: "comedor",
   7: "tumba",
+  8: "",
   9: "huerto",
   10: "",
 };
@@ -84,7 +89,8 @@ export const enum SalaRegla {
   Jugador = 8,
   /** CAVA-03: el cementerio, lejos de donde duermen y comen. */
   Apartado = 9,
-  // 10 queda para las columnas (autonomía, tramo 2, rama paralela).
+  /** Autonomía, tramo 2: las columnas, donde el techo queda más lejos de toda pared. */
+  Vano = 10,
   /** Autonomía, tramo 3: la bajada y la sala del huerto, debajo de la roca que hiela. */
   SinHelada = 11,
   /** Autonomía, tramo 3: la sala del huerto, con agua a 3 casillas (sin pasar la regla de las 2). */
@@ -101,7 +107,7 @@ export const SALA_REGLA: readonly string[] = [
   "Roca sana alrededor, sin agua encima",
   "Donde la pusiste tú",
   "Apartado de donde duermen y comen",
-  "",
+  "Donde el techo queda más lejos de toda pared",
   "Debajo de la roca que hiela: el huerto crece entero",
   "Con agua cerca: el huerto crece entero",
 ];
@@ -111,24 +117,25 @@ const min = (c: string) => (c ? c[0].toLowerCase() + c.slice(1) : c);
 
 export const CAVA = {
   /** La barra al poner el fantasma: "Vamos a abrir el dormitorio aquí: 7 de 7 duermen a la intemperie." */
-  vamos: (t: number, causa: string) => (t === 1 ? `Vamos a bajar aquí: ${min(causa)}` : `Vamos a abrir ${SALA_EL[t] ?? "una sala"} aquí: ${min(causa)}`),
+  vamos: (t: number, causa: string) =>
+    t === 1 ? `Vamos a bajar aquí: ${min(causa)}` : t === 8 ? `Vamos a levantar columnas aquí: ${min(causa)}` : `Vamos a abrir ${SALA_EL[t] ?? "una sala"} aquí: ${min(causa)}`,
   /** La primera bajada con su dormitorio, en una sola línea. */
   vamosPrimera: (causa: string) => `Vamos a bajar y abrir el dormitorio aquí: ${min(causa)}`,
   /** Con "Preguntan todo" o "Así no": la sala espera tu sí. */
-  piden: (t: number, causa: string) => `Quieren abrir ${SALA_EL[t] ?? "una sala"} aquí (toca lo punteado para decir sí): ${min(causa)}`,
-  hecha: (t: number) => (t === 1 ? "Ya hay bajada al nivel de abajo." : `Abrieron ${SALA_EL[t] ?? "la sala"} bajo la roca.`),
+  piden: (t: number, causa: string) => `Quieren ${t === 8 ? "levantar" : "abrir"} ${SALA_EL[t] ?? "una sala"} aquí (toca lo punteado para decir sí): ${min(causa)}`,
+  hecha: (t: number) => (t === 1 ? "Ya hay bajada al nivel de abajo." : t === 8 ? "Levantaron las columnas: el techo ya tiene dónde apoyarse." : `Abrieron ${SALA_EL[t] ?? "la sala"} bajo la roca.`),
   muda: (quien: string) => `${quien} se muda al dormitorio bajo la roca: allí no llueve ni entran las fieras.`,
   mudan: (n: number) => `${n} se mudan al dormitorio bajo la roca: allí no llueve ni entran las fieras.`,
   pausa: "Paran de cavar sus salas: primero la comida y el agua.",
   esperan: "Tus excavaciones ocupan todas las manos: sus salas esperan.",
-  quitada: (t: number) => `Quitaron ${SALA_EL[t] ?? "la sala"}: no cavarán ahí en un año.`,
-  dejan: (t: number, por: string) => `Dejan de cavar ${SALA_EL[t] ?? "la sala"}: ${por}.`,
+  quitada: (t: number) => `Quitaron ${SALA_EL[t] ?? "la sala"}: no ${t === 8 ? "las pondrán" : "cavarán"} ahí en un año.`,
+  dejan: (t: number, por: string) => `Dejan de ${t === 8 ? "levantar" : "cavar"} ${SALA_EL[t] ?? "la sala"}: ${por}.`,
   porJugador: "lo marcaste tú",
   porAgua: "apareció agua cerca",
   porBorrado: "borraste su marca",
   si: "Sí: la empiezan en un rato.",
-  asiNo: (t: number) => `Ya no abren ${SALA_PLURAL[t] ?? "salas"} solos: te los pedirán y esperarán tu sí.`,
-  solos: (t: number) => `Vuelven a abrir ${SALA_PLURAL[t] ?? "salas"} solos.`,
+  asiNo: (t: number) => `Ya no ${t === 8 ? "levantan" : "abren"} ${SALA_PLURAL[t] ?? "salas"} solos: te ${t === 8 ? "las" : "los"} pedirán y esperarán tu sí.`,
+  solos: (t: number) => `Vuelven a ${t === 8 ? "levantar" : "abrir"} ${SALA_PLURAL[t] ?? "salas"} solos.`,
   /** Causas (≤ 120). */
   causa: {
     arriba: (n: number, de: number) => `${n === de ? `Los ${n}` : `${n} de ${de}`} duermen a la intemperie, sin roca encima.`,
@@ -137,6 +144,8 @@ export const CAVA = {
     taller: (n: number) => (n > 0 ? `Tallaron ${n} herramientas al borde del fuego, sin un lugar para el oficio.` : "Ya son muchos y no hay un lugar para el oficio."),
     curar: "Hay heridos y nadie tiene un cuarto seco donde curarlos.",
     hondo: "El nivel de abajo ya no da más salas secas: bajan uno más.",
+    /** Autonomía, tramo 2: un vano sin apoyo cerca de la colonia (la cava pone columnas). */
+    vano: (n: number) => `Un techo de ${n} casillas queda lejos de toda pared: sin columnas puede caer.`,
   },
   /** La tarjeta. */
   tarjeta: {
@@ -197,6 +206,16 @@ export const CAVA2 = {
   quitadaHecha: (t: number) => `Dejan de usar ${SALA_EL[t] ?? "la sala"}: lo cavado queda como hueco.`,
   /** Lo que se dice al bajar a comer, una vez (la primera). */
   primeraComida: (quien: string) => `${quien} baja a comer al comedor: bajo la roca y con los suyos.`,
+};
+
+/** Autonomía, tramo 2 ("Columnas que sostienen"): la tarjeta de las columnas que la colonia levanta sola. */
+export const CAVA_COL = {
+  cuandoFantasma: "Empiezan en un día: lo punteado son las columnas.",
+  cuando: (hechas: number, de: number) => `Levantando: ${hechas} de ${de} columnas.`,
+  cuandoPiedra: (falta: number) => `Esperan piedra: cada columna lleva ${falta} 🪨.`,
+  texto: "La colonia las levanta sola donde el techo queda lejos de toda pared. ✕ Quitar las deshace (lo levantado queda), ⊘ No aquí veda el lugar y Así no hace que te las pidan.",
+  porSuelta: "ahí ya no queda suelo libre alrededor",
+  faltaPiedra: "Las columnas esperan piedra: excava roca o deja de gastarla.",
 };
 
 /**

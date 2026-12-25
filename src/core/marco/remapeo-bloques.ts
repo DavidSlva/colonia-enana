@@ -95,6 +95,8 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       "sinLlegar", "tuyas",
     ],
     f: (r, o) => {
+      // Las salas (también las de columnas del tramo 2 de la autonomía, `SalaTipo.Columnas`: sus celdas son las
+      // casillas donde va cada columna): [id, tipo, z, estado, día, inicio, pide, regla, regla, causa, celdas].
       r.filas(o.salas, [], [10], 11, "salas");
       r.lista(o.marcadas);
       r.filas(o.vetadas, [0]);
@@ -169,10 +171,14 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
     },
   },
   construir: {
-    claves: ["v", "p", "mm", "mu", "pu", "lo", "gr", "dp", "dm", "ds"],
+    // FORMAT 3 (autonomía, tramo 2, "Columnas que sostienen"): `co` las columnas en pie y `cm` las marcadas, listas de
+    // casillas (solo si las hay).
+    claves: ["v", "p", "mm", "mu", "pu", "lo", "gr", "dp", "dm", "ds", "co", "cm"],
     f: (r, o) => {
       r.filas(o.mm, [0]);
       r.lista(o.mu);
+      r.lista(o.co);
+      r.lista(o.cm);
       r.filas(o.pu, [0]);
       r.filas(o.lo, [0]);
       r.filas(o.gr, [0]);
@@ -526,7 +532,7 @@ const VIVO_CLAVES: Record<string, readonly string[]> = {
   cuadrilla: ["cap", "goal", "since", "fronts", "sites", "siteN", "siteK", "jobCursor", "workerCursor", "stats"],
   "eventos.director": ["traitScore", "traitTick", "believersPct", "dado", "capped"],
   "eventos.encargos": [],
-  "eventos.metricas": ["v", "rosterAgent", "rosterPerson", "rosterN", "personAgent", "hungry", "bigRoomSeed", "lastTick", "mapVersion", "lastScan", "dirtyAll", "dirtyLevels", "lastSeq", "lvDug", "lvFarm", "lvStair", "lvExposed", "lvBest", "lvSeed"],
+  "eventos.metricas": ["v", "rosterAgent", "rosterPerson", "rosterN", "personAgent", "hungry", "bigRoomSeed", "lastTick", "mapVersion", "lastScan", "dirtyAll", "dirtyLevels", "lastSeq", "lvDug", "lvFarm", "lvStair", "lvExposed", "lvBest", "lvSeed", "bigVanoSeed", "lvVano", "lvVanoSeed"],
   huida: ["home", "fled", "cx", "cy", "minD"],
   mapa: ["size", "version", "changeLog", "changeSeq", "farmSeq", "waterSeq", "tileSeq", "w", "h", "d"],
   personas: [
@@ -556,6 +562,9 @@ function vivo(r: R, buf: ArrayBuffer): ArrayBuffer {
   const met = g("eventos.metricas");
   met.bigRoomSeed = r.i(met.bigRoomSeed);
   r.tipado(met.lvSeed);
+  // Autonomía, tramo 2: el mayor vano sin apoyo (una casilla suya, en total y por nivel); `lvVano` son tamaños.
+  met.bigVanoSeed = r.i(met.bigVanoSeed);
+  r.tipado(met.lvVanoSeed);
   // Las cuentas por nivel se vuelven a hacer sobre el mapa ancho.
   if ("dirtyAll" in met) met.dirtyAll = true;
   r.tipado(g("huida").home);

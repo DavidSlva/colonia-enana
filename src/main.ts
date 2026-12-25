@@ -142,7 +142,7 @@ let watch = new SnapshotWatcher(feel);
 /** Piedra por casilla de huerto (FARM_COST de systems/tuning.ts; REV6C-02: también el texto del menú). */
 const FARM_STONE = FARM_COST;
 $("farm-cost").textContent = farmCostLabel();
-const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f", floor: "#d8c9a8", chimney: "#b9b4ac", cistern: "#c98a5a", zona: "#d09a3a", barrio: "#8aa070" };
+const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f", floor: "#d8c9a8", column: "#d9cbb0", chimney: "#b9b4ac", cistern: "#c98a5a", zona: "#d09a3a", barrio: "#8aa070" };
 
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
@@ -617,6 +617,11 @@ function pickTool(t: Tool): void {
     toast(`🧱 Un muro lleva ${MURO_COST} 🪨 de un mismo material: excava roca primero.`);
     return;
   }
+  if (t === "column" && slow && !(slow.piedras ?? []).some((p) => p.n >= MURO_COST)) {
+    feedback.emit("ui.denied", {});
+    toast(`🏛 Una columna lleva ${MURO_COST} 🪨 de un mismo material: excava roca primero.`);
+    return;
+  }
   if (t === "floor" && slow && !(slow.piedras ?? []).some((p) => p.n >= SUELO_COST)) {
     feedback.emit("ui.denied", {});
     toast("▦ Una losa lleva 1 🪨: excava roca primero.");
@@ -654,6 +659,8 @@ function updateWallMat(): void {
   buildMenu.querySelector('[data-tool="polish"]')?.classList.toggle("off", !pulir);
   $("polish-cost").textContent = pulir ? "pared o suelo · sube la calidad · luego se graba" : "hace falta saber Piedra pulida";
   buildMenu.querySelector('[data-tool="wall"]')?.classList.toggle("off", !w || w.n < MURO_COST);
+  buildMenu.querySelector('[data-tool="column"]')?.classList.toggle("off", !w || w.n < MURO_COST);
+  $("column-cost").textContent = `${MURO_COST} 🪨 de ${w ? w.name : "piedra"} · sostiene el techo a 2 pasos`;
 }
 $("wall-mat").addEventListener("click", () => {
   const box = $("wall-mats");
@@ -672,7 +679,7 @@ $("wall-mat").addEventListener("click", () => {
       box.hidden = true;
       updateWallMat();
       feedback.emit("ui.tap", {});
-      setTool(tool === "floor" ? "floor" : "wall");
+      setTool(tool === "floor" ? "floor" : tool === "column" ? "column" : "wall");
     }),
   );
   box.hidden = false;
@@ -753,8 +760,8 @@ const designar = {
       send({ type: "farm", ...c, z: viewZ });
       if ((snap.stock.stone ?? 0) < FARM_STONE) hintMoment("huerto_sin_piedra");
     }
-    else if (tool === "wall" || tool === "polish" || tool === "demolish" || tool === "floor") {
-      pedirConstruir(tool === "wall" ? "muro" : tool === "polish" ? "pulir" : tool === "floor" ? "suelo" : "demoler", { ...c, z: viewZ });
+    else if (tool === "wall" || tool === "polish" || tool === "demolish" || tool === "floor" || tool === "column") {
+      pedirConstruir(tool === "wall" ? "muro" : tool === "polish" ? "pulir" : tool === "floor" ? "suelo" : tool === "column" ? "columna" : "demoler", { ...c, z: viewZ });
     } else if (tool === "cancel") {
       send({ type: "designate", ...c, z: viewZ, mark: Mark.None });
       feedback.emit("designate.cancel", { x: c.x1, y: c.y1, z: viewZ });
@@ -783,7 +790,7 @@ type Area = { x0: number; y0: number; x1: number; y1: number; z: number };
 let previaPedida: (Area & { act: ActConstruir; mat?: number }) | null = null;
 /** Pide al worker la vista previa: qué se marcaría, qué conviene confirmar y por qué no se puede el resto. */
 function pedirConstruir(act: ActConstruir, r: Area): void {
-  const mat = act === "muro" || act === "suelo" ? wallMatNow()?.mat : undefined;
+  const mat = act === "muro" || act === "suelo" || act === "columna" ? wallMatNow()?.mat : undefined;
   previaPedida = { act, ...r, ...(mat !== undefined ? { mat } : {}) };
   send({ type: "query", what: "construir", act, ...r, ...(mat !== undefined ? { mat } : {}) });
 }
@@ -806,6 +813,7 @@ function onPrevia(m: ConstruirPreviaMsg): void {
       : m.act === "pulir" ? `✨ A pulir: ${n}.${resto}`
       : m.act === "grabar" ? `🖋 A grabar: ${n}. Quien grabe elige el tema de lo que sabe.${resto}`
       : m.act === "suelo" ? `▦ A enlosar: ${n} de ${wallMatNow()?.name ?? "piedra"}.${resto}`
+      : m.act === "columna" ? `🏛 ${m.n === 1 ? "Una columna" : `${m.n} columnas`} de ${wallMatNow()?.name ?? "piedra"}: cada una sostiene el techo a 2 pasos.${resto}`
       : `🧱 ${m.n === 1 ? "Un muro" : `${m.n} muros`} de ${wallMatNow()?.name ?? "piedra"}.${resto}`,
     );
   };
@@ -1010,6 +1018,11 @@ function updateHint(): void {
     hint.text.textContent = `▦ Arrastra sobre el suelo: cada losa lleva ${SUELO_COST} 🪨 de ${w ? w.name : "piedra"}. Un suelo de piedra sube la calidad del cuarto y se puede pulir.`;
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
+  } else if (tool === "column") {
+    const w = wallMatNow();
+    hint.text.textContent = `🏛 Toca el suelo para una columna (${MURO_COST} 🪨 de ${w ? w.name : "piedra"}), o arrastra sobre una sala: van cada 5 casillas. Cada una sostiene el techo a 2 pasos.`;
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
   } else if (tool === "wall") {
     const w = wallMatNow();
     hint.text.textContent = `🧱 Arrastra sobre suelo libre: cada muro lleva ${MURO_COST} 🪨 de ${w ? w.name : "piedra"}.`;
@@ -1037,7 +1050,7 @@ function updateHint(): void {
 }
 hint.btn.addEventListener("click", () => {
   if (orderMode) setOrderMode(false);
-  else if (tool === "hearth" || tool === "farm" || tool === "canal" || tool === "demolish" || tool === "polish" || tool === "wall" || tool === "floor" || tool === "chimney" || tool === "cistern") setTool("select");
+  else if (tool === "hearth" || tool === "farm" || tool === "canal" || tool === "demolish" || tool === "polish" || tool === "wall" || tool === "floor" || tool === "column" || tool === "chimney" || tool === "cistern") setTool("select");
   else if (selected !== null) {
     send({ type: "draft", agent: selected, on: false });
     hint.el.hidden = true;

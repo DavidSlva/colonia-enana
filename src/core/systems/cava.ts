@@ -30,6 +30,13 @@
  *    con hambre bajan a comer ahí, `irAComer`, y comer ahí alegra, `comio`) y el CEMENTERIO cavado (hay tumbas al raso
  *    o un muerto sin sepultura: el entierro va allá, `tumbaEn`, y la tumba es cavada, no el montículo).
  *
+ *  - COLUMNAS (autonomía, tramo 2; decisión "Columnas que sostienen"): el tope CONEXA_MAX (24) ya deja sus salas sin
+ *    vano sin apoyo (hace falta un cuadro de 5 × 5 de suelo para que una casilla quede a más de 2 pasos de toda pared:
+ *    systems/columnas.ts). Si igual hay un vano cerca de la bajada (lo cavaste tú, una caverna) de COLUMNAS_DESDE o
+ *    más, la colonia pone COLUMNAS (`SalaTipo.Columnas`): fantasma un día (forma 10 de `Obras.nivel`), causa, ✕ Quitar,
+ *    ⊘ No aquí, Así no; se levantan con `construirOf(sim).ponerColumna` (la marca de muro de siempre, con piedra que
+ *    sobre). `vanoSala` es el gancho puro que el motor de obras usará para saber cuánto vano deja una sala nueva.
+ *
  * COSTO (cimiento 7): una pasada por día (sistema "cava") que mira una ventana de 25 × 25 casillas alrededor de la
  * bajada y una validación cada CAVA_VALIDAR ticks que recorre solo las celdas de las salas abiertas y los trabajos
  * de excavar. Nada del tamaño del mapa. Estado en el bloque "cava" (JSON, FORMAT 1), que entra en stateHash. Sin azar:
@@ -60,7 +67,9 @@ import { NUM_SKILLS, skillOfMark } from "./worktypes";
 import { zonasOf } from "../zonas";
 import { HechoTipo } from "../cronica/api";
 import { Autonomia, ObraTipo } from "../../content/obras";
-import { SalaTipo, SalaRegla, SALA_NOMBRE, SALA_PLANO, SALA_REGLA, CAVA, CAVA2, CAVA_TUYAS } from "../../content/cava";
+import { SalaTipo, SalaRegla, SALA_NOMBRE, SALA_PLANO, SALA_REGLA, CAVA, CAVA2, CAVA_COL, CAVA_TUYAS } from "../../content/cava";
+import { columnasPara, vanoDe, type Rejilla, type Vano } from "./columnas";
+import { MURO_COST } from "./tuning";
 
 export const CAVA_BLOB = "cava";
 /**
@@ -88,6 +97,12 @@ const MUDA_DIA = 3;
  * grande": la que no cabe sale de la escalera (que parte) o de una bajada nueva.
  */
 const CONEXA_MAX = 24;
+/** Columnas: un vano sin apoyo de esto o más cerca de la bajada (bajo los 30 del derrumbe) las pide. */
+const COLUMNAS_DESDE = 20;
+/** Radio de la ventana donde se mira el vano (alrededor del pie de la bajada, en su nivel). */
+const RADIO_VANO = 16;
+/** Columnas por vez (si no alcanza, al día siguiente se piden más). */
+const COLUMNAS_MAX = 6;
 
 /** Largo (hacia adentro desde la puerta) y ancho de cada sala; con "Hacen mucho", el dormitorio crece. */
 const MEDIDA: Readonly<Record<number, readonly [number, number]>> = {
@@ -197,6 +212,7 @@ const H_COMIDA = 4;
 /** Lo que la barra ya dijo (no repetirlo en cada validación). */
 const D_PAUSA = 1;
 const D_ESPERA = 2;
+const D_PIEDRA = 4;
 
 const modules = new WeakMap<Sim, Cava>();
 
@@ -282,6 +298,7 @@ export class Cava {
   private cavada(s: Sala, c: number): boolean {
     const t = this.sim.map.tiles[c];
     if (s.t === SalaTipo.Escalera) return t === Tile.Stair;
+    if (s.t === SalaTipo.Columnas) return construirOf(this.sim)?.esColumna(c) ?? false;
     return !TILE_INFO[t].solid;
   }
 
@@ -295,7 +312,8 @@ export class Cava {
     const m = this.sim.map;
     for (const s of this.salas) {
       if (s.estado === Estado.Hecha) continue;
-      for (const c of s.celdas) if (m.zOf(c) === z && !this.cavada(s, c)) out.push(m.xOf(c), m.yOf(c), 0, s.estado === Estado.Cavando ? ObraEstado.EnObra : ObraEstado.Fantasma);
+      const forma = s.t === SalaTipo.Columnas ? 10 : 0; // 10: la columna punteada (render.ts)
+      for (const c of s.celdas) if (m.zOf(c) === z && !this.cavada(s, c)) out.push(m.xOf(c), m.yOf(c), forma, s.estado === Estado.Cavando ? ObraEstado.EnObra : ObraEstado.Fantasma);
     }
   }
 
@@ -313,16 +331,19 @@ export class Cava {
     let hechas = 0;
     for (const c of s.celdas) if (this.cavada(s, c)) hechas++;
     const espera = s.estado === Estado.Cavando && this.frenada() !== null;
+    const col = s.t === SalaTipo.Columnas;
+    const sinPiedra = col && s.estado === Estado.Cavando && (construirOf(this.sim)?.piedraParaColumnas() ?? 0) <= 0;
+    const cuandoCol = s.estado === Estado.Fantasma ? CAVA_COL.cuandoFantasma : espera ? T.cuandoEspera : sinPiedra ? CAVA_COL.cuandoPiedra(MURO_COST) : CAVA_COL.cuando(hechas, s.celdas.length);
     return {
       nombre: SALA_NOMBRE[s.t] ?? "Sala",
       estado: s.estado === Estado.Fantasma ? "fantasma" : "en obra",
       para: T.para,
-      texto: T.texto,
+      texto: col ? CAVA_COL.texto : T.texto,
       porque: [s.r1, s.r2].filter((r) => r > 0).map((r) => SALA_REGLA[r] ?? ""),
       causa: s.causa,
-      cuando: s.pide ? T.cuandoPide : s.estado === Estado.Fantasma ? T.cuandoFantasma : espera ? T.cuandoEspera : T.cuandoCavando(hechas, s.celdas.length),
+      cuando: s.pide ? T.cuandoPide : col ? cuandoCol : s.estado === Estado.Fantasma ? T.cuandoFantasma : espera ? T.cuandoEspera : T.cuandoCavando(hechas, s.celdas.length),
       nota: "",
-      icono: "⛏",
+      icono: col ? "🏛" : "⛏",
       cava: true,
       ...(s.pide ? { pide: true } : {}),
       ...(this.movible(s) ? { moverTxt: CAVA2.moverAyuda(s.t) } : {}),
@@ -361,7 +382,7 @@ export class Cava {
 
   /** ¿Se puede mover? Una sala (no la bajada) que todavía no empezaron a picar. */
   movible(s: Sala): boolean {
-    if (s.t === SalaTipo.Escalera || s.estado === Estado.Hecha) return false;
+    if (s.t === SalaTipo.Escalera || s.t === SalaTipo.Columnas || s.estado === Estado.Hecha) return false;
     for (const c of s.celdas) if (this.cavada(s, c)) return false;
     return true;
   }
@@ -624,6 +645,82 @@ export class Cava {
     return visto.size;
   }
 
+  /**
+   * Gancho puro para la cava y el motor de obras (autonomía, tramo 2): el vano sin apoyo que dejarían abiertas las
+   * casillas `celdas` (índices del mapa, todas de un nivel), contando el suelo de hoy alrededor y las columnas que
+   * se dejen (`columnas`). No cambia nada. `mayor` > 0 pide columnas (`columnasPara`); ≥ 30, el derrumbe puede caer.
+   */
+  vanoSala(celdas: readonly number[], columnas: readonly number[] = []): Vano {
+    const m = this.sim.map;
+    const W = m.w,
+      plane = W * m.h;
+    if (!celdas.length) return { total: 0, mayor: 0, celdas: [] };
+    const z = Math.floor(celdas[0] / plane),
+      base = z * plane;
+    const abre = new Set(celdas.map((c) => c - base));
+    for (const c of columnas) abre.delete(c - base);
+    const cols = new Set(columnas.map((c) => c - base));
+    const g = this.rejilla(z, (li) => !abre.has(li), cols);
+    // El suelo de la sala más el que ya está abierto alrededor (el vano no termina en la puerta).
+    const suelo = this.sueloVentana(z, celdas, abre);
+    const v = vanoDe(g, suelo);
+    return { total: v.total, mayor: v.mayor, celdas: v.celdas.map((li) => li + base) };
+  }
+
+  /** Lectura del nivel z para columnas.ts: sostiene lo macizo (no el agua) salvo lo que `abierta` diga, y las columnas. */
+  private rejilla(z: number, macizo: (li: number) => boolean, cols: ReadonlySet<number> = new Set()): Rejilla {
+    const m = this.sim.map;
+    const base = z * m.w * m.h;
+    return {
+      w: m.w,
+      h: m.h,
+      apoyo: (li) => {
+        if (cols.has(li)) return true;
+        const t = m.tiles[base + li];
+        return TILE_INFO[t].solid && t !== Tile.Water && macizo(li);
+      },
+    };
+  }
+
+  /** El suelo (abierto o huerto) de la caja de `celdas` más RADIO_VANO, con `extra` (índices del nivel) como suelo. */
+  private sueloVentana(z: number, celdas: readonly number[], extra: ReadonlySet<number>): number[] {
+    const m = this.sim.map;
+    const W = m.w,
+      H = m.h,
+      base = z * W * H;
+    const [x0, y0, x1, y1] = this.caja(celdas);
+    const out: number[] = [];
+    for (let y = Math.max(0, y0 - RADIO_VANO); y <= Math.min(H - 1, y1 + RADIO_VANO); y++)
+      for (let x = Math.max(0, x0 - RADIO_VANO); x <= Math.min(W - 1, x1 + RADIO_VANO); x++) {
+        const li = y * W + x;
+        const t = m.tiles[base + li];
+        if (extra.has(li) || t === Tile.Open || t === Tile.Farm) out.push(li);
+      }
+    return out;
+  }
+
+  /**
+   * Las columnas que hacen falta cerca de `pie` (su nivel): el mayor vano sin apoyo de la ventana de RADIO_VANO y dónde
+   * ponerlas (sueltas, sin nada tuyo ni vedado, donde construir.ts deja una columna). null si no hace falta.
+   */
+  private columnasFaltan(pie: number): { celdas: number[]; vano: number } | null {
+    const sim = this.sim;
+    const co = construirOf(sim);
+    if (!co) return null;
+    const m = sim.map;
+    const plane = m.w * m.h;
+    const z = Math.floor(pie / plane),
+      base = z * plane;
+    const g = this.rejilla(z, () => true);
+    const suelo = this.sueloVentana(z, [pie], new Set());
+    const v = vanoDe(g, suelo);
+    if (v.mayor < COLUMNAS_DESDE) return null;
+    const puede = (li: number) => !this.vedado(base + li) && !this.porCelda.has(base + li) && co.queColumna(base + li) === null;
+    const cols = columnasPara(g, suelo, 0, COLUMNAS_MAX, puede);
+    if (!cols.length) return null;
+    return { celdas: cols.map((li) => li + base), vano: v.mayor };
+  }
+
   /** La mejor bajada desde el nivel de `centro`, a BAJADA_MIN..BAJADA_MAX de él: [arriba, abajo] en orden de puntaje. */
   private bajadas(centro: number, enComplejo: boolean): number[][] {
     const sim = this.sim;
@@ -806,6 +903,17 @@ export class Cava {
     }
     this.arriba = 0;
     if (abiertas.some((s) => s.t === SalaTipo.Escalera)) return; // la bajada de más abajo, primero
+    // Autonomía, tramo 2: un techo ancho sin apoyo cerca de la bajada pide columnas antes que otra sala.
+    if (!abiertas.some((s) => s.t === SalaTipo.Columnas)) {
+      const col = this.columnasFaltan(pie);
+      if (col) {
+        const causaCol = CAVA.causa.vano(col.vano);
+        const pideCol = nivel === Autonomia.Preguntan || this.asiNo.has(SalaTipo.Columnas);
+        const s = this.poner(SalaTipo.Columnas, col.celdas, SalaRegla.Vano, SalaRegla.Ninguna, causaCol, pideCol);
+        this.anunciar(pideCol ? CAVA.piden(SalaTipo.Columnas, causaCol) : CAVA.vamos(SalaTipo.Columnas, causaCol), s.celdas[0]);
+        return;
+      }
+    }
     const zs = m.zOf(pie);
     const g = this.gente(zs);
     // Lo que hace falta, en orden: curar (si lo piden), dormitorio (si alguien duerme arriba y no cabe), despensa,
@@ -1049,7 +1157,7 @@ export class Cava {
     const m = this.sim.map;
     for (const c of s.celdas) {
       if (this.marcadas.has(c)) {
-        if (m.marks[c] === Mark.Dig || m.marks[c] === Mark.Stair) m.clearMark(c);
+        if (m.marks[c] === Mark.Dig || m.marks[c] === Mark.Stair || (s.t === SalaTipo.Columnas && m.marks[c] === Mark.Muro)) m.clearMark(c);
         this.marcadas.delete(c);
       }
       if (veto) this.vetadas.set(c, this.sim.tick + VETO_TICKS);
@@ -1100,6 +1208,17 @@ export class Cava {
           continue;
         }
         const mk = m.marks[c];
+        if (s.t === SalaTipo.Columnas) {
+          // Columnas: su marca de muro; si se fue (faltó piedra, se canceló el trabajo), se vuelve a poner.
+          if (this.marcadas.has(c)) {
+            if (mk === Mark.None) this.marcadas.delete(c);
+            else if (mk !== Mark.Muro) por = CAVA.porJugador;
+            continue;
+          }
+          if (mk !== Mark.None || this.vedado(c)) por = CAVA.porJugador;
+          else if (construirOf(sim)?.queColumna(c)) por = CAVA_COL.porSuelta;
+          continue;
+        }
         if (this.marcadas.has(c)) {
           if (mk === Mark.None) {
             por = CAVA.porBorrado;
@@ -1155,10 +1274,25 @@ export class Cava {
         }
         continue;
       }
-      this.dichos = 0;
+      this.dichos &= D_PIEDRA;
       for (let k = 0; k < s.celdas.length && puestas < max; k++) {
         const c = s.celdas[k];
         if (this.cavada(s, c) || this.marcadas.has(c) || m.marks[c] !== Mark.None || this.st.jobs.jobAt[c] >= 0) continue;
+        if (s.t === SalaTipo.Columnas) {
+          // Se levantan con la marca de muro de construir.ts, solo con piedra que sobre.
+          if (!construirOf(sim)?.ponerColumna(c)) {
+            if (!(this.dichos & D_PIEDRA)) {
+              this.dichos |= D_PIEDRA;
+              sim.say(CAVA_COL.faltaPiedra);
+            }
+            break;
+          }
+          this.dichos &= ~D_PIEDRA;
+          this.marcadas.add(c);
+          puestas++;
+          cambio = true;
+          continue;
+        }
         if (!this.picable(s, k)) continue;
         m.setMark(c, s.t === SalaTipo.Escalera ? Mark.Stair : Mark.Dig);
         this.marcadas.add(c);
@@ -1196,7 +1330,7 @@ export class Cava {
     if (s.t === SalaTipo.Escalera && !(this.hitos & H_BAJADA)) {
       this.hitos |= H_BAJADA;
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "obra:bajada", x: CAVA.cronicaBajada });
-    } else if (s.t !== SalaTipo.Escalera && !(this.hitos & H_SALA)) {
+    } else if (s.t !== SalaTipo.Escalera && s.t !== SalaTipo.Columnas && !(this.hitos & H_SALA)) {
       this.hitos |= H_SALA;
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "obra:sala", x: CAVA.cronicaSala(s.t) });
     }

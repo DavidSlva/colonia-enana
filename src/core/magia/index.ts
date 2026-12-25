@@ -388,7 +388,7 @@ export class Magia {
     }
     if (!ab.includes("velar") && this.semilla.length) {
       for (const [n, l] of this.semilla.entries()) {
-        if (!this.halladoN(n)) continue;
+        if (!this.halladoN(n) || this.apagado(n)) continue; // un lugar apagado ya no enseña a velar
         for (const [p, a] of vivos) {
           if (!conDon(p) || distancia(sim, sim.agents.pos[a], l.i) > OYE) continue;
           this.exponer("velar", p, fill(E.velar, { "a.nombre": this.nombre(p), lugar: this.nombreLugar(n).toLowerCase() }));

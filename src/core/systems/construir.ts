@@ -22,6 +22,15 @@
  *  - La hoguera demolida devuelve su combustible (lo que le quedaba, en tallos); la losa, su piedra con su material.
  *  - Todas las órdenes del menú las toma también la cuadrilla N1 (`CustomJob.n1`).
  *
+ * Columnas que sostienen (autonomía, tramo 2; decisión "Columnas que sostienen" de docs/decisiones.md):
+ *  - Columna (`act: "columna"`): un pilar de piedra de una casilla, con MURO_COST piedras del material elegido. Es la
+ *    misma marca y el mismo trabajo que el muro (`Mark.Muro`; `colMarca` dice cuáles son columnas) y la columna hecha
+ *    es un muro (`muros`) que además se recuerda en `columnas`: roca de su material, que sostiene el techo a 2 pasos
+ *    (systems/columnas.ts; la métrica `vano_mayor` la cuenta como cualquier roca). Solo va SUELTA: sus 8 vecinas son
+ *    suelo caminable, así se camina alrededor y no corta ningún paso. Un rectángulo arrastrado pone una rejilla cada
+ *    5 casillas (lo que sostiene cada una); un toque, una sola. Se demuele como el muro (marca de Excavar) y la
+ *    tarjeta avisa cuántas casillas quedarían sin apoyo. La cava (systems/cava.ts) las pone sola por `ponerColumna`.
+ *
  * La reserva de piedra por material (`piedras`) reparte `sim.stock.stone`: crece al excavar roca (digHook) y se cuadra
  * en `settleHooks` con lo que gastan o traen los demás (lo que falta sale de la "piedra suelta" y luego del material
  * más abundante; lo que sobra entra como piedra suelta). Bloque "construir" (JSON, FORMAT): reserva, marcas de muro,
@@ -44,13 +53,17 @@ import { isFarmJob, JOB_FUEL } from "./worktypes";
 import { FARM_COST, HEARTH_COST, MURO_COST, MURO_TICKS, PULIR_TICKS, DEMOLER_TICKS, SUELO_COST, SUELO_TICKS, GRABAR_TICKS, FUEL_TICKS } from "./tuning";
 import { CONSTRUIR as T, COSA } from "../../content/construir";
 import { storiesOf } from "../lore";
+import { sinApoyo, APOYO_PASOS } from "./columnas";
 
 export const CONSTRUIR_BLOB = "construir";
-/** 2: losas, grabados y el último aviso de enlosar (tramo 2). El 1 se lee igual (sin ellos). */
-const FORMAT = 2;
+/**
+ * 2: losas, grabados y el último aviso de enlosar (tramo 2). 3: columnas (`co`) y marcas de columna (`cm`), solo si
+ * las hay. El 1 y el 2 se leen igual (sin ellos).
+ */
+const FORMAT = 3;
 /** Las órdenes del menú (la escalera, el huerto, la hoguera y la acequia tienen las suyas). */
-export type ActConstruir = "demoler" | "pulir" | "muro" | "suelo" | "grabar";
-export const ACTS_CONSTRUIR: readonly ActConstruir[] = ["demoler", "pulir", "muro", "suelo", "grabar"];
+export type ActConstruir = "demoler" | "pulir" | "muro" | "suelo" | "grabar" | "columna";
+export const ACTS_CONSTRUIR: readonly ActConstruir[] = ["demoler", "pulir", "muro", "suelo", "grabar", "columna"];
 
 /** De dónde sale el tema de un grabado. */
 export const enum TemaDe {
@@ -73,7 +86,7 @@ export interface Grabado {
 
 /** Lo que hay para demoler en una casilla. */
 export interface Demolible {
-  tipo: "huerto" | "hoguera" | "escalera" | "acequia" | "obra" | "objeto" | "muro" | "losa" | "chimenea" | "cisterna";
+  tipo: "huerto" | "hoguera" | "escalera" | "acequia" | "obra" | "objeto" | "muro" | "columna" | "losa" | "chimenea" | "cisterna";
   /** Cómo se nombra ("el huerto", "🏺 Vasijas"). */
   cosa: string;
   /** Piedra que vuelve. */
@@ -106,6 +119,8 @@ export interface ConstruirTile {
   pulida: boolean;
   /** Si es un muro hecho por la colonia: su material. */
   muro?: string;
+  /** Si es una columna: su material (y `muro` no va). */
+  columna?: string;
   /** Si es un suelo de losas: su material. */
   losa?: string;
   /** Por qué no se puede grabar, o null si se puede. */
@@ -137,6 +152,10 @@ const recortar = (s: string) => {
 };
 /** Bits de `acabadosNivel`. */
 export const ACABADO_PULIDA = 1, ACABADO_LOSA = 2, ACABADO_GRABADO = 4;
+/** Columnas: hecha (8) y marcada para levantar (16). */
+export const ACABADO_COLUMNA = 8, ACABADO_COLUMNA_MARCA = 16;
+/** Una columna sostiene un cuadro de 5 × 5: en un rectángulo van cada 5 casillas. */
+const COLUMNA_PASO = 2 * APOYO_PASOS + 1;
 const PIEDRA_KINDS = new Set(["roca", "mineral", "gema"]);
 /** Cada cuánto, como mucho, se anota en el registro un pulido o un muro (no llenar el registro de a casilla). */
 const DICHO_CADA = TICKS_PER_DAY / 4;
@@ -148,6 +167,10 @@ export class Construir {
   readonly muroMat = new Map<number, number>();
   /** Muros levantados por la colonia (casillas de roca). */
   readonly muros = new Set<number>();
+  /** Columnas levantadas (también están en `muros`). */
+  readonly columnas = new Set<number>();
+  /** Marcas de muro que son columnas (pendientes). */
+  readonly colMarca = new Set<number>();
   /** Casillas pulidas → el tipo de casilla que tenía al pulirse (si cambia, deja de estar pulida). */
   readonly pulidas = new Map<number, number>();
   /** Suelos de losas → [material de antes, material de la losa (0 = piedra suelta)]. */
@@ -223,6 +246,40 @@ export class Construir {
     return this.muros.has(i) && this.sim.map.tiles[i] === Tile.Rock;
   }
 
+  /** ¿Es una columna (y sigue en pie)? */
+  esColumna(i: number): boolean {
+    return this.columnas.has(i) && this.sim.map.tiles[i] === Tile.Rock;
+  }
+
+  /** ¿La casilla tiene una marca de columna pendiente? */
+  columnaMarcada(i: number): boolean {
+    return this.colMarca.has(i) && this.sim.map.marks[i] === Mark.Muro;
+  }
+
+  /**
+   * Casillas que quedarían sin apoyo (a 2 pasos) si la columna de `i` no estuviera: el aviso de Demoler. Lee solo el
+   * cuadro de 9 × 9 alrededor.
+   */
+  sostiene(i: number): number {
+    const m = this.sim.map;
+    const W = m.w, H = m.h, plane = W * H;
+    const z = Math.floor(i / plane), base = z * plane, li = i - base;
+    const apoyo = (k: number) => k !== li && TILE_INFO[m.tiles[base + k]].solid && m.tiles[base + k] !== Tile.Water;
+    const g = { w: W, h: H, apoyo };
+    const x = li % W, y = (li - x) / W;
+    let n = 0;
+    for (let dy = -APOYO_PASOS; dy <= APOYO_PASOS; dy++)
+      for (let dx = -APOYO_PASOS; dx <= APOYO_PASOS; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const k = yy * W + xx;
+        const t = m.tiles[base + k];
+        if (k !== li && t !== Tile.Open && t !== Tile.Farm) continue;
+        if (sinApoyo(g, k)) n++;
+      }
+    return n;
+  }
+
   /** ¿Es un suelo de losas (y sigue siendo suelo)? */
   losa(i: number): boolean {
     return this.losas.has(i) && this.sim.map.tiles[i] === Tile.Open;
@@ -296,6 +353,12 @@ export class Construir {
     if (t === Tile.Stair) {
       const no = escalera ? this.unicoPaso(i) : null;
       return no ?? { tipo: "escalera", cosa: COSA.escalera, piedra: 0, clave: i };
+    }
+    if (this.esColumna(i)) {
+      const r: Demolible = { tipo: "columna", cosa: COSA.columna, piedra: half(MURO_COST), clave: i };
+      const n = this.sostiene(i);
+      if (n > 0) r.aviso = T.aviso.columna(n);
+      return r;
     }
     if (this.esMuro(i)) return { tipo: "muro", cosa: COSA.muro, piedra: half(MURO_COST), clave: i };
     if (this.losa(i)) {
@@ -378,6 +441,49 @@ export class Construir {
     return null;
   }
 
+  /**
+   * Por qué no puede ir una columna en la casilla (sin mirar el material), o null: lo del muro y además suelta (sus 8
+   * vecinas, suelo caminable sin otra columna hecha ni marcada).
+   */
+  queColumna(i: number): string | null {
+    const no = this.queMuro(i);
+    if (no) return T.no.columnaSuelo;
+    const m = this.sim.map;
+    const W = m.w, H = m.h;
+    const x = m.xOf(i), y = m.yOf(i);
+    if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return T.no.columnaSuelta;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const j = i + dy * W + dx;
+        if (!m.walkable(j) || m.tiles[j] === Tile.Stair || this.columnaMarcada(j)) return T.no.columnaSuelta;
+      }
+    return null;
+  }
+
+  /**
+   * La colonia pone una columna sola (systems/cava.ts): marca de muro con el material más abundante que alcance,
+   * anotada como columna. Devuelve false si no va ahí o no hay piedra (sin prometer la de otras marcas).
+   */
+  ponerColumna(i: number): boolean {
+    if (this.sim.map.marks[i] !== Mark.None || this.queColumna(i)) return false;
+    let k = -1;
+    for (let j = 0; j < this.piedras.length; j++) if (this.piedras[j] - this.prometida(j) >= MURO_COST && (k < 0 || this.piedras[j] > this.piedras[k])) k = j;
+    if (k < 0) return false;
+    this.sim.map.setMark(i, Mark.Muro);
+    this.muroMat.set(i, k);
+    this.colMarca.add(i);
+    this.version++;
+    return true;
+  }
+
+  /** Piedra que alcanza para columnas sin tocar lo prometido (la cava no marca lo que no puede pagar). */
+  piedraParaColumnas(): number {
+    let n = 0;
+    for (let j = 0; j < this.piedras.length; j++) n += Math.max(0, Math.floor((this.piedras[j] - this.prometida(j)) / MURO_COST));
+    return n;
+  }
+
   /** Validación barata de las marcas del menú (validMark): ¿sigue habiendo algo que hacer? */
   markOk(i: number, mark: number): boolean {
     const sim = this.sim;
@@ -404,7 +510,7 @@ export class Construir {
     const marca =
       mk === Mark.Quitar ? "demoler"
       : mk === Mark.Pulir ? "pulir"
-      : mk === Mark.Muro ? "muro"
+      : mk === Mark.Muro ? (this.colMarca.has(i) ? "columna" : "muro")
       : mk === Mark.Suelo ? "suelo"
       : mk === Mark.Grabar ? "grabar"
       : mk === Mark.Dig && this.esMuro(i) ? "excavar"
@@ -412,7 +518,8 @@ export class Construir {
     const d = this.queDemoler(i);
     const out: ConstruirTile = { marca, demoler: typeof d === "string" ? d : null, pulir: this.quePulir(i), pulida: this.pulida(i), grabar: this.queGrabar(i) };
     if (typeof d !== "string" && d.aviso) out.demolerAviso = d.aviso;
-    if (this.esMuro(i)) out.muro = this.nombreMat(m.mats[i]);
+    if (this.esColumna(i)) out.columna = this.nombreMat(m.mats[i]);
+    else if (this.esMuro(i)) out.muro = this.nombreMat(m.mats[i]);
     if (this.losa(i)) out.losa = this.nombreMat(this.losas.get(i)![1]);
     const g = this.grabadoTexto(i);
     if (g) out.grabado = g;
@@ -439,17 +546,52 @@ export class Construir {
       ya = Math.max(0, Math.min(y0, y1)),
       yb = Math.min(m.h - 1, Math.max(y0, y1));
     let alcanza = 0;
-    const conMat = act === "muro" || act === "suelo";
-    const costo = act === "muro" ? MURO_COST : SUELO_COST;
-    const sinMat = (k: number) => (act === "muro" ? T.no.muroMaterial(this.nombreMat(k), MURO_COST) : T.no.sueloMaterial(this.nombreMat(k)));
+    const conMat = act === "muro" || act === "suelo" || act === "columna";
+    const costo = act === "suelo" ? SUELO_COST : MURO_COST;
+    const sinMat = (k: number) => (act === "suelo" ? T.no.sueloMaterial(this.nombreMat(k)) : T.no.muroMaterial(this.nombreMat(k), MURO_COST));
     if (conMat) {
       const k = mat !== undefined && Number.isInteger(mat) && mat >= 0 && mat < NUM_MATERIALS ? mat : this.masAbundante();
       out.mat = k;
       alcanza = Math.floor((this.piedras[k] - this.prometida(k)) / costo);
       if (alcanza <= 0) {
-        di(out.no, this.piedras[k] <= 0 && sim.stock.stone <= 0 ? (act === "muro" ? T.no.muroPiedra : T.no.sueloPiedra) : sinMat(k));
+        di(out.no, this.piedras[k] <= 0 && sim.stock.stone <= 0 ? (act === "suelo" ? T.no.sueloPiedra : T.no.muroPiedra) : sinMat(k));
         return out;
       }
+    }
+    if (act === "columna") {
+      // Un toque: una columna. Un rectángulo: una rejilla cada COLUMNA_PASO (cada una sostiene 5 × 5), centrada.
+      const rejilla = (a: number, b: number): number[] => {
+        if (b - a < COLUMNA_PASO) return [(a + b) >> 1];
+        const out: number[] = [];
+        for (let p = a + APOYO_PASOS; p <= b; p += COLUMNA_PASO) {
+          const q = Math.min(p, b - APOYO_PASOS);
+          if (!out.includes(q)) out.push(q);
+        }
+        return out;
+      };
+      for (const y of rejilla(ya, yb))
+        for (const x of rejilla(xa, xb)) {
+          const i = m.idx(x, y, z);
+          if (m.marks[i] === Mark.Muro && this.colMarca.has(i)) continue;
+          const no = m.marks[i] !== Mark.None ? T.no.otraMarca : this.queColumna(i);
+          if (no) {
+            di(out.no, no);
+            continue;
+          }
+          if (alcanza <= 0) {
+            di(out.no, sinMat(out.mat!));
+            continue;
+          }
+          alcanza--;
+          out.n++;
+          if (aplicar) {
+            m.setMark(i, Mark.Muro);
+            this.muroMat.set(i, out.mat!);
+            this.colMarca.add(i);
+            this.version++;
+          }
+        }
+      return out;
     }
     const vistas = new Set<number>();
     for (let y = ya; y <= yb; y++)
@@ -465,15 +607,16 @@ export class Construir {
           }
           if (vistas.has(r.clave)) continue;
           vistas.add(r.clave);
-          if (r.tipo === "muro" && mk === Mark.Dig) continue;
-          if (mk !== Mark.None && r.tipo !== "muro") {
+          const deMuro = r.tipo === "muro" || r.tipo === "columna";
+          if (deMuro && mk === Mark.Dig) continue;
+          if (mk !== Mark.None && !deMuro) {
             di(out.no, T.no.otraMarca);
             continue;
           }
           out.n++;
           if (r.aviso) di(out.avisos, r.aviso);
           if (!aplicar) continue;
-          if (r.tipo === "muro") m.setMark(i, Mark.Dig);
+          if (deMuro) m.setMark(i, Mark.Dig);
           else if (r.inmediato) {
             if (r.tipo === "obra") obrasOf(sim)?.quitar(i);
             else if (r.tipo === "acequia") aguaOf(sim)?.obras.quitarAcequia(i);
@@ -609,7 +752,8 @@ export class Construir {
         sim.say(T.hecho.demolio(quien, r.cosa, r.piedra));
         break;
       case "muro":
-        break; // un muro se demuele con la marca de Excavar (completeJob)
+      case "columna":
+        break; // un muro (o una columna) se demuele con la marca de Excavar (completeJob)
     }
     sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
   }
@@ -691,7 +835,13 @@ export class Construir {
     if (m.marks[i] === Mark.Muro) m.clearMark(i);
     const mat = this.muroMat.get(i) ?? this.masAbundante();
     this.muroMat.delete(i);
+    const col = this.colMarca.delete(i);
     if (this.queMuro(i)) return;
+    // La columna va suelta: si mientras tanto quedó pegada a otra o a la pared, no se levanta (cortaría un paso).
+    if (col && this.queColumna(i)) {
+      sim.say(T.hecho.columnaNo);
+      return;
+    }
     if (this.piedras[mat] < MURO_COST || sim.stock.stone < MURO_COST) {
       sim.say(T.hecho.faltoMaterial(this.nombreMat(mat)));
       return;
@@ -709,13 +859,14 @@ export class Construir {
     m.setTile(i, Tile.Rock);
     m.setMat(i, mat);
     this.muros.add(i);
+    if (col) this.columnas.add(i);
     this.pulidas.delete(i);
     this.grabados.delete(i);
     this.losas.delete(i);
     this.version++;
     if (sim.tick - this.dichoMuro >= DICHO_CADA) {
       this.dichoMuro = sim.tick;
-      sim.say(T.hecho.muro(this.nombre(a), this.nombreMat(mat)));
+      sim.say(col ? T.hecho.columna(this.nombre(a), this.nombreMat(mat)) : T.hecho.muro(this.nombre(a), this.nombreMat(mat)));
     }
     sim.people?.addThought(ag.nameId[a], "termino_trabajo");
   }
@@ -723,6 +874,7 @@ export class Construir {
   /** Se excavó la casilla `i` (sólida, de tipo `tile` y material `mat`): la roca entra en la reserva con su material. */
   excavado(tile: number, i: number, mat: number): void {
     if (tile === Tile.Rock) this.piedras[mat > 0 && mat < NUM_MATERIALS && MATERIAL_DEFS[mat].kind === "roca" ? mat : 0]++;
+    this.columnas.delete(i);
     const a = this.muros.delete(i),
       b = this.pulidas.delete(i),
       c = this.grabados.delete(i);
@@ -734,6 +886,8 @@ export class Construir {
     const m = this.sim.map;
     let cambio = false;
     for (const i of [...this.muros]) if (m.tiles[i] !== Tile.Rock) cambio = this.muros.delete(i) || cambio;
+    for (const i of [...this.columnas]) if (!this.muros.has(i)) cambio = this.columnas.delete(i) || cambio;
+    for (const i of [...this.colMarca]) if (m.marks[i] !== Mark.Muro) cambio = this.colMarca.delete(i) || cambio;
     for (const [i, t] of [...this.pulidas]) if (m.tiles[i] !== t) cambio = this.pulidas.delete(i) || cambio;
     for (const i of [...this.losas.keys()]) if (m.tiles[i] !== Tile.Open) cambio = this.losas.delete(i) || cambio;
     for (const i of [...this.grabados.keys()]) if (!this.grabado(i)) cambio = this.grabados.delete(i) || cambio;
@@ -754,13 +908,15 @@ export class Construir {
     for (const [i, t] of this.pulidas) if (m.tiles[i] === t) add(i, ACABADO_PULIDA);
     for (const i of this.losas.keys()) if (this.losa(i)) add(i, ACABADO_LOSA);
     for (const i of this.grabados.keys()) if (this.grabado(i)) add(i, ACABADO_GRABADO);
+    for (const i of this.columnas) if (this.esColumna(i)) add(i, ACABADO_COLUMNA);
+    for (const i of this.colMarca) if (this.columnaMarcada(i)) add(i, ACABADO_COLUMNA_MARCA);
     const out = new Int16Array(f.size * 4);
     let k = 0;
     for (const [i, b] of f) {
       out[k++] = m.xOf(i);
       out[k++] = m.yOf(i);
       out[k++] = b;
-      out[k++] = b & ACABADO_LOSA ? this.losas.get(i)![1] : 0;
+      out[k++] = b & ACABADO_LOSA ? this.losas.get(i)![1] : b & ACABADO_COLUMNA ? m.mats[i] : 0;
     }
     return out;
   }
@@ -781,6 +937,9 @@ export class Construir {
       dp: this.dichoPulir,
       dm: this.dichoMuro,
       ds: this.dichoSuelo,
+      // FORMAT 3: solo si hay (una partida sin columnas guarda lo mismo que antes, salvo el número de formato).
+      ...(this.columnas.size ? { co: [...this.columnas] } : {}),
+      ...(this.colMarca.size ? { cm: [...this.colMarca] } : {}),
     };
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
@@ -793,6 +952,8 @@ export class Construir {
     for (const [k, n] of o.p ?? []) if (Number.isInteger(k) && k >= 0 && k < NUM_MATERIALS && Number.isInteger(n) && n > 0) this.piedras[k] = n;
     for (const [i, k] of o.mm ?? []) if (okI(i) && Number.isInteger(k) && k >= 0 && k < NUM_MATERIALS) this.muroMat.set(i, k);
     for (const i of o.mu ?? []) if (okI(i)) this.muros.add(i);
+    for (const i of o.co ?? []) if (okI(i)) this.columnas.add(i);
+    for (const i of o.cm ?? []) if (okI(i)) this.colMarca.add(i);
     for (const [i, t] of o.pu ?? []) if (okI(i) && Number.isInteger(t)) this.pulidas.set(i, t);
     const okM = (k: unknown) => Number.isInteger(k) && (k as number) >= 0 && (k as number) < NUM_MATERIALS;
     for (const [i, a, k] of o.lo ?? []) if (okI(i) && okM(a) && okM(k)) this.losas.set(i, [a, k]);
@@ -816,13 +977,15 @@ interface SavedConstruir {
   dp?: number;
   dm?: number;
   ds?: number;
+  co?: number[];
+  cm?: number[];
 }
 
 /** Lee el bloque (lanza si está dañado); null si es de un formato que no se conoce (empieza de cero). */
 export function parseConstruirBlob(buf: ArrayBuffer): SavedConstruir | null {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as SavedConstruir;
   if (!o || typeof o !== "object") throw new Error("bloque construir dañado");
-  return o.v === FORMAT || o.v === 1 ? o : null;
+  return o.v === FORMAT || o.v === 2 || o.v === 1 ? o : null;
 }
 
 /** Instala el menú 🔨: después de obras, vista, huertos, agua y la elaboración (encadena el digHook al final). */

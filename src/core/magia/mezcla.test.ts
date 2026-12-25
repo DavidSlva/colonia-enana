@@ -82,11 +82,21 @@ function muertoQueSabia(sim: Sim, step: (d: number) => void, salvo: number): [nu
   return [m, DESCUBRIMIENTOS[d].id, t.pos];
 }
 
+/** Apaga los lugares de poder de la semilla (como en "MD2 · sin uso" de magia.test.ts): no se hallan ni se velan. */
+function apagarLugares(sim: Sim): void {
+  const mg = magiaOf(sim);
+  if (mg) for (let n = 0; n < mg.semilla.length; n++) mg.lugarG(n).apagado = true;
+}
+
 describe("MD4 · sin uso, nada cambia", () => {
   it("60 días con y sin el módulo: el mismo hash y nadie sabe la olla ni la Callada", () => {
     // Sin las salas solas (2026-12-24): al cavar hallan un lugar de la semilla y alguien con don aprende a velar.
+    // Y con los lugares de poder de la semilla apagados en las dos partidas (David, 2026-12-25: "Sí, y decidan solos"),
+    // igual que en "MD2 · sin uso": con el derrumbe en el vano (columnas) la colonia de la semilla 1 llega a uno.
     const a = partida(1, { cava: false });
     const b = partida(1, { magia: false, cava: false });
+    apagarLugares(a.sim);
+    apagarLugares(b.sim);
     a.step(60);
     b.step(60);
     expect(stateHash(a.sim)).toBe(stateHash(b.sim));

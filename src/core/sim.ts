@@ -126,7 +126,7 @@ export type Command =
    * suelos de piedra, o levantar Muros del material `mat` (sin él, el más abundante). Tramo 2: enlosar el Suelo (con
    * `mat`) y Grabar lo pulido. Las hace un colono (o la cuadrilla N1).
    */
-  | { type: "construir"; act: "demoler" | "pulir" | "muro" | "suelo" | "grabar"; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
+  | { type: "construir"; act: "demoler" | "pulir" | "muro" | "suelo" | "grabar" | "columna"; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
   /** Fase 7, tramo 2 (src/core/sociedad): poner el lugar del rito que piden los creyentes en `pos`, o quitarlo. */
   | { type: "sociedad"; act: "rito" | "quitar_rito"; pos: number }
   /**
