@@ -5618,3 +5618,7 @@ Con una sola orden (encender la primera hoguera), en las semillas 1 a 10 de Desq
 3. **Huella «antes del Bronce»: cambio esperado.** La partida cambia a propósito porque desde «Lo básico solos» la colonia equipa el comedor (bloque y flujo «salas»); la huella ya cambiaba en `salas-1-fix` sin caos en tres. Valores nuevos `[2793081185, 1693281419, 4085537329]`, con su comentario.
 
 **Por qué.** Ninguna prueba se afloja: la de las salas exige lo mismo sin la carta de otra cosa en medio, y la huella es la de la partida nueva por diseño.
+
+## 2026-12-25 · tierra (120 días): la estrategia en las dos partidas
+
+`marco/tierra.test.ts` compara la partida que sigue con la que se guardó, después de renacer, durante tres días en los que la estrategia da órdenes, pero solo se las daba a una. Antes de las salas no daba ninguna en esos días; con las salas la comida pasa el umbral y deja un bancal en una sola de las dos. Guardar y renacer no pierden nada (comparado bloque por bloque). Ahora la estrategia corre en las dos, con una copia de su estado: la prueba exige lo mismo y más (las dos deben responder igual a las mismas órdenes). Ajuste de prueba decidido sin preguntar, como permite la regla de David del 2026-12-25.
