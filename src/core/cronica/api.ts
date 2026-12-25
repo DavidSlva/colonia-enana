@@ -160,6 +160,11 @@ export interface MitoView {
   paragraphs: Parrafo[];
   /** Qué hecho real lo originó (para "lo que de verdad pasó"), si se sabe. */
   origin?: HechoView;
+  /**
+   * Parte de la memoria del pueblo (lore/mitos.ts, `memoriaDelPueblo`): los orígenes, lo que recuerdan los vivos y lo que
+   * se está olvidando. Sin parte: el mito de origen de un espíritu.
+   */
+  parte?: "origen" | "vivos" | "olvidando";
 }
 
 /** API de la crónica (src/core/cronica/index.ts). */
