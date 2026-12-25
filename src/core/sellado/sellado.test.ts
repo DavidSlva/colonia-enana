@@ -16,6 +16,7 @@ import { saveSim, loadSim } from "../save";
 import { eventsOf } from "../events";
 import { TICKS_PER_DAY } from "../calendar";
 import { CONTRAST_SITES } from "../testing/lugares";
+import { mejorDe } from "../testing/perf";
 import { DEFAULT_SITE, Geology, type SiteParams } from "../world/site";
 import { generarMapaHondo } from "../worldgen-hondo";
 import {
@@ -405,22 +406,30 @@ describe("11g · guardado, huella y costo", () => {
   });
 
   it("cuesta poco por tick: un barrio sellado de 60 × 60 con 40 enanos, plantas y tanques (media ≤ 0,02 ms por tick)", () => {
-    const sim = llano(23);
-    const s = darSellado(sim);
-    const { puerta, dentro } = cuarto(sim, 60 - 16, 1);
-    ponerSellado(sim, "sello", puerta);
-    for (let k = 0; k < 6; k++) ponerSellado(sim, "planta_aire", dentro(100 + k * 97));
-    for (let k = 0; k < 4; k++) ponerSellado(sim, "tanque_agua", dentro(900 + k));
-    for (let k = 0; k < 4; k++) ponerSellado(sim, "tanque_cultivo", dentro(1000 + k));
-    levantarSellado(sim);
-    gente(sim, 40, dentro);
-    horasSellado(sim, 24);
-    expect(s.cuartos[0].tiles.length).toBeGreaterThan(1500);
-    const vueltas = 24 * 20;
-    const t0 = performance.now();
-    horasSellado(sim, vueltas);
-    const ms = performance.now() - t0;
-    expect(ms / (vueltas * (TICKS_PER_DAY / 24))).toBeLessThan(0.02);
+    // La escena es determinista: si la máquina cargada frena la corrida, se arma otra igual (hasta tres) y cuenta la
+    // mejor media (COSTO-01). El tope (0,02 ms por tick) no cambia.
+    const tope = 0.02;
+    let casillas = 0;
+    const { porTick } = mejorDe({ porTick: tope }, () => {
+      const sim = llano(23);
+      const s = darSellado(sim);
+      const { puerta, dentro } = cuarto(sim, 60 - 16, 1);
+      ponerSellado(sim, "sello", puerta);
+      for (let k = 0; k < 6; k++) ponerSellado(sim, "planta_aire", dentro(100 + k * 97));
+      for (let k = 0; k < 4; k++) ponerSellado(sim, "tanque_agua", dentro(900 + k));
+      for (let k = 0; k < 4; k++) ponerSellado(sim, "tanque_cultivo", dentro(1000 + k));
+      levantarSellado(sim);
+      gente(sim, 40, dentro);
+      horasSellado(sim, 24);
+      casillas = s.cuartos[0].tiles.length;
+      const vueltas = 24 * 20;
+      const t0 = performance.now();
+      horasSellado(sim, vueltas);
+      const ms = performance.now() - t0;
+      return { porTick: ms / (vueltas * (TICKS_PER_DAY / 24)) };
+    });
+    expect(casillas).toBeGreaterThan(1500);
+    expect(porTick).toBeLessThan(tope);
     void PLANTA_VIDA_H; void AIRE_FALTA;
-  });
+  }, 60_000);
 });
