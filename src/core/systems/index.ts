@@ -108,6 +108,7 @@ import { installFuerza } from "../fuerza/index";
 import { installGremios } from "../gremios/index";
 import { installVapor } from "../vapor/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
+import { installRarezasIndustria } from "../industria/rarezas";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
@@ -260,6 +261,8 @@ export interface RegisterOptions {
   gremios?: false;
   /** Fase 11, tramo 11d (src/core/barrios): false apaga los barrios y servicios (pruebas que miden la huella de antes). */
   barrios?: false;
+  /** Fase 11, tramo 11i (src/core/industria/rarezas.ts): false apaga los sucesos raros y las cadenas de las eras 7 a 9. */
+  industriaRarezas?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -551,5 +554,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.tren !== false) installTren(sim);
   // Fase 11, tramo 11f (src/core/conquista): tomar, ocupar y sostener la ciudad de un clan; desde el Vapor (o `darConquista`), si no, ni bloque ni flujo.
   if (opts.world !== false && opts.exterior !== false) installConquista(sim, st);
+  // Fase 11, tramo 11i (src/core/industria/rarezas.ts): sucesos raros y cadenas de las eras 7 a 9. Al final de todo: solo
+  // oye lo que publican 11a a 11g (`oirIndustria`); su bloque "industria-rarezas" nace con el primer hecho oído.
+  if (opts.events !== false && opts.industriaRarezas !== false) installRarezasIndustria(sim, opts.dificultad);
   return pf;
 }

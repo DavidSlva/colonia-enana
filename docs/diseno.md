@@ -6447,6 +6447,21 @@ Cada tramo **publica** lo que pasa (`publicarIndustria`, con la señal en el mun
 
 Regla de las cadenas, igual que la fase 10: largo máximo por dificultad, cada eslabón es un hecho de la crónica (familia `ind:`), ninguno nace de un sorteo sin causa en el mundo, y lo aprendido queda ("Desde la caldera que silbó tres veces, el fogonero no va a la fiesta").
 
+#### Ficha 11i · Lo que se ve de los sucesos raros de las eras 7 a 9 (cimiento 19, 25 de diciembre de 2026)
+
+*Decisión "Fase 11, tramo 11i" en `docs/decisiones.md`. Como la Ficha 10h: 11i no tiene objeto propio en el mapa; la señal (el chorro de la caldera, el velo gris, la cuenca turbia, el barrio oscuro, la luz roja de la puerta) la pone el tramo que publica el hecho y la dibuja 11j. 11i pone lo que se lee.*
+
+| Qué | Cómo se ve | Dónde |
+| --- | --- | --- |
+| **La carta del suceso** ("El canario calló") | El marco de carta rara de la 6d con su grado, la línea de rareza en palabras y, si viene de una cadena, el sello "Viene de antes"; tres piden decidir (el río de colores, el silbato que no sonó, los que nunca vieron el cielo) | La cola de cartas de siempre; topes de la 6d (32, 230, 40) |
+| **El "¿Por qué?" eslabón por eslabón** | Una línea por eslabón, de la causa más vieja a la nueva, con la fecha y las palabras de quien publicó el hecho ("Año 3, otoño 2: el fogonero tosía y fue a curarse…"); cada línea se vuelve a evaluar al salir | El desplegable "¿Por qué?" |
+| **Lo que no se puede medir** | Si el suceso afirma algo que 11i no mide (la puerta abierta, el pan que bajó, el grano bajo las lámparas), tiene que estar en la causa publicada: sin eso no sale. Los tramos que publican escriben su causa con esas palabras | — |
+| **La señal antes, en calmo; lo invisible, siempre** | Calmo: carta de aviso 3 días antes de cada peligro a la vista ("La vía mojada", "Hogueras viejas", "La máquina vieja"). Lo invisible que hiere (el calor del pozo hondo) avisa en todos los niveles con los días de la tormenta de la tabla. El gas lo avisa y lo hiere 11b: "El canario calló" solo cuenta que salieron todos (con el pájaro) o quién cayó (sin él) | La cola de cartas |
+| **La crónica** | Cada suceso es un hecho `ind:` ("El gas de la galería estalló con Durna abajo"); al cerrarse una cadena, un hecho de importancia 3 con su título y la cadena en una línea; los rarísimos entran a la tradición | Crónica y biografía |
+| **Lo que se aprende** | "Desde la caldera que silbó tres veces, el fogonero no deja su caldera a quien no sabe": la regla queda en la crónica y ese suceso sale a la mitad después; `regla(id)` la deja leer a los tramos | Crónica |
+
+Qué no se ve todavía (de otros tramos): la señal en el mapa (11j) y que los tramos publiquen de verdad (11a a 11g; hoy las pruebas publican a mano).
+
 ### La dificultad
 
 `INDUSTRIA_POR_DIFICULTAD` en `src/content/industria.ts` (aparte de `dificultad.ts` y de `edades.ts`; el id `caotico`, que la pantalla llama Desquiciado, lee la tercera columna).
