@@ -33,6 +33,7 @@ import { climateOf } from "./clima";
 import { DETAIL_CAP, DETAIL_HYSTERESIS, Stage } from "../people/life";
 import { People } from "../people/people";
 import { carrosDe } from "../edades/api";
+import { ganchosIndustria, type BarriosHook } from "../industria/api";
 import {
   WORK_UNIT,
   N1_MOVE_STRIDE,
@@ -237,6 +238,7 @@ export class Crew {
     // 3. Avance: N1_HANDS_PER_FRONT manos por frente durante la pasada.
     const perFront = Math.floor((N1_HANDS_PER_FRONT * N1_WORK_PERIOD * WORK_UNIT * N1_EFFORT_PCT) / 100);
     const carrosH = carrosDe(sim);
+    const barriosH = ganchosIndustria(sim).barrios; // 11d: la tasa por barrio (sin barrios, nada)
     let busy = 0;
     for (let f = 0; f < N1_MAX_FRONTS; f++) {
       const a = this.fronts[f];
@@ -246,7 +248,8 @@ export class Crew {
       const need = jobs.workTime(id) * WORK_UNIT;
       // 10b: los vehículos que trabajaron en el barrio del frente ese día (CarrosHook; sin carros, nada).
       const car = carrosH ? Math.floor((perFront * carrosH.enBarrio(jobs.target[id])) / 100) : 0;
-      const pr = Math.min(need, ag.progress[a] + perFront + car);
+      const bar = barriosH ? Math.floor((perFront * tasaBarrio(barriosH, jobs.target[id])) / 100) : 0;
+      const pr = Math.min(need, ag.progress[a] + perFront + car + bar);
       ag.progress[a] = pr;
       if (pr < need) continue;
       completeJob(sim, st, id, a);
@@ -462,4 +465,18 @@ export function installCrew(sim: Sim, st: SystemsState, pf: PathFinder): Crew {
   sim.addSystem({ name: "n1-trabajo", period: N1_WORK_PERIOD, offset: N1_WORK_OFFSET, run: () => crew.work() });
   sim.addSystem({ name: "n1-importancia", period: N1_SWAP_PERIOD, offset: N1_SWAP_OFFSET, run: () => crew.swaps() });
   return crew;
+}
+
+/**
+ * Fase 11, tramo 11d (src/core/barrios): la cuadrilla N1 trabaja por barrio. Un frente rinde un 5 % más por cada
+ * servicio que tiene su barrio (agua de la fuente, calor, curar, orden): gente que bebe cerca, no pasa frío, se cura y
+ * no teme trabaja más. Fuera de los barrios trazados, nada.
+ */
+const SERVICIOS_N1 = ["agua", "calor", "curar", "orden"] as const;
+function tasaBarrio(h: BarriosHook, t: number): number {
+  const b = t >= 0 ? h.barrio(t) : -1;
+  if (b < 0) return 0;
+  let n = 0;
+  for (const s of SERVICIOS_N1) if (h.servicio(b, s)) n++;
+  return n * 5;
 }

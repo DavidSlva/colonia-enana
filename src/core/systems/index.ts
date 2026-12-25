@@ -116,6 +116,7 @@ import {
 
 import { installMercado } from "../mercado";
 import { installLiga } from "../mercado/liga";
+import { installBarrios } from "../barrios";
 export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
 export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
@@ -245,6 +246,8 @@ export interface RegisterOptions {
   escrito?: false;
   /** Fase 10, tramo 10d (src/core/fuerza): false apaga la fuerza y el agua (pruebas que miden la huella de antes). */
   fuerza?: false;
+  /** Fase 11, tramo 11d (src/core/barrios): false apaga los barrios y servicios (pruebas que miden la huella de antes). */
+  barrios?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -521,5 +524,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
   // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
+  // Fase 11 (en el orden vapor, sucio, rayo, barrios, tren, conquista, sellado, rarezas), 11d: barrios y servicios (src/core/barrios); perezoso.
+  if (opts.barrios !== false) installBarrios(sim, st);
   return pf;
 }
