@@ -102,6 +102,7 @@ import { installCrianza } from "../criaturas/crianza";
 import { installPiezasCriatura } from "../criaturas/piezas";
 import { installMetal } from "../metal";
 import { installRarezasEdades } from "../edades/rarezas";
+import { installSucio } from "../sucio";
 import { installFuerza } from "../fuerza/index";
 import { installGremios } from "../gremios/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
@@ -538,5 +539,6 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
   // Fase 11, tramo 11e (src/core/tren): tren, túneles de vapor y telégrafo; encadena los ganchos de la liga. Bloque "tren" solo con su saber.
   if (opts.tren !== false) installTren(sim);
+  installSucio(sim, st, opts.dificultad); // Fase 11, tramo 11b (src/core/sucio): humo y agua sucia; perezoso, sin bloque hasta un saber o un hecho de 11a
   return pf;
 }
