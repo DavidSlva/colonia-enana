@@ -95,6 +95,26 @@ export const OCU = {
       titulo: (n: string) => `El mirador de ${n} abrió una caverna`,
       texto: (n: string, z: number) => `La galería que ${n} cavó ${dondeZ(z)} dio a un hueco que nadie había pisado. Lo que vive ahí ya tiene camino.`,
       causa: (n: string) => `${n} cavó hacia el eco que se oía detrás de la roca, sin que nadie revisara adónde iba.`,
+      /** La señal (en la carta de la caverna y en la barra), dos días antes de lo que pasa. */
+      senal: {
+        agua: `Desde la caverna se oye agua que corre y la roca de la boca suda: si nadie cierra el mirador con un muro, en dos días el agua entra.`,
+        bichos: `En lo oscuro de la caverna algo rasca y chilla, y hay rastros frescos en la boca: si nadie cierra el mirador con un muro, en dos días sale lo que vive ahí.`,
+      } as Record<string, string>,
+      /** Lo que pasa a los dos días (solo en Desquiciado), con su causa. */
+      agua: {
+        titulo: (n: string) => `Se inunda la caverna que abrió ${n}`,
+        texto: (n: string, z: number) =>
+          `El agua de la charca de la caverna encontró el camino que abrió el mirador de ${n} y entra en la galería ${dondeZ(z)}, unas casillas por hora, hasta que la charca quede a la mitad. "Tapar la grieta": echan piedra y barro en el borde del agua. Sin respuesta, la tapan.`,
+        causa: (n: string) => `${n} abrió la caverna con su mirador y nadie cerró la boca: hace dos días ya se oía correr el agua.`,
+      },
+      bichos: {
+        titulo: (n: string, plural: string) => `Salieron ${plural} de la caverna que abrió ${n}`,
+        texto: (n: string, z: number, k: number, nombre: string, plural: string, desc: string) =>
+          `Por el mirador de ${n} ${dondeZ(z)} salió lo que vivía en la caverna: ${k === 1 ? `un ${nombre}` : `${k} ${plural}`}. ${desc}`,
+        causa: (n: string) => `${n} abrió la caverna con su mirador y nadie cerró la boca: hace dos días ya rascaban en lo oscuro.`,
+      },
+      /** Cerraron la boca a tiempo (sin daño). */
+      cerrada: (n: string, k: string) => `La boca de la caverna que abrió ${n} quedó cerrada a tiempo: ${k === "agua" ? "el agua no entró" : "lo que rascaba en lo oscuro no salió"}.`,
     },
     roca: {
       titulo: (n: string) => `${n} se golpeó cavando su mirador`,
