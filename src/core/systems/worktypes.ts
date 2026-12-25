@@ -5,6 +5,8 @@
  *  - Recolectar hongos silvestres (automático cuando falta comida, forage.ts) → agricultura.
  *  - Juntar tallos secos de los huertos para el fuego (JOB_FUEL, automático cuando baja el combustible) → agricultura.
  *  - Sembrar, cosechar, escardar, rehacer la cama y regar a mano los bancales (huertos.ts, fase 6f) → agricultura.
+ *  - Pescar en un puesto y tender o vaciar la nasa (JOB_FISH, JOB_NASA) → pesca (oficio propio desde el 25 de diciembre
+ *    de 2026; antes, agricultura).
  *  - Cazar (JOB_HUNT) → combate; cocinar (JOB_COOK) → cocina; tallar herramientas (JOB_CARVE) → artesanía.
  *  - Acarrear: todavía no existe.
  */
@@ -19,6 +21,8 @@ export const SKILL_CONSTRUCCION = skillIndex("construccion");
 export const SKILL_COCINA = skillIndex("cocina");
 export const SKILL_ARTESANIA = skillIndex("artesania");
 export const SKILL_COMBATE = skillIndex("combate");
+/** La pesca por su cuenta (2026-12-25): oficio propio; antes pescar era agricultura. */
+export const SKILL_PESCA = skillIndex("pesca");
 
 /**
  * Tipo de trabajo que no sale de una marca del mapa: enterrar el cadáver que yace en la casilla.
@@ -49,8 +53,8 @@ export const JOB_CARVE = 20;
  */
 export const JOB_FUEL = 21;
 /**
- * Pescar a mano (fase 6b, systems/agua.ts): en un puesto marcado en el agua, parado en la orilla. Cuenta como
- * recolección (agricultura). Lo crea y valida el agua.
+ * Pescar a mano (fase 6b, systems/agua.ts): en un puesto marcado en el agua, parado en la orilla. Oficio: pesca (antes,
+ * agricultura). Lo crea y valida el agua.
  */
 export const JOB_FISH = 22;
 /**
@@ -162,7 +166,8 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_OBRA_GREMIO) return SKILL_CONSTRUCCION; // 10g: torre del horno, muro con almenas
   if (mark === JOB_CIGONAL) return SKILL_AGRICULTURA;
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
-  if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
+  if (mark === JOB_FISH || mark === JOB_NASA) return SKILL_PESCA; // la pesca por su cuenta (2026-12-25)
+  if (mark === JOB_FORAGE || mark === JOB_FUEL || isFarmJob(mark)) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT || mark === JOB_EXPLORAR) return SKILL_COMBATE;
   if (mark === JOB_AMANSAR || mark === JOB_CUIDAR) return SKILL_AGRICULTURA; // 8e (C2): criar es oficio de campo
   if (mark === JOB_COOK) return SKILL_COCINA;
@@ -175,7 +180,7 @@ export function skillOfMark(mark: Mark | number): number {
  * para estos (decisión 2026-12-18 en docs/decisiones.md); al agregar un trabajo de otro oficio, hay que
  * sumarlo aquí y su columna aparece sola.
  */
-export const ACTIVE_SKILLS: readonly number[] = [SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, SKILL_COCINA, SKILL_ARTESANIA, SKILL_COMBATE, SKILL_MEDICINA];
+export const ACTIVE_SKILLS: readonly number[] = [SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_PESCA, SKILL_CONSTRUCCION, SKILL_COCINA, SKILL_ARTESANIA, SKILL_COMBATE, SKILL_MEDICINA];
 
 /**
  * Fase 8e, tramo C2 (criaturas/crianza.ts): domar y criar. Agricultura (el cuidado de los animales es oficio de campo).

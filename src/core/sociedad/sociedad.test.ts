@@ -68,7 +68,7 @@ describe("fase 7, tramo 1: la Voz", () => {
     } else {
       expect(so.voz).toBeGreaterThanOrEqual(0);
       expect(so.voz).not.toBe(vieja);
-      expect(hechos(sim, /ahora habla/).length).toBe(1);
+      expect(hechos(sim, /pasó a hablar/).length).toBe(1);
     }
   });
 });

@@ -55,7 +55,7 @@ export const SUCIO_T = {
   cieloVuelve: (barrio: string) => `Se ve otra vez el cielo sobre ${barrio}.`,
   cieloCausa: (barrio: string, n: number, chim: number, viento: number) =>
     `${n} ${n === 1 ? "caldera u horno arde" : "calderas y hornos arden"} en ${barrio}${chim ? `; ${chim === 1 ? "la chimenea alta saca" : `${chim} chimeneas altas sacan`} parte` : ", sin chimenea alta"}${viento ? "; el viento ayuda un poco" : "; hoy no hay viento"}`,
-  tosCausa: (barrio: string, h: number) => `Pulmón negro: respira el humo de ${barrio} (humo ${h} de 100), que echan las calderas y los hornos`,
+  tosCausa: (barrio: string, _h: number) => `Pulmón negro: respira el humo de ${barrio}, que echan las calderas y los hornos`,
   // Chimenea alta
   chimeneaTitulo: "¿Una chimenea alta?",
   chimeneaTexto: (barrio: string, h: number, dias: number) =>

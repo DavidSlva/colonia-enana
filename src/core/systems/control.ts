@@ -14,7 +14,7 @@ import type { Sim, Command } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { canWorkFrom, releaseJob, validMark } from "./jobs";
-import { NUM_SKILLS, JOB_BURY, JOB_FORAGE, jobDeMarca } from "./worktypes";
+import { NUM_SKILLS, JOB_BURY, JOB_FORAGE, SKILL_AGRICULTURA, SKILL_PESCA, jobDeMarca } from "./worktypes";
 import { DEFAULT_PRIORITY, BEST_SKILL_PRIORITY, BEST_SKILL_COUNT, BEST_SKILL_MARGIN, HUNGER_EAT } from "./tuning";
 
 // ------------------------------------------------------------------ prioridades
@@ -26,16 +26,19 @@ function defaultPriorities(sim: Sim, a: number, out: Uint8Array, at = 0): void {
   if (!people) return;
   const pid = sim.agents.nameId[a];
   let best = 0;
-  for (let s = 0; s < NUM_SKILLS; s++) best = Math.max(best, people.skillLevel(pid, s) | 0);
-  if (best <= 0) return;
-  const floor = Math.max(1, best - BEST_SKILL_MARGIN);
-  // Los de mayor nivel primero; a igual nivel, el de menor índice (determinista).
-  for (let picked = 0, lvl = best; lvl >= floor && picked < BEST_SKILL_COUNT; lvl--)
-    for (let s = 0; s < NUM_SKILLS && picked < BEST_SKILL_COUNT; s++)
-      if ((people.skillLevel(pid, s) | 0) === lvl) {
-        out[at + s] = BEST_SKILL_PRIORITY;
-        picked++;
-      }
+  // La pesca no compite por los mejores oficios: va con la agricultura, de la que nace (decisión "La pesca por su cuenta").
+  for (let s = 0; s < NUM_SKILLS; s++) if (s !== SKILL_PESCA) best = Math.max(best, people.skillLevel(pid, s) | 0);
+  if (best > 0) {
+    const floor = Math.max(1, best - BEST_SKILL_MARGIN);
+    // Los de mayor nivel primero; a igual nivel, el de menor índice (determinista).
+    for (let picked = 0, lvl = best; lvl >= floor && picked < BEST_SKILL_COUNT; lvl--)
+      for (let s = 0; s < NUM_SKILLS && picked < BEST_SKILL_COUNT; s++)
+        if (s !== SKILL_PESCA && (people.skillLevel(pid, s) | 0) === lvl) {
+          out[at + s] = BEST_SKILL_PRIORITY;
+          picked++;
+        }
+  }
+  out[at + SKILL_PESCA] = out[at + SKILL_AGRICULTURA];
 }
 
 /** Inicializa la fila de prioridades si el colono es nuevo (o la ranura se reutilizó). */
@@ -292,7 +295,8 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
  *   u32 magia "SIST" · u16 versión · u16 nSkills · u32 count
  *   por colono (count): i32 prioName · u8 reclutado · u8[nSkills] prioridades
  * Los reclamos de trabajos, caminos y esperas van en el bloque "vivo" (src/core/vivo.ts, systems/vivo.ts).
- * Si al cargar hay más oficios que en la partida, los nuevos quedan en DEFAULT_PRIORITY.
+ * Si al cargar hay más oficios que en la partida, los nuevos quedan en DEFAULT_PRIORITY (la pesca, en la de la
+ * agricultura: antes era de ella).
  */
 export const SYSTEMS_SAVE_VERSION = 1;
 const SYS_MAGIC = 0x54534953; // "SIST"
@@ -345,6 +349,8 @@ export function restore(sim: Sim, st: SystemsState, buf: ArrayBuffer): void {
     ex.prioName[a] = dv.getInt32(o, true);
     ex.drafted[a] = dv.getUint8(o + 4) ? 1 : 0;
     for (let s = 0; s < NUM_SKILLS; s++) ex.prio[a * NUM_SKILLS + s] = s < ns ? Math.min(4, dv.getUint8(o + 5 + s)) : DEFAULT_PRIORITY;
+    // Partida de antes de la pesca: su prioridad es la que tenía la agricultura (pescar era de ella).
+    if (ns <= SKILL_PESCA) ex.prio[a * NUM_SKILLS + SKILL_PESCA] = ex.prio[a * NUM_SKILLS + SKILL_AGRICULTURA];
     ex.speed[a] = 100;
     o += per;
   }

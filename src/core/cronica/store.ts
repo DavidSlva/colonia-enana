@@ -18,7 +18,8 @@ export const MINOR_BUDGET = 4000;
 /** Tanda extra antes de compactar (para no compactar a cada hecho). */
 export const MINOR_SLACK = 1000;
 export const MINOR_HARD = 12000;
-export const STORE_FORMAT = 1;
+/** 2 (2026-12-25, hilos): la causa de cada hecho (`w`, la que conoce su carta). El 1 carga sin causas. */
+export const STORE_FORMAT = 2;
 const EMPTY: readonly number[] = [];
 
 export interface StoreBlob {
@@ -41,6 +42,8 @@ export interface StoreBlob {
   agg: number[];
   /** Cuántos hechos se fundieron en total. */
   folded: number;
+  /** Causa de cada hecho: índice en str +1 (0 = ninguna). Solo si algún hecho la tiene (FORMAT 2). */
+  w?: number[];
   /** Umbral de la próxima compactación (AUD6-01; falta en bloques viejos: 0). */
   nc?: number;
   /** Ciudad de cada hecho +1 (0 = la principal). Solo si algún hecho la tiene. */
@@ -59,6 +62,8 @@ export class HechoStore {
   s = new Int32Array(0);
   s2 = new Int32Array(0);
   x = new Int32Array(0);
+  /** Causa (índice en la tabla de cadenas; -1 = ninguna). */
+  w = new Int32Array(0);
   /** Ciudad (-1 = la principal o la única). */
   c = new Int32Array(0);
   strs: string[] = [];
@@ -92,6 +97,7 @@ export class HechoStore {
     this.s = g(this.s, Int32Array);
     this.s2 = g(this.s2, Int32Array);
     this.x = g(this.x, Int32Array);
+    this.w = g(this.w, Int32Array);
     this.c = g(this.c, Int32Array);
     this.cap = cap;
   }
@@ -123,6 +129,8 @@ export class HechoStore {
     this.s[r] = this.str(h.s);
     this.s2[r] = this.str(h.s2);
     this.x[r] = this.str(h.x);
+    this.w[r] = this.str(h.w);
+    if (h.w !== undefined) this.hasCause = true;
     this.c[r] = h.c !== undefined && h.c >= 0 ? h.c | 0 : -1;
     if (h.c !== undefined && h.c >= 0) this.hasCity = true;
     if (h.i === 1) this.minor++;
@@ -141,12 +149,28 @@ export class HechoStore {
     if (s2 !== undefined) h.s2 = s2;
     const x = this.getStr(this.x[r]);
     if (x !== undefined) h.x = x;
+    const w = this.getStr(this.w[r]);
+    if (w !== undefined) h.w = w;
     if (this.c[r] >= 0) h.c = this.c[r];
     return h;
   }
 
   /** Algún hecho tiene ciudad (si no, el bloque no guarda la columna). */
   hasCity = false;
+  /** Algún hecho tiene causa (si no, el bloque no guarda la columna). */
+  hasCause = false;
+
+  /**
+   * Le pone causa a un hecho ya anotado (la carta que lo explica llegó después, en el mismo tick). Solo si no tenía.
+   * No cambia nada de la partida: es texto para leer.
+   */
+  setCause(r: number, w: string): boolean {
+    if (r < 0 || r >= this.len || this.w[r] >= 0 || !w) return false;
+    this.w[r] = this.str(w);
+    this.hasCause = true;
+    this.rev++;
+    return true;
+  }
 
   // ------------------------------------------------------------------ índice por persona (AUD6-11)
 
@@ -220,6 +244,7 @@ export class HechoStore {
         this.s[w] = this.s[r];
         this.s2[w] = this.s2[r];
         this.x[w] = this.x[r];
+        this.w[w] = this.w[r];
         this.c[w] = this.c[r];
       }
       w++;
@@ -246,6 +271,7 @@ export class HechoStore {
       if (this.s[r] >= 0) this.s[r] = this.str(old[this.s[r]]);
       if (this.s2[r] >= 0) this.s2[r] = this.str(old[this.s2[r]]);
       if (this.x[r] >= 0) this.x[r] = this.str(old[this.x[r]]);
+      if (this.w[r] >= 0) this.w[r] = this.str(old[this.w[r]]);
     }
   }
 
@@ -299,11 +325,16 @@ export class HechoStore {
       for (let r = 0; r < L; r++) c[r] = this.c[r] + 1;
       o.c = c;
     }
+    if (this.hasCause) {
+      const w: number[] = new Array(L);
+      for (let r = 0; r < L; r++) w[r] = this.w[r] + 1;
+      o.w = w;
+    }
     return o;
   }
 
   static fromBlob(o: StoreBlob): HechoStore {
-    if (!o || o.f !== STORE_FORMAT || !Array.isArray(o.t)) throw new Error("Registro de la crónica de otro formato.");
+    if (!o || (o.f !== STORE_FORMAT && o.f !== 1) || !Array.isArray(o.t)) throw new Error("Registro de la crónica de otro formato.");
     const L = o.t.length;
     for (const col of [o.k, o.i, o.a, o.b, o.n, o.s, o.s2, o.x]) if (!Array.isArray(col) || col.length !== L) throw new Error("Registro de la crónica incompleto.");
     const st = new HechoStore(L);
@@ -331,6 +362,10 @@ export class HechoStore {
       for (let r = 0; r < L; r++) st.c[r] = (o.c[r] | 0) - 1;
       st.hasCity = o.c.some((v) => v > 0);
     } else st.c.fill(-1);
+    if (o.f >= 2 && Array.isArray(o.w) && o.w.length === L) {
+      for (let r = 0; r < L; r++) st.w[r] = (o.w[r] | 0) - 1;
+      st.hasCause = o.w.some((v) => v > 0);
+    } else st.w.fill(-1);
     return st;
   }
 }

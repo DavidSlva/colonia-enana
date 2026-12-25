@@ -46,6 +46,7 @@ import { FORMAS } from "../../content/formas";
 import type { DificultadId } from "../../content/dificultad";
 import { CAOS, CAOS_TEXTO as T, FURIA, RABIETA_R, ROBO, type CaosDif } from "../../content/caos";
 import { Esquivar } from "./esquivar";
+import { conCita } from "../people/citas";
 import { JOB_APAGAR } from "../systems/worktypes";
 
 export const CAOS_BLOB = "caos";
@@ -683,6 +684,7 @@ export class Caos {
       gravity: "mala",
       cause: T.crisis.furiaCausa(n, o, peor),
       porque: [T.crisis.furiaCausa(n, o, peor)],
+      ...conCita(sim, p, odia, T.crisis.furiaCausa(n, o, peor), [T.crisis.furiaCausa(n, o, peor)], false),
       personId: p,
       source: "caos:furia",
     });
@@ -728,7 +730,7 @@ export class Caos {
     if (mata) ctx!.hooks.kill!(b, "sus heridas", T.crisis.furiaMataPorque(n));
     else if (ctx) injure(ctx, q, true, T.crisis.furiaOrigen(n), "golpe");
     if (!mata)
-      sim.addCard({ title: T.crisis.graveTitulo(o), text: T.crisis.furiaGolpe(n, o), options: [], gravity: "mala", cause: T.crisis.furiaOrigen(n), porque: [T.crisis.furiaOrigen(n)], personId: q, source: "caos:furia" });
+      sim.addCard({ title: T.crisis.graveTitulo(o), text: T.crisis.furiaGolpe(n, o), options: [], gravity: "mala", cause: T.crisis.furiaOrigen(n), porque: [T.crisis.furiaOrigen(n)], ...conCita(sim, p, q, T.crisis.furiaOrigen(n), [T.crisis.furiaOrigen(n)], false), personId: q, source: "caos:furia" });
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: p, b: q, s: "caos:furia", x: T.crisis.cronicaFuria(n, o, mata) });
   }
 
@@ -774,7 +776,7 @@ export class Caos {
       sim.say(T.crisis.pega(n, primer(sim, q)));
       this.testigos(pos, RABIETA_R.testigo, "vio_golpe", [p, q]);
       if (grave)
-        sim.addCard({ title: T.crisis.graveTitulo(primer(sim, q)), text: T.crisis.graveTexto(n, primer(sim, q)), options: [], gravity: "mala", cause: T.crisis.rabietaCausa(n, ""), porque: [T.crisis.rabietaCausa(n, ""), T.crisis.estaba(primer(sim, q))], personId: q, source: "caos:rabieta" });
+        sim.addCard({ title: T.crisis.graveTitulo(primer(sim, q)), text: T.crisis.graveTexto(n, primer(sim, q)), options: [], gravity: "mala", cause: T.crisis.rabietaCausa(n, ""), porque: [T.crisis.rabietaCausa(n, ""), T.crisis.estaba(primer(sim, q))], ...conCita(sim, p, q, T.crisis.rabietaCausa(n, ""), [T.crisis.rabietaCausa(n, ""), T.crisis.estaba(primer(sim, q))], false), personId: q, source: "caos:rabieta" });
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: grave ? 2 : 1, a: p, b: q, s: "caos:rabieta", x: T.crisis.pega(n, primer(sim, q)) });
     } else if (que === "pisa") {
       const h = huertosOf(sim)!;
@@ -833,6 +835,7 @@ export class Caos {
         gravity: "mala",
         cause: T.crisis.rabietaCausa(n, ""),
         porque: [T.crisis.rabietaCausa(n, "")],
+        ...(autor >= 0 && autor !== p ? conCita(sim, p, autor, T.crisis.rabietaCausa(n, ""), [T.crisis.rabietaCausa(n, "")], false) : {}),
         personId: p,
         source: "caos:rabieta",
       });

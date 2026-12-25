@@ -62,7 +62,7 @@ import type { Sim, Command } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { cancelJob } from "./jobs";
-import { JOB_ACEQUIA, JOB_FISH, JOB_NASA, JOB_POZO, JOB_TAPAR, SKILL_AGRICULTURA } from "./worktypes";
+import { JOB_ACEQUIA, JOB_FISH, JOB_NASA, JOB_POZO, JOB_TAPAR, SKILL_PESCA } from "./worktypes";
 import { AguaObras, AGUA_OBRAS_BLOB, HOUR_TICKS, NASA_TICKS, POZO_TICKS, ACEQUIA_TICKS, TAPAR_TICKS, JOB_CISTERNA, CISTERNA_TICKS, JOB_DESAGUE, DESAGUE_TICKS } from "./agua-obras";
 import { vistaOf } from "./vista";
 import { climateOf } from "./clima";
@@ -189,6 +189,41 @@ export interface BasinInfo {
   noFish: string;
   /** Nunca se seca (río, acuífero). */
   endless: boolean;
+  /** La pesca por su cuenta (systems/pesca-sola.ts): el puesto que eligieron ellos, o la orilla cansada. */
+  sola?: PuestoSoloInfo;
+}
+
+/** Lo que la tarjeta del agua dice de un puesto de la pesca por su cuenta (o de una orilla cansada). */
+export interface PuestoSoloInfo {
+  /** ¿Lo eligió la colonia? (si no, es tuyo y solo se dice si la orilla está cansada) */
+  suyo: boolean;
+  /** Fantasma: mañana empiezan a pescar ahí. */
+  fantasma: boolean;
+  /** Por qué está ahí ("" en uno tuyo). */
+  causa: string;
+  /** "La orilla está cansada…" o "" si pican bien. */
+  cansada: string;
+  /** Vedada con No aquí (la tarjeta ofrece Permitir). */
+  vedada?: boolean;
+}
+
+/**
+ * La pesca por su cuenta (systems/pesca-sola.ts, decisión "La pesca por su cuenta"). Sin gancho (o con el ajuste por
+ * debajo de "Hacen mucho") la pesca es la de siempre: el gancho devuelve lo neutro.
+ */
+export interface PescaHook {
+  /** Días de comida por enano bajo los que se pesca (sin gancho, FISH_TARGET_DAYS). */
+  metaDias(): number;
+  /** ¿Se puede pescar hoy en el puesto p? (false: la orilla descansa) */
+  puede(p: number): boolean;
+  /** Pescaron `batch` peces en el puesto p: devuelve los que de verdad salen (la orilla cansada da menos). */
+  pesco(p: number, batch: number): number;
+  /** Lo que la tarjeta dice del puesto en la casilla i (fantasma, causa, orilla cansada) o null. */
+  info(i: number): PuestoSoloInfo | null;
+  /** Para el dibujo: 0 de siempre, 2 la orilla descansa. */
+  estado(p: number): number;
+  /** Los puestos fantasma (mañana pescan ahí). */
+  fantasmas(): readonly number[];
 }
 
 // ------------------------------------------------------------------ estado
@@ -242,6 +277,8 @@ const FLAG_THIRST_CARD = 1;
 const FLAG_THIRSTY = 2;
 
 export class Agua {
+  /** La pesca por su cuenta (systems/pesca-sola.ts): sin gancho, la pesca de siempre. */
+  pescaHook: PescaHook | null = null;
   /** Fase 6g: el odre de cada persona (elaboración). Sin guardar aquí: el estado vive en el bloque de elaboración. */
   odreHook: { beber(a: number): boolean; llenar(a: number): void } | null = null;
   /** Casilla → cuenca + 1 (0 = no es agua). Derivado: se rehace del mapa. */
@@ -749,7 +786,23 @@ export class Agua {
       canFish: why === "",
       noFish: why,
       endless,
+      ...(this.pescaHook?.info(i) ? { sola: this.pescaHook.info(i)! } : {}),
     };
+  }
+
+  /**
+   * La pesca por su cuenta: ¿en la cuenca b se pescaría hoy? (tiene peces, más de la mitad, no está seca, helada ni tan
+   * sucia que mueren). Solo lee.
+   */
+  pescable(b: number): boolean {
+    if (b < 0 || b >= this.n || this.fishWhyNot(b) !== "" || this.dry[b] || this.fish[b] * 2 <= this.fishMax[b]) return false;
+    if (this.zOf[b] === 0 && climateOf(this.sim).cold[dateOf(this.sim.tick).season]) return false;
+    return !sucioAgua.get(this)?.peces(b);
+  }
+
+  /** ¿La casilla de agua p tiene orilla (una vecina caminable del nivel)? */
+  tieneOrilla(p: number): boolean {
+    return hasShore(this.sim.map, p);
   }
 
   /** "" si se puede poner un puesto en la cuenca b; si no, por qué. */
@@ -1365,12 +1418,13 @@ export class Agua {
     const season = dateOf(sim.tick).season;
     const cold = climateOf(sim).cold[season];
     const known = sim.saber?.unlocked("caza") ?? true;
-    const want = alive > 0 && sim.stock.food < alive * FISH_TARGET_DAYS;
+    const hook = this.pescaHook;
+    const want = alive > 0 && sim.stock.food < alive * (hook ? hook.metaDias() : FISH_TARGET_DAYS);
     for (const p of this.posts) {
       const b = this.basinOf[p] - 1;
       const id = jobs.jobAt[p];
       const mine = id >= 0 && jobs.kind[id] === JOB_FISH;
-      const ok = b >= 0 && known && want && !this.dry[b] && !(cold && this.zOf[b] === 0) && this.fish[b] * 2 > this.fishMax[b] && hasShore(m, p);
+      const ok = b >= 0 && known && want && !this.dry[b] && !(cold && this.zOf[b] === 0) && this.fish[b] * 2 > this.fishMax[b] && hasShore(m, p) && (!hook || hook.puede(p));
       if (mine) {
         if (!ok && jobs.claim[id] < 0) cancelJob(sim, st, id);
         continue;
@@ -1385,7 +1439,10 @@ export class Agua {
     const b = this.basinAt(t);
     if (b < 0 || this.dry[b] || this.fish[b] <= 0) return;
     // Lo que trae el viaje baja con los peces que quedan: la sobrepesca se nota antes de vaciar la cuenca.
-    const batch = Math.min(this.fish[b], fishBatch(this.fish[b], this.fishMax[b]));
+    const lote = Math.min(this.fish[b], fishBatch(this.fish[b], this.fishMax[b]));
+    // La pesca por su cuenta: la orilla pescada todos los días da menos (y descansa; ver systems/pesca-sola.ts).
+    const batch = this.pescaHook ? Math.max(0, Math.min(lote, this.pescaHook.pesco(t, lote))) : lote;
+    if (batch <= 0) return;
     this.fish[b] -= batch;
     // VIS6-11: la tanda más grande que se recuerda queda en la crónica (no la primera pesca; como mucho una por año).
     if (batch > this.pezMax) {
@@ -1404,7 +1461,7 @@ export class Agua {
       if (extra > 0) vistaOf(sim)?.usar("arpon", a, t);
       food += extra;
     }
-    if ((sim.people?.skillLevel(sim.agents.nameId[a], SKILL_AGRICULTURA) ?? 0) >= FORAGE_SKILL_BONUS_LEVEL) food++;
+    if ((sim.people?.skillLevel(sim.agents.nameId[a], SKILL_PESCA) ?? 0) >= FORAGE_SKILL_BONUS_LEVEL) food++;
     sim.stock.food += food;
     this.fishStock += food;
     sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
@@ -1591,7 +1648,8 @@ export function installAgua(sim: Sim, st: SystemsState, pf: PathFinder): Agua {
     label: (w) => (w ? "Pescando a mano" : "Yendo a pescar"),
   };
   sim.onCommand("fish", (_s, c: Command) => {
-    if (c.type === "fish") aq.setPost(c.x, c.y, c.z, !!c.on);
+    // Con `act` es la pesca por su cuenta (Quitar, No aquí, Permitir: systems/pesca-sola.ts).
+    if (c.type === "fish" && !c.act) aq.setPost(c.x, c.y, c.z, !!c.on);
   });
   sim.onCommand("water_path", () => {
     aq.openPath();

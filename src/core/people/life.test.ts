@@ -12,6 +12,7 @@ import { registerSystems, systemsState, currentTaskLabel } from "../systems";
 import { installPeople, People, RelKind } from "./index";
 import { F, V } from "./data";
 import { SKILLS } from "./api";
+import { personasFormato3 } from "../testing/personas-viejas";
 import {
   ADULT_AGE,
   CHILDHOOD_TICKS,
@@ -380,8 +381,9 @@ describe("vida: determinismo y guardado", () => {
 
   it("lee el formato de personas 2 (sin columnas de vida): fundadores con sexo por su nombre", () => {
     const { sim, people } = colony(3);
-    const buf = people.serialize();
-    // Recorta las 9 columnas del formato 3 y marca el formato 2.
+    // Del formato 4 al 3 (sin la pesca en las columnas por oficio); después recorta las 9 columnas del formato 3 y marca
+    // el formato 2.
+    const buf = personasFormato3(people.serialize());
     const dv = new DataView(buf);
     let o = 24;
     const offsets: number[] = [];

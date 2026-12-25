@@ -566,7 +566,7 @@ function conCaidasVista(view: WorldView, w: World): WorldView {
   const h = historiaDe(w);
   const ruinas = h.sitios
     .filter((s) => s.caida && s.cae !== null)
-    .map((s) => ({ id: s.id, x: s.x, y: s.y, nombre: s.nombre, glosa: s.glosa, linea: `Los nuestros; hace ${-(s.cae ?? 0)} años ${s.caida!.frase}.`, propio: true, restos: s.caida!.lineas.join(" "), saber: [] as string[] }));
+    .map((s) => ({ id: s.id, x: s.x, y: s.y, nombre: s.nombre, glosa: s.glosa, linea: `Los nuestros; hace ${-(s.cae ?? 0)} años ${s.caida!.frase}.`, propio: true, restos: s.caida!.relato ?? s.caida!.lineas.join(" "), saber: [] as string[] }));
   if (!ruinas.length) return view;
   return { ...view, historia: { anios: h.anios, ruinas, siglos: [], pueblos: [], rencores: [], perdido: [], figuras: [], faltan: 0, sabidos: 0, total: 0 } };
 }
@@ -1132,7 +1132,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "fish":
       if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
-      sim.apply({ type: "fish", x: msg.x, y: msg.y, z: msg.z, on: !!msg.on });
+      sim.apply({ type: "fish", x: msg.x, y: msg.y, z: msg.z, on: !!msg.on, ...(msg.act === "quitar" || msg.act === "noaqui" || msg.act === "permitir" ? { act: msg.act } : {}) });
       afterCommand();
       break;
     case "agua":
@@ -2449,6 +2449,12 @@ function cardClan(c: EventCard): UICard["clan"] {
 /** Carta para la pantalla: con el espíritu al que se atribuye el hecho (F3-TRAD-04), si el evento fue una señal. */
 function uiCard(c: EventCard): UICard {
   const out: UICard = { ...c, options: c.options.slice() };
+  // Historia entre dos: la cita real va en lugar de la causa general (people/citas.ts).
+  if (c.cita) {
+    out.cause = c.cita.cause;
+    if (c.cita.porque) out.porque = c.cita.porque;
+    delete out.cita;
+  }
   const clan = cardClan(c);
   if (clan) out.clan = clan;
   if (c.lugar !== undefined && c.lugar >= 0) {

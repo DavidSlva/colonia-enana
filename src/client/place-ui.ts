@@ -5,6 +5,7 @@
  */
 import { Tile } from "../core/map";
 import type { TileMsg, DangerInfo, WaterTileInfo } from "../core/protocol";
+import { PESCA } from "../content/pesca";
 import { esc } from "./colony-ui";
 import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml, tallerHtml } from "./obras-ui";
 import { aguaTileHtml } from "./agua-ui";
@@ -161,8 +162,17 @@ export function waterHtml(w: WaterTileInfo): string {
   if (w.farms) uses.push(`riega ${w.farms} ${w.farms === 1 ? "huerto" : "huertos"}`);
   h += `<p class="hint">${uses.length ? cap(uses.join(", ")) : "Nadie bebe ni riega de aquí"}. ${w.state === "seca" ? "Seca, no riega ni se bebe." : "Un huerto a 3 casillas o menos, en este nivel, rinde entero."}</p>`;
   h += `<p class="hint">${w.fish ? `🐟 ${esc(cap(w.fish))}.` : esc(w.noFish)}</p>`;
+  // La pesca por su cuenta: el puesto que eligieron (fantasma o no), con su causa, Quitar y No aquí; la orilla cansada.
+  const so = w.sola;
+  if (so?.cansada) h += `<p class="hint warn">🎣 ${esc(so.cansada)}.</p>`;
+  if (so?.suyo) {
+    h += `<p class="card-text">🎣 ${esc(so.fantasma ? PESCA.fantasma : PESCA.suyo)} ${esc(so.causa)}.</p>`;
+    h += `<div class="card-opts"><button data-act="pesca-sola" data-do="quitar">${PESCA.boton.quitar}</button><button data-act="pesca-sola" data-do="noaqui">${PESCA.boton.noaqui}</button></div>`;
+    return h;
+  }
   if (w.post) h += `<div class="card-opts"><button data-act="fish" data-on="0">Dejar de pescar aquí</button></div>`;
   else if (w.canFish) h += `<p class="hint">Se pesca cuando falta comida y se deja la mitad. Lo pescado se pudre rápido.</p><div class="card-opts"><button data-act="fish" data-on="1">🎣 Pescar aquí</button></div>`;
+  if (so?.vedada) h += `<p class="hint">⊘ ${esc(PESCA.toast.noaqui)}</p><div class="card-opts"><button data-act="pesca-sola" data-do="permitir">${PESCA.boton.permitir}</button></div>`;
   return h;
 }
 

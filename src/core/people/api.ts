@@ -8,7 +8,15 @@
  */
 
 /** Oficios. El orden es estable (se guarda en partidas): agregar al final, nunca reordenar. */
-export const SKILLS = ["mineria", "agricultura", "construccion", "cocina", "artesania", "combate", "social", "medicina"] as const;
+/**
+ * Oficios. El ORDEN se guarda (columnas de personas y prioridades): se agrega al final. "pesca" (25 de diciembre de
+ * 2026, decisión "La pesca por su cuenta"): antes pescar contaba como agricultura; el nivel de una partida vieja nace
+ * del de agricultura (ver `People.deserialize`). Los oficios de antes de la pesca son `SKILLS_BASE`: solo ellos tiran
+ * el azar de la persona al nacer, así las partidas de siempre salen iguales.
+ */
+export const SKILLS = ["mineria", "agricultura", "construccion", "cocina", "artesania", "combate", "social", "medicina", "pesca"] as const;
+/** Oficios que existían antes de la pesca (los que tiran el azar al crear o nacer una persona). */
+export const SKILLS_BASE = 8;
 export type SkillName = (typeof SKILLS)[number];
 export const SKILL_LABEL: Record<SkillName, string> = {
   mineria: "Minería",
@@ -19,6 +27,7 @@ export const SKILL_LABEL: Record<SkillName, string> = {
   combate: "Combate",
   social: "Trato social",
   medicina: "Medicina",
+  pesca: "Pesca",
 };
 
 export interface Reason {
@@ -182,4 +191,9 @@ export interface EventCard {
   junta?: number;
   /** Paso de era (2026-12-24): una línea bajo cada opción (lo que abre, cuesta y pierde cada forma). Viaja como `UICard.optionNotes`. */
   optionNotes?: string[];
+  /**
+   * Historia entre dos (2026-12-25, src/core/people/citas.ts): la causa con la cita real de lo que pasó entre las dos
+   * personas de la carta. La pantalla la pone en lugar de `cause`/`porque`; es solo texto y `stateHash` no la cuenta.
+   */
+  cita?: { cause: string; porque?: string[] };
 }

@@ -45,8 +45,8 @@ export const AIRE = {
   /** La carta de "Preguntan": el cuarto con humo. */
   carta: {
     titulo: "Un cuarto junta humo",
-    texto: (cuarto: string, n: number) =>
-      `${cuarto} lleva dos días con humo (${n} de 100): quien está ahí respira humo y tose. Una chimenea, un tiro angosto hasta la superficie, lo saca; con viento, tira más.`,
+    texto: (cuarto: string, _n: number) =>
+      `${cuarto} lleva dos días con humo: quien está ahí respira humo y tose. Una chimenea, un tiro angosto hasta la superficie, lo saca; con viento, tira más.`,
     opciones: ["⛏ Abrir una chimenea", "Dejarlo así"],
     causa: "El fuego bajo tierra echa humo, y un cuarto cerrado no tiene por dónde sacarlo.",
   },
