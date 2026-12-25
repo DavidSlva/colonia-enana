@@ -4976,6 +4976,40 @@ Lo que se ajustó al medir, sin cambiar el diseño (lo decido y registro, regla 
 
 **Por qué:** el diseño pide historias que nazcan del carácter y se noten, sin otro motor: cada ocurrencia es una orden que el juego ya sabe cumplir, elegida por un rasgo que la ficha muestra, y su causa se dice siempre (cimientos 12, 16 y 18). Como en Dwarf Fortress, alguien reclama un lugar y deja una obra con su nombre; como en RimWorld, las peleas salen de quienes se llevan mal; a diferencia de los dos, el porqué de lo malo nunca queda escondido y calmo sigue siendo el refugio.
 
+## 2026-12-25 · Comida temprana: la sala del huerto que nunca se cavaba con hambre, y por qué falla mapa-local
+
+**Duda:** dos fallas de main. (1) En la medida del tramo 3 (20 semillas, clásico, sin órdenes, un año) las semillas 5 y 14 (secas, el agua solo bajo tierra) y la 18 nunca abrían la sala del huerto. (2) La prueba lenta `mapa-local` falla en "a mano: desierto", "mundo: bosque" y "mundo: tundra", y la montaña pasa por poco (0,49 contra "la mitad o menos").
+
+**Lo que hacen los otros juegos:** en Dwarf Fortress una obra suspendida no guarda su sitio para siempre: se cancela o se suspende y lo demás sigue; en RimWorld un plano sin empezar se puede pisar con otro plano urgente (el jugador lo reemplaza) y los colonos con hambre dejan todo menos lo que da de comer. En ninguno una obra que nadie empieza bloquea la que salva a la colonia.
+
+**(1) Era un error, y se arregló (sin cambiar reglas del juego).** El diseño aprobado dice "con hambre, la cava sigue picando lo que sirve para comer (la sala del huerto, su bajada y la cantera)". En las semillas 5 y 14 la sed de los 7 (y el hambre) encienden el freno de la comida desde el día 2, y se trababan tres cosas en cadena:
+- **La primera bajada** (la que se abre porque duermen a la intemperie) no contaba como "para comer": quedaba a medias, y sin pie no se abre ninguna sala. Ahora una bajada abierta sigue con el freno de la comida si la colonia espera la sala del huerto o la cantera (mientras hay una bajada abierta la cava no abre otra sala: es su camino).
+- **El dormitorio** que sale con esa bajada esperaba al freno sin picar nada, pero sus 16 casillas contaban como suelo que se va a abrir y, con el tope de 24 casillas juntas, la sala del huerto (13) ya no cabía. Ahora lo que espera al freno de la comida sin haber picado nada (no lo tuyo por pedir, no lo de una fila parada, ni bajadas ni columnas) suelta su sitio si solo así cabe la sala para comer (`Cava.soltarPorComida`), con su línea en la barra: "Dejan de cavar el dormitorio: hay hambre y su lugar hace falta para comer; la vuelven a pedir cuando haya comida." Sin veto: la cadena lo vuelve a pedir.
+- **El turno:** "con un pedido, el dormitorio va antes" hacía que, con hambre, el dormitorio que no cabía le quitara cada día el turno a la cantera. Con el freno de la comida y un pedido para comer, el dormitorio ya no va antes (abierto, igual esperaría al freno).
+Solo actúa desde "Hacen mucho" (las Sims de las pruebas siguen en "Lo básico solos": el `stateHash` de las partidas de prueba no cambia). Prueba nueva en `autonomia-comer.test.ts` (semillas 5 y 14: bajada hecha y sala del huerto a los 5 días; sin el arreglo, fallan).
+
+**Resultado de la medida (Actions, run 51810909791):** llegan **15 de 20**, igual que antes, pero las semillas 5 y 14 abren la sala del huerto el día 3 (antes, nunca). Lo que las mata ya no es un error:
+- **Semilla 14:** muere el día 23 de hambre con 5 bancales: la semilla guardada se acaba el día 22 (44 casillas al empezar, todas sembradas) y la barba de los lugares secos tarda en dar. Salvarla pide más semilla o un cultivo que dé antes: cambia el juego.
+- **Semilla 5:** con la sala del huerto bajan hasta el agua (sin sed desde el día 30) y crecen a 14; en el invierno mueren de hambre (día 202): la cava pide otra sala del huerto desde el día 105 y no la encuentra: los niveles ya cavados están unidos y cualquier sala pasaría el tope de 24 juntas, no hay bajada seca nueva y el lugar libre se lo llevan las galerías de la obra larga (que no miran el tope). Es el tope de 24 (una regla de seguridad del derrumbe), no un freno trabado.
+- **Semilla 18:** el nivel −1 tiene 16 casillas unidas (el dormitorio) y debajo un lago: ni la sala del huerto (13) ni la cantera chica (10) caben sin pasar las 24, y no hay bajada seca. Es la "1 sin sitio" que ya anotó el tramo 3.
+- **Semillas 2 y 17** (sin agua en ningún nivel): no se tocan (criterio de David del 25 dic: caer por caos está bien; por un error, no).
+
+**Opciones para David (no se hizo ninguna):**
+- a) Que la sala del huerto mire el vano sin apoyo (con columnas del tramo 2) en vez del tope de 24, como la Gran Sala: salvaría la 18 y la 5 tardía; cambia una regla de seguridad del derrumbe.
+- b) Una segunda bajada desde la superficie (otra boca) cuando el nivel de abajo no da más sitio y no hay bajada seca: más trabajo, otro camino que defender.
+- c) Para las secas sin semilla (14): más semilla al llegar o un cultivo de ciclo corto en lo seco. Cambia la economía.
+- d) Dejarlo así: son lugares duros y caer ahí es parte del juego.
+
+**(2) mapa-local: lo cambió el diseño aprobado, no el tramo 3.** Se buscó con tres casos que fallan (desierto a mano semilla 1 adaptada, tundra del mundo semilla 1 adaptada, bosque del mundo semilla 2 simple) en cada commit de main: dan lo mismo en mapa-local-13 (684487e, verde en Actions), en el tramo 1 (e28151d) y en el tramo 3 "en curso" (62fda25); cambian en **e403121 "Columnas que sostienen" (tramo 2)**, y desde ahí son los de main (los tramos 3, 4, 6 y 8 no los mueven: la estrategia juega en "Lo básico solos" y `sitio-huerto.ts` da el mismo `deep`). El tramo 2 cambió el derrumbe (mira el vano y no el suelo junto) y pone columnas: las partidas toman otro camino. Lo que se ve:
+- "a mano: desierto" y "mundo: tundra", semilla 1: la adaptada termina con 9 vivos (se pide 10 o más). Nadie muere: llegaron 2 recién llegados menos (12 personas en vez de 14) y 3 se fueron por "Todavía no" (la estrategia de `playSite` no responde "¿Nos asentamos?", a diferencia de `playEcon`; se van 3, el tope `seVanTope`, antes y después).
+- "mundo: bosque", semilla 2, simple: pasa el invierno con 103 de comida para 25 vivos (se pide 5 por cabeza, 125). Antes, 130 para 23.
+- Montaña: 1317/2681 = 0,49 (antes 0,42): pasa.
+No se aflojó nada ni se tocó la prueba (tiene una decisión pendiente de David). **Opciones:**
+- a) Que la estrategia de `playSite` responda "¿Nos asentamos?" como el jugador normal (`strategyPaso`, como `playEcon` desde la decisión del 24 dic): la adaptada no perdería 3 por "Todavía no". Cambia la estrategia de la prueba.
+- b) Contar "vivos" como vivos más los que se fueron por el paso de era (no murió nadie).
+- c) Para el bosque, medir el invierno con los vivos de ese invierno y no con los del final.
+- d) Aceptar las tres como lo que el tramo 2 cambió y bajar lo que se pide (aflojar: no lo decide un agente).
+
 ## 2026-12-25 · Autonomía, tramo 8: la caverna que abre el mirador tiene consecuencias
 
 **Duda:** en el tramo 8, cuando en Desquiciado el mirador sale mal y abre una caverna, solo salía una carta ("Lo que vive ahí ya tiene camino") sin nada detrás. David lo decidió hoy, con sus palabras **"Sí, con consecuencias"**: en Desquiciado, a veces la caverna se inunda y a veces deja salir criaturas; en clásico y en calmo sigue sin haber daño; y como el resto de las ocurrencias, dice su causa en la carta, en la barra y en la crónica. Quedaba por decidir con qué piezas (sin sistemas nuevos), cuánto pasa y cómo se cumple el cimiento de los sucesos raros (señal antes del daño).
