@@ -1155,9 +1155,19 @@ export class ObrasGrandes {
   /** Una obra que espera piedra: la cantera ("falta piedra para lo que viene"), dentro del tope de lo excavado. */
   private canteraPedida(): PedidoSala | null {
     const sinPiedra = this.obras.find((o) => !o.parada && !this.etapaCava(o) && this.pidePiedra(o));
-    if (sinPiedra && this.cabeCavar(CANTERA_CASILLAS))
+    // Trabajo diario (dos canteras a la vez): lo que falta picar de las canteras abiertas también cuenta para el tope.
+    if (sinPiedra && this.cabeCavar(CANTERA_CASILLAS + this.canteraPendiente()))
       return { t: SalaTipo.Cantera, causa: T.cantera(this.def(sinPiedra).nombre), z: 0 };
     return null;
+  }
+
+  /** Casillas que faltan picar de las canteras sin terminar (lo que el tope ya tiene prometido). */
+  private canteraPendiente(): number {
+    const cv = cavaOf(this.sim);
+    if (!cv) return 0;
+    let n = 0;
+    for (const x of cv.salas) if (x.t === SalaTipo.Cantera && cv.estadoSala(x.id) !== "hecha") n += cv.progreso(x).total - cv.progreso(x).hechas;
+    return n;
   }
 
   /** ¿La cava tiene una cantera sin terminar? */
