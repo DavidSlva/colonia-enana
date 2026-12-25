@@ -285,9 +285,11 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
       }
       return stateHash(sim);
     };
-    // Valores de main (6bcda9c) antes de esta rama, con la misma partida.
+    // Valores de antes de las eras 4 a 9 con la misma partida. Eran los de main (6bcda9c); desde la autonomía (tramo 1
+    // "Destrabar", que cambia toda partida nueva a propósito) son los de su rama sin las eras 4 a 9 (89062a0), y con
+    // ellas dan lo mismo: lo que mide la prueba sigue igual.
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [3886146533, 773842771, 2765809381];
+const HASHES_DE_HOY = [822863448, 436924479, 4144599450];
