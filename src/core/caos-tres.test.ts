@@ -180,9 +180,10 @@ describe("caos en tres · 2: la guerra en Desquiciado", () => {
     expect(meta("caotico", 3000)).toBe(52); // lo que vieron poco no cambia: el tope solo pesa a una colonia rica
     expect(meta("clasico", 7700)).toBe(32);
     expect(meta("calmo", 7700)).toBe(17);
-    // La razón se lee: la codicia dice cuánto vieron.
+    // La razón se lee: la codicia dice qué vieron (main quitó el número de la frase).
     const ps = partesDe(rico(7700), GUERRA_POR_DIFICULTAD.caotico);
-    expect(ps.find((p) => p.k === "codicia")?.frase).toMatch(/riqueza 7700/);
+    expect(ps.find((p) => p.k === "codicia")?.frase).toMatch(/Vieron lo que tenemos/);
+    expect(ps.find((p) => p.k === "codicia")?.p).toBe(80);
   });
 });
 

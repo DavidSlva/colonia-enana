@@ -5551,9 +5551,6 @@ Con una sola orden (encender la primera hoguera), en las semillas 1 a 10 de Desq
 - `guerra/guerra.test.ts` `escalada` (la semilla 5 clásico ya no declaraba en 160 días y cambiaba la partida de "guardar a mitad de la escalada").
 - `ocurrencias-caverna.test.ts` "salen las criaturas de caverna": la línea del daño salía de las 8 de la barra porque ahora se dicen más cosas. Se anota todo lo dicho con un envoltorio de `sim.say`, y se pide lo mismo.
 
-**Quedan pendientes para David**, porque arreglarlas cambiaría la estrategia de una prueba cuyo tema es justo la partida sin órdenes:
-- `obras-libertad.test.ts:81` "sin carta: eligen solos…": la obra grande aparece el día 67 (antes, el 19) y el bucle es de 60 días, aunque el comentario dice "el primer año como mucho". La piedra va a dos hogueras en la primera semana.
-- `obras-grandes.test.ts:121` "partida nueva sin órdenes…": la primera obra larga empieza a avanzar el día 18 (antes, el 11) y en 20 días no se ve la casilla a medias ni "Terminaron".
-- `cava2.test.ts:182` "partidas nuevas: el comedor sale solo…", semilla 4: un suelo de 27 casillas juntas (tope 24). Un dormitorio, la sala de curar y 5 casillas abiertas que no son de ninguna sala se juntan en el nivel 1. Es un caso real de la cava que esta partida, ahora distinta, destapa; no viene de estos cambios.
+`obras-libertad.test.ts` "sin carta: eligen solos…" (la obra grande salía el día 67, con un bucle de 60) y `obras-grandes.test.ts` "partida nueva sin órdenes…" (la obra larga empezaba el día 18 y en 20 días no se veía avance) fallaban con estos cambios antes de unir main. Al unir origin/main (las dos canteras y los quehaceres, y la obra larga al día) pasan sin tocarlas.
 
-(`obras-grandes.test.ts` "costo… por debajo de 0,2 ms" falla también sin estos cambios: es la máquina cargada.)
+**Queda pendiente para David**: `cava2.test.ts:182` "partidas nuevas: el comedor sale solo…", semilla 4. Hay un suelo de 27 casillas juntas y el tope es 24: un dormitorio, la sala de curar y 5 casillas abiertas que no son de ninguna sala se juntan en el nivel 1. Es un caso real de la cava que esta partida, ahora distinta, destapa; no viene del código de estos cambios. Arreglarlo es tarea de la cava (que la sala no se pegue a un hueco abierto ajeno), no de esta prueba.
