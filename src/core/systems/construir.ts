@@ -55,13 +55,18 @@ import { CONSTRUIR as T, COSA } from "../../content/construir";
 import { tituloSinDatos } from "../../content/voz";
 import { storiesOf } from "../lore";
 import { sinApoyo, APOYO_PASOS } from "./columnas";
+import { erasOf } from "../eras";
 
 export const CONSTRUIR_BLOB = "construir";
 /**
  * 2: losas, grabados y el último aviso de enlosar (tramo 2). 3: columnas (`co`) y marcas de columna (`cm`), solo si
- * las hay. El 1 y el 2 se leen igual (sin ellos).
+ * las hay. El 1 y el 2 se leen igual (sin ellos). 4 (Muros de verdad, parte 5, 2026-12-26): `er`, la era de cada muro y
+ * losa [casilla, era] (solo las de era > 0, y solo si hay: una partida sin eras sigue guardando el 3, igual que antes).
+ * Un bloque del 1 al 3 con muros o losas les pone la era de la colonia al cargar (la primera vuelta de `cuadrar`): se
+ * ven como se veían (la parte 2 los dibujaba con la era de la colonia).
  */
 const FORMAT = 3;
+const FORMAT_ERAS = 4;
 /** Las órdenes del menú (la escalera, el huerto, la hoguera y la acequia tienen las suyas). */
 export type ActConstruir = "demoler" | "pulir" | "muro" | "suelo" | "grabar" | "columna";
 export const ACTS_CONSTRUIR: readonly ActConstruir[] = ["demoler", "pulir", "muro", "suelo", "grabar", "columna"];
@@ -178,6 +183,13 @@ export class Construir {
   readonly losas = new Map<number, [number, number]>();
   /** Grabados sobre casillas pulidas. */
   readonly grabados = new Map<number, Grabado>();
+  /**
+   * Muros de verdad, parte 5: la era con que se levantó (o se renovó) cada muro y cada losa, solo si es mayor que 0
+   * (sin dato = Piedra Viva). La dibuja la vista (`TresFoto.muros`); la renueva `renovar.ts`.
+   */
+  readonly eraDe = new Map<number, number>();
+  /** Un bloque de antes de las eras con muros o losas: la primera vuelta de `cuadrar` les pone la era de la colonia. */
+  private erasPorPoner = false;
   /** Sube con cada cambio que la pantalla dibuja (pulidas, muros). */
   version = 0;
   private dichoPulir = -1_000_000;
@@ -190,6 +202,7 @@ export class Construir {
 
   /** Deja la reserva por material igual a `stock.stone` (settleHooks: después de cada tick y de cada orden). */
   cuadrar(): void {
+    if (this.erasPorPoner) this.ponerErasViejas();
     const p = this.piedras;
     const s = Math.max(0, Math.floor(this.sim.stock.stone));
     let sum = 0;
@@ -205,6 +218,34 @@ export class Construir {
       p[k] -= take;
       d += take;
     }
+  }
+
+  /** La era de la colonia (0 sin el módulo de las eras). */
+  eraColonia(): number {
+    return erasOf(this.sim)?.st.era ?? 0;
+  }
+
+  /** La era de la obra de la casilla (muro o losa): con la que se levantó o se renovó. */
+  eraObra(i: number): number {
+    return this.eraDe.get(i) ?? 0;
+  }
+
+  /** Anota la era de la obra de `i` (0: sin dato). */
+  ponerEra(i: number, e: number): void {
+    if (e > 0) this.eraDe.set(i, e);
+    else this.eraDe.delete(i);
+  }
+
+  /** Los muros y losas de un bloque de antes de las eras toman la era de la colonia (se ven como se veían). */
+  private ponerErasViejas(): void {
+    const er = erasOf(this.sim);
+    if (!er) return; // las eras se instalan después: espera a la primera vuelta con ellas
+    this.erasPorPoner = false;
+    const e = er.st.era;
+    if (e <= 0) return;
+    for (const i of this.muros) if (!this.eraDe.has(i)) this.eraDe.set(i, e);
+    for (const i of this.losas.keys()) if (!this.eraDe.has(i)) this.eraDe.set(i, e);
+    this.version++;
   }
 
   /** El material con más piedra (el que el menú propone primero), o 0. */
@@ -736,6 +777,7 @@ export class Construir {
       case "losa": {
         const [antes, mat] = this.losas.get(i)!;
         this.losas.delete(i);
+        this.eraDe.delete(i);
         this.pulidas.delete(i);
         this.grabados.delete(i);
         m.setMat(i, antes);
@@ -789,6 +831,7 @@ export class Construir {
     this.piedras[mat] -= SUELO_COST;
     sim.stock.stone -= SUELO_COST;
     this.losas.set(i, [m.mats[i], mat]);
+    this.ponerEra(i, this.eraColonia());
     if (mat > 0) m.setMat(i, mat);
     // La losa nueva tapa lo que había: si el suelo estaba pulido o grabado, ya no.
     this.pulidas.delete(i);
@@ -860,6 +903,7 @@ export class Construir {
     m.setTile(i, Tile.Rock);
     m.setMat(i, mat);
     this.muros.add(i);
+    this.ponerEra(i, this.eraColonia());
     if (col) this.columnas.add(i);
     this.pulidas.delete(i);
     this.grabados.delete(i);
@@ -876,6 +920,7 @@ export class Construir {
   excavado(tile: number, i: number, mat: number): void {
     if (tile === Tile.Rock) this.piedras[mat > 0 && mat < NUM_MATERIALS && MATERIAL_DEFS[mat].kind === "roca" ? mat : 0]++;
     this.columnas.delete(i);
+    this.eraDe.delete(i);
     const a = this.muros.delete(i),
       b = this.pulidas.delete(i),
       c = this.grabados.delete(i);
@@ -892,6 +937,7 @@ export class Construir {
     for (const [i, t] of [...this.pulidas]) if (m.tiles[i] !== t) cambio = this.pulidas.delete(i) || cambio;
     for (const i of [...this.losas.keys()]) if (m.tiles[i] !== Tile.Open) cambio = this.losas.delete(i) || cambio;
     for (const i of [...this.grabados.keys()]) if (!this.grabado(i)) cambio = this.grabados.delete(i) || cambio;
+    for (const i of [...this.eraDe.keys()]) if (!this.muros.has(i) && !this.losas.has(i)) cambio = this.eraDe.delete(i) || cambio;
     for (const i of [...this.muroMat.keys()]) if (m.marks[i] !== Mark.Muro && m.marks[i] !== Mark.Suelo) this.muroMat.delete(i);
     if (cambio) this.version++;
   }
@@ -941,6 +987,8 @@ export class Construir {
       // FORMAT 3: solo si hay (una partida sin columnas guarda lo mismo que antes, salvo el número de formato).
       ...(this.columnas.size ? { co: [...this.columnas] } : {}),
       ...(this.colMarca.size ? { cm: [...this.colMarca] } : {}),
+      // FORMAT 4: solo si hay eras (el número va en su lugar, el primero).
+      ...(this.eraDe.size ? { v: FORMAT_ERAS, er: [...this.eraDe] } : {}),
     };
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
@@ -961,6 +1009,9 @@ export class Construir {
     for (const [i, t, tema, de, autor, tick] of o.gr ?? [])
       if (okI(i) && Number.isInteger(t) && typeof tema === "string" && (de === 0 || de === 1 || de === 2) && Number.isInteger(autor) && Number.isInteger(tick))
         this.grabados.set(i, { t, tema, de, autor, tick });
+    for (const [i, e] of o.er ?? []) if (okI(i) && Number.isInteger(e) && e > 0 && e < 64) this.eraDe.set(i, e);
+    // Antes de las eras (FORMAT 1 a 3): los muros y losas toman la era de la colonia en la primera vuelta de `cuadrar`.
+    if (o.v < FORMAT_ERAS && (this.muros.size || this.losas.size)) this.erasPorPoner = true;
     if (Number.isInteger(o.dp)) this.dichoPulir = o.dp!;
     if (Number.isInteger(o.dm)) this.dichoMuro = o.dm!;
     if (Number.isInteger(o.ds)) this.dichoSuelo = o.ds!;
@@ -980,13 +1031,14 @@ interface SavedConstruir {
   ds?: number;
   co?: number[];
   cm?: number[];
+  er?: [number, number][];
 }
 
 /** Lee el bloque (lanza si está dañado); null si es de un formato que no se conoce (empieza de cero). */
 export function parseConstruirBlob(buf: ArrayBuffer): SavedConstruir | null {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as SavedConstruir;
   if (!o || typeof o !== "object") throw new Error("bloque construir dañado");
-  return o.v === FORMAT || o.v === 2 || o.v === 1 ? o : null;
+  return o.v === FORMAT_ERAS || o.v === FORMAT || o.v === 2 || o.v === 1 ? o : null;
 }
 
 /** Instala el menú 🔨: después de obras, vista, huertos, agua y la elaboración (encadena el digHook al final). */

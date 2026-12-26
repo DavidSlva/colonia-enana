@@ -76,6 +76,7 @@ import { installPescaSola } from "./pesca-sola";
 import { installPuestos } from "./puestos";
 import { installQuehaceres } from "./quehaceres";
 import { installCuidados } from "./cuidados";
+import { installRenovar } from "./renovar";
 import { installObrasGrandes } from "./obras-grandes";
 import { installSalas, salasOf } from "./salas";
 import { installOcurrencias } from "./ocurrencias";
@@ -280,6 +281,8 @@ export interface RegisterOptions {
   quehaceres?: false;
   /** Obras sin piedra (cuidados.ts): false no las instala (suelos, piezas de sala, jergones y filos, desde "Hacen mucho"). */
   cuidados?: false;
+  /** Muros de verdad, parte 5 (renovar.ts): false no la instala (renovar lo viejo al cambiar de era, desde "Hacen mucho"). */
+  renovar?: false;
   /** Fase 11, tramo 11e: false no instala el tren ni el telégrafo (src/core/tren; la prueba de la huella lo compara). */
   tren?: false;
   /** Fase 10, tramo 10e: false apaga la moneda, los mercaderes y la liga (la prueba de que sin ellos la huella es la de antes). */
@@ -463,6 +466,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Obras sin piedra (cuidados.ts, 2026-12-25): lo que se gasta con el uso (suelos, piezas de sala, jergones, filos) y
   // lo reponen los libres, con el cupo y el freno de los quehaceres. Después de las salas y los quehaceres.
   if (opts.autonomia !== false && opts.quehaceres !== false && opts.cuidados !== false && opts.cava !== false) installCuidados(sim, st);
+  // Muros de verdad, parte 5 (renovar.ts, 2026-12-26): al cambiar de era renuevan solos lo viejo, una obra por vez,
+  // cuando sobran piedra y manos (el cupo y el freno de los quehaceres). Después de construir, los quehaceres y las salas.
+  if (opts.autonomia !== false && opts.quehaceres !== false && opts.renovar !== false && opts.cava !== false) installRenovar(sim, st);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

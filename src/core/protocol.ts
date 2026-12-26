@@ -98,7 +98,7 @@ export type ToSim =
    * caso "muros", un pueblo arriba con casas, muralla, torre y monumento (muros de verdad, parte 1); caso "casas", cinco
    * casas con techo y puerta (parte 2; `era`: la del dibujo, solo vista).
    */
-  | { type: "demo_construir"; caso?: string; era?: number; pisos?: boolean }
+  | { type: "demo_construir"; caso?: string; era?: number; pisos?: boolean; renovar?: boolean; muralla?: boolean }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   /**

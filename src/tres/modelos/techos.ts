@@ -16,7 +16,8 @@ import * as THREE from "three";
 import type { Armador, Detalle, FotoModelos, Mapa3, Modelo3D, ParteModelo } from "./api";
 import { material } from "./comun";
 import { lineal } from "./geo";
-import { armarTecho, casasArriba, ESTILOS, type CasaArriba } from "./muros";
+import { armarTecho, armarVentanasNoche, casasArriba, ESTILOS, type CasaArriba } from "./muros";
+import { ventanasEncendidas } from "../aspecto";
 
 /**
  * Distancia de la cámara (casillas) bajo la cual se abre el techo (`abre`), y sobre la cual se vuelve a cerrar
@@ -70,8 +71,17 @@ class Juntador implements Armador {
 
 /** La geometría del techo de un estilo (centrada en el medio de la casa, piso en Y = 0). */
 export function geometriaTecho(est: number, d: Detalle): THREE.BufferGeometry {
+  return geometriaDe((j) => armarTecho(j, est, d));
+}
+
+/** Parte 5: las ventanas encendidas de un estilo (`arriba`: las del segundo piso de los Gremios), con la puerta al sur. */
+export function geometriaVentanas(est: number, arriba: boolean, d: Detalle): THREE.BufferGeometry {
+  return geometriaDe((j) => armarVentanasNoche(j, est, arriba, d));
+}
+
+function geometriaDe(armar: (j: Juntador) => void): THREE.BufferGeometry {
   const j = new Juntador();
-  armarTecho(j, est, d);
+  armar(j);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(j.pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(j.col, 3));
@@ -121,10 +131,30 @@ export function casasAbiertas(f: FotoModelos, casas: readonly CasaArriba[], out:
 
 const abiertas: number[] = [];
 
+/** Parte 5: la parte de las ventanas de los muros del estilo `est` (detrás de los techos) y la del segundo piso. */
+export const PARTE_VENTANAS = ESTILOS.length, PARTE_VENTANAS_ARRIBA = 2 * ESTILOS.length;
+/** El giro de las ventanas (hechas con la puerta al sur) según el lado de la puerta (índice de `PUERTAS`). */
+const GIRO_PUERTA = [Math.PI, 0, -Math.PI / 2, Math.PI / 2];
+
+/** ¿Hay alguien adentro de la casa (en las 3 × 3 de adentro, nivel 0)? */
+function alguienAdentro(f: FotoModelos, c: CasaArriba): boolean {
+  for (const p of f.colonos) {
+    if (Math.round(p.z) !== 0) continue;
+    const x = Math.floor(p.x), y = Math.floor(p.y);
+    if (x > c.ox && x < c.ox + 4 && y > c.oy && y < c.oy + 4) return true;
+  }
+  return false;
+}
+
 export const techos: Modelo3D = {
   clave: "techo",
   partes(d: Detalle): ParteModelo[] {
-    return ESTILOS.map((_, k) => ({ geometria: geometriaTecho(k, d), material: material("opaca"), max: 256, sombra: true, colorPorInstancia: false }));
+    const techo = ESTILOS.map((_, k) => ({ geometria: geometriaTecho(k, d), material: material("opaca"), max: 256, sombra: true, colorPorInstancia: false }));
+    // Parte 5: las ventanas encendidas de noche (sin luz ni sombra: brillan solas). Solo se emiten de noche y con alguien
+    // adentro: de día no suman llamadas de dibujo.
+    const ventanas = ESTILOS.map((_, k) => ({ geometria: geometriaVentanas(k, false, d), material: material("brillo"), max: 256, sombra: false, colorPorInstancia: false }));
+    const arriba = { geometria: geometriaVentanas(4, true, d), material: material("brillo"), max: 256, sombra: false, colorPorInstancia: false };
+    return [...techo, ...ventanas, arriba];
   },
   instancias(f, emitir) {
     // Solo con el nivel de arriba a la vista (bajo el corte, lo de arriba no se dibuja).
@@ -138,10 +168,15 @@ export const techos: Modelo3D = {
     }
     if (!lista.length) return;
     casasAbiertas(f, lista, abiertas);
+    const noche = ventanasEncendidas(f.noche);
     for (let k = 0; k < lista.length; k++) {
-      if (abiertas.includes(k)) continue;
-      const c = lista[k];
-      emitir(c.estilo, c.ox + 2.5, 0, c.oy + 2.5, c.puerta >= 2 ? Math.PI / 2 : 0);
+      const c = lista[k], abierta = abiertas.includes(k);
+      if (!abierta) emitir(c.estilo, c.ox + 2.5, 0, c.oy + 2.5, c.puerta >= 2 ? Math.PI / 2 : 0);
+      // Parte 5: de noche, las ventanas de la casa con alguien adentro (desde el Asentamiento).
+      if (!noche || c.estilo < 1 || !alguienAdentro(f, c)) continue;
+      const giro = GIRO_PUERTA[c.puerta];
+      emitir(PARTE_VENTANAS + c.estilo, c.ox + 2.5, 0, c.oy + 2.5, giro);
+      if (c.estilo === 4 && !abierta) emitir(PARTE_VENTANAS_ARRIBA, c.ox + 2.5, 0, c.oy + 2.5, giro);
     }
   },
 };

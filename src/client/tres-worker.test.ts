@@ -62,6 +62,39 @@ describe("vista 3D: la foto por bloques (solo lo que cambió)", () => {
     expect(f3.muros).toBeUndefined();
   });
 
+  it("muros, parte 5: cada muro y losa con su era (Construir.eraDe); renovar se reenvía al subir la versión", () => {
+    const g = new GameMap(32, 32, 2);
+    const st = new TresEstado();
+    const muros = new Set<number>(), losas = new Map<number, [number, number]>(), eras = new Map<number, number>();
+    const a = g.idx(20, 3, 0), b = g.idx(3, 3, 0), l = g.idx(21, 3, 0);
+    let ver = 0;
+    const f = () => tresFoto(st, g, () => 0, new Int16Array(0), 9, 4, vacio, vacio, muros, eras, losas, ver);
+    f(); // la primera foto manda todo
+    g.setTile(a, Tile.Rock);
+    g.setTile(b, Tile.Rock);
+    muros.add(a); muros.add(b);
+    losas.set(l, [0, 0]);
+    eras.set(a, 2);
+    ver++;
+    const f0 = f();
+    expect(Array.from(f0.bloques)).toEqual([0, 1]);
+    expect(f0.muros?.[3 * 16 + 3]).toBe(1); // sin era: la Piedra Viva
+    expect(f0.muros?.[256 + 3 * 16 + 4]).toBe(3); // 1 + era 2
+    expect(f0.muros?.[256 + 3 * 16 + 5]).toBe(TRES_LOSA);
+    expect(f().bloques.length).toBe(0);
+    // Renovado (la casilla no cambia): con la misma versión no va; al subirla va solo su bloque.
+    eras.set(b, 3);
+    expect(f().bloques.length).toBe(0);
+    ver++;
+    const f1 = f();
+    expect(Array.from(f1.bloques)).toEqual([0]);
+    expect(f1.muros?.[3 * 16 + 3]).toBe(4);
+    // Volver a la era única (número) reenvía todo con esa era.
+    const f2 = tresFoto(st, g, () => 0, new Int16Array(0), 9, 4, vacio, vacio, muros, 1, losas, ver);
+    expect(Array.from(f2.bloques)).toEqual([0, 1]);
+    expect(f2.muros?.[256 + 3 * 16 + 4]).toBe(2);
+  });
+
   it("muros, parte 4: lo pulido, lo grabado y la boca de una sala viajan en sus bits, bajo tierra, y se reenvían al cambiar", () => {
     const g = new GameMap(32, 32, 2);
     const st = new TresEstado();

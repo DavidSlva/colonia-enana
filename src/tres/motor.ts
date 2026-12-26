@@ -696,8 +696,11 @@ export class Vista3D {
   // --- Aspecto (gráficos): cielo, niebla, agua viva, borde de los modelos, sombra de contacto y halos del fuego ---
   // Decisión "Vista 3D: gráficos" (docs/decisiones.md, 2026-12-23). Lo que entra en cada calidad: GRAFICOS (aspecto.ts).
 
-  /** Hora fija 0..1 (para capturas y la galería); null sigue al reloj de la partida. */
-  horaFija: number | null = null;
+  /**
+   * Hora fija 0..1 (para capturas y la galería); null sigue al reloj de la partida. Muros, parte 5: `?demo=casas&noche=1`
+   * la fija de noche (0,92) para ver las ventanas encendidas sin consola.
+   */
+  horaFija: number | null = typeof location !== "undefined" && /[?&]demo=casas\b/.test(location.search) && /[?&]noche=1\b/.test(location.search) ? 0.92 : null;
   G: Graficos = GRAFICOS.alta;
   cieloAhora: Cielo = cieloDe(0.5);
   private cieloMalla: THREE.Mesh | null = null;

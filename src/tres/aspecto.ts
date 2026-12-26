@@ -185,3 +185,11 @@ export function nieblaDe(dist: number, tope = Infinity): { cerca: number; lejos:
 export function radioSombra(dist: number, tope: number): number {
   return Math.max(12, Math.min(tope, Math.round(dist * 0.95)));
 }
+
+/**
+ * Muros de verdad, parte 5: desde qué `noche` (0 de día, 1 de noche cerrada; la de `FotoModelos.noche`) se encienden
+ * las ventanas de las casas con alguien adentro (y se apagan al aclarar).
+ */
+export const VENTANAS_NOCHE = 0.45;
+/** ¿Van encendidas las ventanas a esta hora? */
+export const ventanasEncendidas = (noche: number): boolean => noche >= VENTANAS_NOCHE;
