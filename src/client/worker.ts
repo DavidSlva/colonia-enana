@@ -96,7 +96,7 @@ import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 import { historiaVista, historiaDe, conRuinas, ruinasOf, linajeDe, resumenAntes } from "../core/historia";
 import { demoCaida } from "./caida-demo";
-import { caidaDe, caidasOf, seguirTrasCaida, prepararCaidas, hayCaidas, type Caida } from "../core/historia";
+import { caidaDe, comoCayo, caidasOf, seguirTrasCaida, prepararCaidas, hayCaidas, type Caida } from "../core/historia";
 import { zonasOf, ordenZonaValida } from "../core/zonas";
 import { ordenCriaturaValida } from "../core/criaturas/api";
 import { crianzaOf } from "../core/criaturas/crianza";
@@ -130,6 +130,8 @@ let sim: Sim | null = null;
 let pf: PathFinder | null = null;
 /** La partida siempre abre en pausa (EXP-01): la pantalla muestra el resumen o la carta de llegada. */
 let paused = true;
+/** Sequías, parte 2: una demo abierta por enlace (`?demo=sequia&caso=…`) no se autoguarda (no pisa la partida de verdad). */
+let sinAutoguardar = false;
 let tps = BASE_TPS;
 let viewZ = 0;
 /** Prototipo 3D (tres.html): bloques ya enviados a la pantalla 3D, o null si no la hay. */
@@ -600,7 +602,7 @@ function seguirCaida(s: Sim): boolean {
 function caidaFin(s: Sim): Caida | null {
   const t = caidasOf(s)?.terminada();
   if (t) return t;
-  return s.agents.alive <= 0 && worldOf(s) ? caidaDe(s) : null;
+  return s.agents.alive <= 0 && worldOf(s) ? caidaDe(s, comoCayo(s)) : null;
 }
 
 /**
@@ -836,6 +838,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       }
       break;
     case "save":
+      // Una demo por enlace no pisa la partida guardada (solo exportar guarda).
+      if (sinAutoguardar && msg.tag === "auto") break;
       if (sim) {
         const t0 = performance.now();
         let data: ArrayBuffer;
@@ -990,7 +994,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       break;
     case "demo_sequia":
-      if (sim) sim.say(demoSequia(sim, typeof msg.dias === "number" ? msg.dias : undefined, msg.lluvia === true));
+      // Por enlace (`caso`): sin mundo, una partida de demo en un lugar del mapa; esa partida no se autoguarda.
+      if (typeof msg.caso === "string") {
+        if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
+        sinAutoguardar = true;
+        if (sim) sim.say(demoSequiaCaso(sim, msg.caso));
+      } else if (sim) sim.say(demoSequia(sim, typeof msg.dias === "number" ? msg.dias : undefined, msg.lluvia === true));
       dirty = true;
       break;
     case "demo_caida":
@@ -2554,4 +2563,4 @@ import { demoEdades } from "./edades-demo";
 import { industriaFoto, industriaTarjeta, industriaOlvidar } from "./industria-vista";
 import { demoIndustria } from "./industria-demo";
 import { sequiaOf } from "../core/sequia";
-import { demoSequia } from "./sequia-demo";
+import { demoSequia, demoSequiaCaso } from "./sequia-demo";

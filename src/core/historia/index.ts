@@ -46,7 +46,7 @@ import { installRuinas, ruinasOf } from "./ruinas";
 export { linajeDe, recuerdanDe, antepasadosDeFundadores, hechoDe } from "./figuras";
 export { textoAntepasados } from "./antepasados";
 export { legadoDe, sumarLegado, sumarLegadoAnios } from "./legado";
-export { caidaDe, cadenaDe, sumarCaidas, leerCaida, caidasOf, seguirTrasCaida, CAIDAS_BLOB, ANIOS_DESPUES, MAX_CAIDAS_MUNDO, type Caida, type Eslabon, type CaidasModule } from "./caida";
+export { caidaDe, comoCayo, cadenaDe, sumarCaidas, leerCaida, caidasOf, seguirTrasCaida, CAIDAS_BLOB, ANIOS_DESPUES, MAX_CAIDAS_MUNDO, type Caida, type Eslabon, type CaidasModule } from "./caida";
 import { installCaidas, caidasOf, leerCaida, sumarCaidas, claveCaidas, type Caida } from "./caida";
 export { resumenAntes } from "./resumen";
 export { generarDioses, diosesDe, diosDeSitio, diosDePueblo, herederos, lineaDios, lineaHechoDios, huellaDioses } from "./dioses";

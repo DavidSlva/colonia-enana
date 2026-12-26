@@ -147,8 +147,9 @@ function cookAdvice(sim: Sim, st: SystemsState): string {
  * ignoran caza, pesca, cocina y lo que se pudre. La usan la cuenta de la sequía de los lugares secos y la carta de la
  * sequía (sequías, parte 1); la parte 2 la leerá para saber cuándo apretarse.
  */
-export function diasDeComida(sim: Sim, horizonte: number): number {
-  const mouths = sim.agents.alive;
+export function diasDeComida(sim: Sim, horizonte: number, bocasPct = 100): number {
+  // `bocasPct`: lo que come cada enano (100 = una ración por día; con media ración de la sequía, parte 2, menos).
+  const mouths = (sim.agents.alive * bocasPct) / 100;
   let left = Math.max(0, Math.floor(sim.stock.food));
   const farms = new Map<number, number>();
   let lasts = 0;

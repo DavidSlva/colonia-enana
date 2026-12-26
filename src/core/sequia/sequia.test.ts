@@ -165,8 +165,11 @@ describe("Sequías: un solo hilo en la crónica", () => {
     sim.cronica!.record({ t: sim.tick, k: HechoTipo.Hambre, i: 2, n: 0 });
     dias(4);
     const fs = sim.cronica!.facts({ prefijo: "sequia:", order: "cronologico" });
-    expect(fs.map((f) => f.hilo)).toEqual([`sequia:${t0}`, `sequia:${t0}`]);
+    // Con la parte 2 caben más hechos en el hilo (la media ración, quién se fue): todos en el mismo, de punta a punta.
+    expect(fs.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(fs.map((f) => f.hilo))).toEqual(new Set([`sequia:${t0}`]));
     expect(fs[0].text.text).toBe(CRONICA_SEQUIA.empieza[0]);
+    expect(fs[fs.length - 1].text.text).toBe(CRONICA_SEQUIA.fin(0));
     const store = (sim.cronica as unknown as { st: Parameters<typeof contextoDe>[0] }).st;
     if (store) {
       const cx = contextoDe(store);
