@@ -73,6 +73,11 @@ export class Renovar {
   private casa = false;
   private registrado = false;
   /**
+   * ¿Puede haber trabajos de renovar en el tablero? (sin guardar: al cargar vale true y la primera pasada lo pone al
+   * día). Así, por debajo de "Hacen mucho" la pasada no recorre el tablero.
+   */
+  private hayTrabajos = true;
+  /**
    * Solo para `?demo=casas&renovar=1` (no se guarda): la era de la colonia que se usa, y sin el freno de la comida ni
    * el cupo de los libres (la demo abre una partida recién empezada).
    */
@@ -161,14 +166,19 @@ export class Renovar {
     const activo = this.activo();
     const e = this.eraColonia();
     let sueltos = 0;
-    for (let id = 0; id < jobs.high; id++) {
-      const t = jobs.target[id];
-      if (t < 0 || jobs.kind[id] !== JOB_RENOVAR) continue;
-      if (!activo || !this.grupo.includes(t) || !this.vieja(c, t, this.clase, this.meta)) {
-        cancelJob(sim, this.st, id);
-        continue;
+    if (activo || this.hayTrabajos) {
+      let quedan = 0;
+      for (let id = 0; id < jobs.high; id++) {
+        const t = jobs.target[id];
+        if (t < 0 || jobs.kind[id] !== JOB_RENOVAR) continue;
+        if (!activo || !this.grupo.includes(t) || !this.vieja(c, t, this.clase, this.meta)) {
+          cancelJob(sim, this.st, id);
+          continue;
+        }
+        quedan++;
+        if (jobs.claim[id] < 0) sueltos++;
       }
-      if (jobs.claim[id] < 0) sueltos++;
+      this.hayTrabajos = quedan > 0;
     }
     if (!activo) return;
     // Lo que ya no está, o ya no es viejo (lo demolieron, se cayó), sale del grupo.
@@ -193,6 +203,7 @@ export class Renovar {
       if (cupo <= 0) break;
       if (!this.trabajable(t)) continue;
       jobs.create(t, JOB_RENOVAR);
+      this.hayTrabajos = true;
       cupo--;
     }
   }
