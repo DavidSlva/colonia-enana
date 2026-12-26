@@ -176,6 +176,15 @@ function choqueVista(sim: Sim, cv: CV, h: HostilV, inicio: number): ChoqueVista 
       arma = h.bestia ? ((x >>> 3) & 1 ? "mordida" : "garra") : ix === 0 && !h.bestia ? "hacha" : "lanza";
       sitio = g.persona >= 0 ? sitioNuestro(g.de, g.persona) : sitioSuyo(x >>> 4);
     }
+    // La guerra, parte 1: la batalla de verdad dice quién pegó, a quién y en qué tick (sin elegir por hash).
+    if (g.t !== undefined) {
+      if (g.bando === 1 && g.da !== undefined && g.da >= 0) {
+        deAg = g.da;
+        arma = armaNuestra(sim, deAg, g.de);
+      }
+      if (g.ix !== undefined && (g.bando === 0 || g.grado === "leve")) ix = g.ix;
+      return { a: g.a, bando: g.bando, grado: g.grado, nombre: g.bando === 0 && g.persona >= 0 ? (sim.names[g.persona] ?? "Alguien") : h.nombre, de: g.de, deAg, ix, arma, sitio, t: g.t };
+    }
     return { a: g.a, bando: g.bando, grado: g.grado, nombre: g.bando === 0 && g.persona >= 0 ? (sim.names[g.persona] ?? "Alguien") : h.nombre, de: g.de, deAg, ix, arma, sitio };
   });
   const clave = `${cv.h}:${cv.lance}:${cv.golpes.length}:${cv.caidos.length}:${cv.ag[0]}:${cv.ag[1]}:${h.grupo.n}${helados.length || huyen.length ? `:m${helados.length}.${huyen.length}` : ""}`;

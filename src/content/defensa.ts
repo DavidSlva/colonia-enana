@@ -134,7 +134,7 @@ export const DEF = {
   muerteWhy: (de: string, faltas: string[]) => `Lo hirió ${de} en el choque.${faltas.length ? ` Faltó ${faltas.join(" y ")}.` : " Ni con cuidados se salvó."}`,
   salvado: (n: string) => `${n} pasó lo peor de su herida, pero queda grave: si nadie lo atiende, la fiebre puede matarlo.`,
   /** Herido grave en el choque (la fiebre de heridas.ts puede matar; la tratan E1 y E3 de la enfermería). */
-  graveFiebre: (n: string, de: string) => `${n} quedó herido de gravedad (${de}): si nadie lo atiende, la fiebre puede matarlo.`,
+  graveFiebre: (n: string, de: string, mujer = false) => `${n} quedó ${mujer ? "herida" : "herido"} de gravedad (${de}): si nadie ${mujer ? "la" : "lo"} atiende, la fiebre puede ${mujer ? "matarla" : "matarlo"}.`,
   enElActo: (n: string, de: string) => `${n} murió en el choque: ${de}.`,
   secuela: (n: string, s: string) => `${n} ${s} desde el choque.`,
   // Caídos enemigos y cautivos.

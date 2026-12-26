@@ -228,6 +228,16 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       esperar();
       break;
     }
+    // La guerra, parte 1 ("Batalla en casa"): `?demo=batalla&caso=campo|boca|puerta`, sin consola: una partida de demo
+    // con una hueste que ya acampó y la batalla de verdad empezada (no se autoguarda). demoBatalla(caso) la repite.
+    case "batalla": {
+      const caso = new URLSearchParams(location.search).get("caso") ?? "campo";
+      w.demoBatalla = (k = caso) => send({ type: "demo_batalla", caso: k });
+      const t0 = Date.now();
+      const esperar = () => (c.snap() ? send({ type: "demo_batalla", caso }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
+      esperar();
+      break;
+    }
     case "caida":
       w.demoCaida = (caso?: string) => send({ type: "demo_caida", caso });
       break;

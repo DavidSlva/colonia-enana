@@ -88,16 +88,20 @@ import {
   type Postura,
   type TrampaEnFrente,
   registrarDefensa,
+  modValido,
   tramoDeGanas,
   type HuesteALaPuerta,
 } from "../guerra/api";
-import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador, herida, gradoDe } from "../guerra/formula";
+import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador, herida, gradoDe, FORMULA } from "../guerra/formula";
 import { DEFENSA_DIF, DEF, MIEDO, MIEDO_DIF, MIEDO_TX, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
 import { DIFICULTAD_POR_DEFECTO, dificultadDe, type DificultadId } from "../../content/dificultad";
 import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, esperar, lugarDe, ENEMIGO, type Espera } from "./choque";
 import { claseDeOrigen } from "../enfermeria/clases";
 import { decidirMiedo } from "./miedo";
 import { Rng } from "../rng";
+import { pathfinderOf } from "../systems/index";
+import { Est, Plan, nuevaBatalla, agregar, tamEscuadra, pasos, pulso, esPulso, animoLado, local, type Batalla } from "../batalla/motor";
+import { BATALLA, BATALLA_DIF, BATALLA_TX } from "../../content/batalla";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
 export { FaseHostil, type Hostil } from "./hostiles";
@@ -207,6 +211,12 @@ interface ChoqueVivo {
    */
   helados?: number[];
   huyen?: [number, number][];
+  /**
+   * La guerra, parte 1: la batalla de verdad en el mapa (`batalla/motor.ts`). Sin ella (un choque guardado antes) el
+   * choque sigue por lances como antes. `dr`: los agentes que la batalla reclutó (se sueltan al terminar).
+   */
+  bat?: Batalla;
+  dr?: number[];
 }
 
 export interface LlegadaOpts {
@@ -996,7 +1006,11 @@ export class Defensa {
           }
           break;
         case FaseHostil.Chocan:
-          if (this.choqueVivo?.h === h.id) this.lanceAhora(h);
+          if (this.choqueVivo?.bat) h.comida--; // la batalla puede durar horas: comen igual
+          if (this.choqueVivo?.h === h.id) {
+            if (this.choqueVivo.bat) this.horaBatalla(h);
+            else this.lanceAhora(h); // un choque guardado antes de la batalla de verdad sigue por lances
+          }
           break;
         case FaseHostil.Retiran: {
           const mar = this.marcha(h);
@@ -1070,28 +1084,316 @@ export class Defensa {
     if (this.vega >= 0 && sim.tick - this.vega < 30 * DAY) mods.push({ bando: 1, fuerzaPct: -10, aguante: -10, golpes: [], causa: "La vega anegada: barro hasta las rodillas" });
     const casa = true;
     this.choqueVivo = {
-      h: h.id, lance: 0, max: LANCES.max, donde, nos: nos.map((l) => l.agente), caidos: [], golpes: [], causas: [], boca: c ? c.pos : h.boca,
+      h: h.id, lance: 1, max: LANCES.max, donde, nos: nos.map((l) => l.agente), caidos: [], golpes: [], causas: [], boca: c ? c.pos : h.boca,
       ag: [aguanteInicial(0, 0, casa, mods), aguanteInicial(1, h.grupo.aguante, false, mods)], mods, saltaron: [],
     };
     h.fase = FaseHostil.Chocan;
     h.tFase = sim.tick;
     h.diaChoque = Math.floor(sim.tick / DAY);
     h.choques++;
-    // Los nuestros acuden al frente (dejan el trabajo mientras dura).
-    const ev = this.ev();
-    const m = sim.map;
-    const P = m.w * m.h;
-    const frente = donde === "campo" ? h.frente : (h.boca % P) + P;
-    if (donde !== "puerta" && frente < m.size) {
-      const spots = sim.freeSpotsNear(m.xOf(frente), m.yOf(frente), m.zOf(frente), Math.min(60, nos.length));
-      nos.forEach((l, k) => {
-        if (l.agente < 0 || l.agente >= sim.agents.count) return;
-        if (spots.length) ev?.hooks.relocate(l.agente, spots[k % spots.length]);
-      });
-    }
-    for (const l of nos) if (l.persona >= 0) ev?.st.rests.set(l.persona, { u: sim.tick + LANCES.max * HORA, m: DEF.enFrente });
+    for (const l of nos) if (l.persona >= 0) this.ev()?.st.rests.set(l.persona, { u: sim.tick + LANCES.max * HORA, m: DEF.enFrente });
+    // La guerra, parte 1: nadie salta al frente; cada uno camina y la batalla pasa en el mapa.
+    this.armarBatalla(h, this.choqueVivo, nos, c);
     sim.say(DEF.choqueEmpieza(donde === "campo" ? DEF.enElCampo : donde === "puerta" ? DEF.enLaPuerta : DEF.enLaBoca));
     this.version++;
+  }
+
+  // ------------------------------------------------------------------ la batalla de verdad (guerra, parte 1)
+
+  /** Arma la batalla: los nuestros caminan a su puesto, los de ellos salen de donde se ven, por escuadras. */
+  private armarBatalla(h: Hostil, cv: ChoqueVivo, nos: Luchador[], c: Cerrada | null): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const P = m.w * m.h;
+    const ag = sim.agents;
+    const ex = this.st.extra;
+    const donde = cv.donde;
+    const plan = donde === "campo" ? Plan.Campo : donde === "puerta" ? Plan.Puerta : Plan.Boca;
+    const boca = cv.boca;
+    const pie = boca >= 0 && boca % P + P < m.size ? (boca % P) + P : boca;
+    const centro = donde === "campo" ? h.frente : boca % P;
+    const meta = donde === "campo" ? h.frente : donde === "puerta" ? boca : pie;
+    const b = nuevaBatalla(h.id * 4096 + h.choques, sim.tick, plan, m, centro, meta, h.camp, donde === "puerta" ? boca : -1);
+    const lug = this.lugarBoca(donde === "campo" ? -1 : boca, c ? c.hp : 0, donde === "campo" ? 0 : 1, false);
+    b.muroPct = donde === "campo" ? 100 : FORMULA.muroPct[lug.muro] + (lug.altura ? FORMULA.alturaPct : 0);
+    // Fuerza por los modificadores, como en `lance` (la honda también: tirar desde lejos llega en la parte 2), y sus causas.
+    const pct = [100, 100];
+    if (BATALLA_TX.donde[donde]) cv.causas.push(BATALLA_TX.donde[donde]);
+    for (const md of cv.mods) {
+      if (!modValido(md)) continue;
+      pct[md.bando] += md.fuerzaPct | 0;
+      cv.causas.push(md.causa);
+    }
+    if (lug.muro > 0) cv.causas.push(lug.muro === 2 ? "Muro con almenas" : "Muro");
+    if (lug.altura) cv.causas.push("Pelean desde lo alto");
+    const fz = (f: number, lado: 0 | 1) => Math.max(1, Math.floor((f * Math.max(0, pct[lado])) / 100));
+    // Los nuestros: los puestos alrededor del frente (en el campo) o al pie de la boca.
+    const pf = pathfinderOf(sim);
+    const ancla = donde === "campo" ? h.frente : pie;
+    const spots = ancla >= 0 && ancla < m.size ? sim.freeSpotsNear(m.xOf(ancla), m.yOf(ancla), m.zOf(ancla), Math.min(64, nos.length)) : [];
+    const mo0 = cv.ag[0], mo1 = cv.ag[1];
+    const tam0 = tamEscuadra(nos.length, true);
+    const dr: number[] = [];
+    let e = -1, enE = 0;
+    nos.slice(0, BATALLA.maxLado).forEach((l, k) => {
+      const a = l.agente;
+      const real = a >= 0 && a < ag.count && ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && l.persona >= 0 && ag.nameId[a] === l.persona;
+      const spot = spots.length ? spots[k % spots.length] : ancla;
+      let st = Est.Pelea, pos = spot;
+      if (real) {
+        pos = ag.pos[a];
+        if (ex.drafted[a] !== 1) {
+          ex.drafted[a] = 1;
+          dr.push(a);
+        }
+        if (ag.activity[a] === Activity.Sleeping) ag.activity[a] = Activity.Idle;
+        const p = pos !== spot && pf && spot >= 0 ? pf.path(pos, spot, 20000) : null;
+        if (p && p.length) {
+          ex.setPath(a, p, spot);
+          ag.activity[a] = Activity.Walking;
+          st = Est.Llega;
+        } else if (pos !== spot && local(b, m, pos) < 0) st = Est.Fuera; // no llega: no pelea
+        else ex.clearPath(a);
+      }
+      if (spot < 0 && !real) return;
+      if (enE >= tam0) e = -1, enE = 0;
+      const u = agregar(b, { lado: 0, pos, ag: real ? a : -1, la: a, lp: l.persona, fz: fz(fuerzaLuchador(l), 0), arma: l.arma, arm: l.armadura, st }, e, mo0);
+      e = b.es[u];
+      enE++;
+    });
+    // Los de ellos: salen de donde se los ve (las ranuras del mapa), el resto del campamento.
+    const mar = this.marcha(h);
+    const n = Math.max(0, h.grupo.n);
+    const activos = Math.min(BATALLA.maxLado, n);
+    const libres = sim.freeSpotsNear(m.xOf(h.camp), m.yOf(h.camp), m.zOf(h.camp), Math.min(activos + 8, 160));
+    const usados = new Set<number>();
+    for (let u = 0; u < b.lado.length; u++) if (b.st[u] === Est.Pelea || b.st[u] === Est.Llega) usados.add(b.pos[u]);
+    e = -1;
+    enE = 0;
+    for (let k = 0; k < activos; k++) {
+      let pos = k < DIBUJA_MAX ? posEnemigo(h, mar, k, sim.tick, m.w) : -1;
+      if (pos < 0 || pos >= m.size || !m.walkable(pos) || usados.has(pos)) pos = libres.find((q) => !usados.has(q)) ?? h.camp;
+      usados.add(pos);
+      const nom = h.grupo.nombrados[k];
+      const f = nom ? fuerzaLuchador(nom) : Math.max(1, Math.floor(h.grupo.fuerza / Math.max(1, n)));
+      if (enE >= BATALLA.escuadraMax) e = -1, enE = 0;
+      const u = agregar(b, { lado: 1, pos, ag: -1, la: nom ? nom.agente : -1, lp: -1, fz: fz(f, 1), arma: nom ? nom.arma : ENEMIGO.arma, arm: nom ? nom.armadura : ENEMIGO.armadura, st: Est.Pelea }, e, mo1);
+      e = b.es[u];
+      enE++;
+    }
+    b.reserva = n - activos;
+    cv.bat = b;
+    cv.dr = dr;
+    cv.max = Math.ceil(BATALLA.topeTicks / HORA); // el cartel dice "lance n de max": la batalla dura hasta su tope
+    // La puerta suma lo que le dé la magia (una vez).
+    if (c) for (const md of cv.mods) if (md.bando === 0 && md.puerta) c.hp = Math.max(1, c.hp + md.puerta);
+    // Los golpes de los modificadores (magia, criaturas) caen al empezar, con la herida de siempre.
+    const rng = sim.stream(FLUJO_CHOQUE);
+    for (const md of cv.mods) for (const g of md.golpes) {
+      const he = herida(rng, g.grado, this.dif);
+      this.golpeBatalla(h, cv, { ...g, lance: 1, grado: he.grado, avisoHoras: he.avisoHoras, enElActo: he.enElActo, secuela: he.secuela, de: g.de || md.causa }, -1);
+    }
+    // La zanja salta en el campo al empezar; el humo y el techo en la boca sin puerta.
+    this.trampasBatalla(h, cv);
+    cv.ag = [animoLado(b, 0), animoLado(b, 1)];
+  }
+
+  /** Las trampas de este momento: quitan fuerza a los de ellos un rato (un lance de antes). */
+  private trampasBatalla(h: Hostil, cv: ChoqueVivo): void {
+    const b = cv.bat!;
+    const ts = this.trampas(h, cv, b.plan === Plan.Puerta ? 1 : 0);
+    if (!ts.length) return;
+    let total = 0;
+    for (let u = 0; u < b.lado.length; u++) if (b.lado[u] === 1 && b.st[u] === Est.Pelea) total += b.fz[u];
+    let quita = 0;
+    for (const t of ts) {
+      quita += t.recordada ? Math.floor(t.fuerza / FORMULA.trampaRecordadaDiv) : t.fuerza;
+      this.saltar(h, cv, t);
+      if (cv.lance === 1) cv.causas.push(t.recordada ? `${t.causa} (la conocían y la rodearon)` : t.causa); // el texto de `lance` (formula.ts)
+    }
+    b.deb = total > 0 ? Math.min(1000, Math.floor((quita * 1000) / total)) : 0;
+    b.debHasta = this.sim.tick + BATALLA.trampaTicks;
+  }
+
+  /** Un golpe de la batalla: a los nuestros, la herida de siempre; a los de ellos, una cabeza menos si cae. */
+  private golpeBatalla(h: Hostil, cv: ChoqueVivo, gl: Golpe, v: number): void {
+    const b = cv.bat!;
+    if (v < 0) {
+      // Golpe sin unidad (de un modificador): al primero de ese lado que pelea.
+      for (let u = 0; u < b.lado.length && v < 0; u++) if (b.lado[u] === gl.bando && b.st[u] === Est.Pelea && (gl.bando === 1 || gl.a < 0 || b.la[u] === gl.a)) v = u;
+      if (v < 0) return;
+      if (gl.grado !== "leve") b.st[v] = Est.Caido;
+    }
+    cv.golpes.push(gl);
+    if (gl.bando === 0) {
+      if (gl.a >= 0 && gl.grado !== "leve" && !cv.caidos.includes(gl.a)) cv.caidos.push(gl.a);
+      if (gl.persona >= 0) this.herir(gl);
+      if (gl.grado !== "leve") this.soltarUnidad(cv, v);
+    } else if (gl.grado !== "leve") {
+      h.bajas++;
+      const n = Math.max(0, h.grupo.n - 1);
+      h.grupo = { ...h.grupo, fuerza: h.grupo.n > 0 ? Math.floor((h.grupo.fuerza * n) / h.grupo.n) : 0, n };
+    }
+  }
+
+  /** Suelta a un agente de la batalla (cayó, huyó o terminó): deja de estar reclutado si lo reclutó ella. */
+  private soltarUnidad(cv: ChoqueVivo, u: number): void {
+    const b = cv.bat!;
+    const a = b.ag[u];
+    if (a < 0 || a >= this.sim.agents.count) return;
+    if (cv.dr?.includes(a)) {
+      this.st.extra.drafted[a] = 0;
+      cv.dr = cv.dr.filter((x) => x !== a);
+    }
+    b.ag[u] = -1;
+  }
+
+  /** Cada tick con batalla: los nuestros que llegan, los pasos, el pulso y el final. */
+  tickBatalla(): void {
+    const cv = this.choqueVivo;
+    if (!cv?.bat) return;
+    const sim = this.sim;
+    const b = cv.bat;
+    const h = this.hostiles.find((x) => x.id === cv.h);
+    if (!h || h.fase !== FaseHostil.Chocan) return;
+    const m = sim.map;
+    const ag = sim.agents;
+    const ex = this.st.extra;
+    const tick = sim.tick;
+    // Los nuestros: el mapa manda (caminan con el camino de siempre hasta su puesto).
+    for (let u = 0; u < b.lado.length; u++) {
+      const a = b.ag[u];
+      if (b.lado[u] !== 0 || a < 0) continue;
+      if (a >= ag.count || ag.activity[a] === Activity.Dead) {
+        if (b.st[u] !== Est.Caido) b.st[u] = Est.Caido;
+        this.soltarUnidad(cv, u);
+        continue;
+      }
+      b.pos[u] = ag.pos[a];
+      if (b.st[u] === Est.Llega && (ex.pathIdx[a] >= ex.pathLen[a] || (b.contacto && local(b, m, ag.pos[a]) >= 0))) {
+        b.st[u] = local(b, m, ag.pos[a]) >= 0 ? Est.Pelea : Est.Fuera;
+        ex.clearPath(a);
+        ag.activity[a] = Activity.Idle;
+        if (b.st[u] === Est.Fuera) this.soltarUnidad(cv, u);
+      }
+    }
+    if (pasos(b, m, tick))
+      for (let u = 0; u < b.lado.length; u++) {
+        const a = b.ag[u];
+        if (b.lado[u] === 0 && a >= 0 && b.st[u] === Est.Pelea && ag.pos[a] !== b.pos[u]) {
+          ag.pos[a] = b.pos[u];
+          ex.clearPath(a);
+        }
+      }
+    if (!esPulso(b, tick)) return;
+    const r = pulso(b, m, tick, sim.seed, this.dif);
+    for (const g of r.golpes) {
+      const v = g.v, u = g.u;
+      const de = b.lado[u] === 0 ? this.causaNuestra(b.la[u]) : (h.grupo.nombrados.find((l) => l.agente === b.la[u] && b.la[u] >= 0)?.causa ?? h.grupo.causa ?? "uno de ellos");
+      const ix = b.lado[u] === 1 ? b.ix[u] : b.ix[v];
+      const gl: Golpe = { lance: cv.lance, bando: b.lado[v] as 0 | 1, a: b.lado[v] === 0 ? b.la[v] : -1, persona: b.lp[v], grado: g.grado, de, avisoHoras: g.avisoHoras, enElActo: g.enElActo, secuela: g.secuela, t: tick, ix };
+      if (b.lado[u] === 0 && b.ag[u] >= 0) gl.da = b.ag[u];
+      this.golpeBatalla(h, cv, gl, v);
+    }
+    // La puerta.
+    const cer = b.plan === Plan.Puerta ? this.cerradas.find((c) => c.pos === b.puerta) : undefined;
+    if (cer && r.puerta) {
+      const rompe = BATALLA_DIF[this.dif].rompe;
+      cer.hp = Math.max(rompe ? 0 : 1, cer.hp - r.puerta);
+      const pu = this.obras.find((o) => o.k === "puerta" && o.e === ObraDefEstado.Hecha && o.pos === cer.pos);
+      if (pu) pu.hp = cer.hp;
+      if (cer.hp <= 0) {
+        sim.say(DEF.puertaCede);
+        if (m.tiles[cer.pos] === Tile.Rock) m.setTile(cer.pos, cer.tile as Tile);
+        this.cerradas = this.cerradas.filter((x) => x !== cer);
+        cv.donde = "boca";
+        cv.causas.push("La puerta cedió");
+        b.plan = Plan.Boca;
+        const P = m.w * m.h;
+        b.meta = cer.pos % P + P < m.size ? (cer.pos % P) + P : cer.pos;
+        b.puerta = -1;
+        this.trampasBatalla(h, cv);
+      }
+      this.version++;
+    }
+    // Las escuadras que se rompen.
+    for (const e of r.rotas) {
+      if (b.eLado[e] === 0) {
+        // Se sueltan: dejan de estar reclutados y vuelven adentro a lo suyo con el camino de siempre (sin buscar un
+        // camino por cada uno en este tick: el costo de un pulso no puede saltar).
+        sim.say(BATALLA_TX.nuestrosHuyen);
+        for (let u = 0; u < b.lado.length; u++) {
+          if (b.es[u] !== e || b.st[u] !== Est.Huye) continue;
+          b.st[u] = Est.Fuera;
+          this.soltarUnidad(cv, u);
+        }
+      }
+    }
+    // Entran los que esperaban en el campamento.
+    let activos = 0;
+    for (let u = 0; u < b.lado.length; u++) if (b.lado[u] === 1 && (b.st[u] === Est.Pelea || b.st[u] === Est.Huye)) activos++;
+    if (b.reserva > 0 && activos < BATALLA.maxLado) {
+      const libres = sim.freeSpotsNear(m.xOf(h.camp), m.yOf(h.camp), m.zOf(h.camp), Math.min(b.reserva, BATALLA.maxLado - activos));
+      const f = Math.max(1, Math.floor(h.grupo.fuerza / Math.max(1, h.grupo.n)));
+      let e = -1, enE = 0;
+      for (const pos of libres) {
+        if (b.reserva <= 0) break;
+        if (enE >= BATALLA.escuadraMax) e = -1, enE = 0;
+        const u = agregar(b, { lado: 1, pos, ag: -1, la: -1, lp: -1, fz: f, arma: ENEMIGO.arma, arm: ENEMIGO.armadura, st: Est.Pelea }, e, aguanteInicial(1, h.grupo.aguante, false, cv.mods));
+        e = b.es[u];
+        enE++;
+        b.reserva--;
+      }
+    }
+    cv.ag = [animoLado(b, 0), animoLado(b, 1)];
+    this.version++;
+    const dt = tick - b.t0;
+    if (r.cede >= 0) this.terminarChoque(h, r.cede === 2 ? (cv.ag[0] < cv.ag[1] ? "nosotros" : "ellos") : r.cede === 0 ? "nosotros" : "ellos");
+    else if (b.plan === Plan.Puerta && dt >= BATALLA.puertaTicks) this.terminarChoque(h, null);
+    else if (dt >= BATALLA.topeTicks) this.terminarChoque(h, null);
+    else if (b.contacto ? tick - b.ult >= BATALLA.calmaTicks : dt >= BATALLA.sinContactoTicks) this.terminarChoque(h, null);
+  }
+
+  private causaNuestra(a: number): string {
+    if (a < 0 || a >= this.sim.agents.count) return "uno de los nuestros";
+    return this.luchador(a).causa;
+  }
+
+  /** Cada hora de la batalla: el lance que cuentan la vista y el miedo (parte 8), y las armas que se gastan. */
+  private horaBatalla(h: Hostil): void {
+    const sim = this.sim;
+    const cv = this.choqueVivo!;
+    const b = cv.bat!;
+    cv.lance++;
+    const nos: Luchador[] = [];
+    for (let u = 0; u < b.lado.length; u++) if (b.lado[u] === 0 && b.st[u] === Est.Pelea && b.ag[u] >= 0) nos.push(this.luchador(b.ag[u]));
+    b.hel.fill(0);
+    if (MIEDO_DIF[this.dif] && b.plan !== Plan.Puerta && b.contacto && nos.length) {
+      const antes = new Set(cv.nos);
+      this.miedo(h, cv, nos);
+      const hel = new Set(cv.helados ?? []);
+      const sigue = new Set(cv.nos);
+      for (let u = 0; u < b.lado.length; u++) {
+        if (b.lado[u] !== 0 || b.ag[u] < 0) continue;
+        if (hel.has(b.ag[u])) b.hel[u] = 1;
+        if (antes.has(b.ag[u]) && !sigue.has(b.ag[u])) {
+          b.st[u] = Est.Fuera;
+          this.soltarUnidad(cv, u);
+        }
+      }
+    }
+    const arm = armasOf(sim);
+    if (arm && b.contacto) for (const l of nos) arm.gastar(l.agente, 1);
+  }
+
+  /** Al terminar: los que la batalla reclutó vuelven a lo suyo. */
+  private cerrarBatalla(cv: ChoqueVivo): void {
+    const ex = this.st.extra;
+    for (const a of cv.dr ?? []) if (a < this.sim.agents.count) {
+      ex.drafted[a] = 0;
+      if (this.sim.agents.activity[a] !== Activity.Dead) ex.clearPath(a);
+    }
+    cv.dr = [];
   }
 
   /** Las trampas que saltan en este lance (la primera vez de cada una en el choque). */
@@ -1210,7 +1512,7 @@ export class Defensa {
           return !!pm && !!pf && (pm[p] === q + 1 || pf[p] === q + 1 || pm[q] === p + 1 || pf[q] === p + 1);
         },
         bestia: h.bestia ? h.nombre : null,
-        ruge: h.bestia && cv.lance === 1,
+        ruge: h.bestia && cv.lance === (cv.bat ? 2 : 1), // con la batalla, el primer miedo es en el lance 2
         aguante: cv.ag[0],
       },
       rng,
@@ -1234,7 +1536,14 @@ export class Defensa {
       const spots = an >= 0 && an < m.size ? sim.freeSpotsNear(m.xOf(an), m.yOf(an), m.zOf(an), Math.min(12, r.huyen.length + 4)) : [];
       r.huyen.forEach((a, k) => {
         if (a < 0 || a >= sim.agents.count) return;
-        if (spots.length) ev?.hooks.relocate(a, spots[k % spots.length]);
+        if (spots.length && cv.bat) {
+          // La guerra, parte 1: corre de verdad, no salta (camino de siempre; la batalla lo suelta en horaBatalla).
+          const cam = pathfinderOf(sim)?.path(sim.agents.pos[a], spots[k % spots.length], 20000);
+          if (cam && cam.length) {
+            this.st.extra.setPath(a, cam, spots[k % spots.length]);
+            sim.agents.activity[a] = Activity.Walking;
+          }
+        } else if (spots.length) ev?.hooks.relocate(a, spots[k % spots.length]);
         const p = sim.agents.nameId[a];
         if (p >= 0) ev?.st.rests.set(p, { u: sim.tick + MIEDO.horasEscondido * HORA, m: MIEDO_TX.escondido });
         // Lo alcanzan por la espalda: un golpe de los de enfrente sin armadura que valga, con las reglas de la herida de
@@ -1296,7 +1605,8 @@ export class Defensa {
     if (gl.grado === "leve") injure(ev, p, false, gl.de, claseDeOrigen(gl.de) ?? "golpe");
     else if (gl.grado === "grave") {
       injure(ev, p, true, `Lo hirió ${gl.de} en el choque.`, claseDeOrigen(gl.de) ?? "golpe");
-      sim.say(DEF.graveFiebre(this.nombreDe(p), gl.de));
+      const sexo = (sim.people as unknown as { sex?: Uint8Array } | null)?.sex;
+      sim.say(DEF.graveFiebre(this.nombreDe(p), gl.de, sexo ? sexo[p] === 0 : sim.people?.card(p).sex === "mujer"));
       if (gl.secuela) this.secuela(p);
     } else {
       if (this.muertes.some((x) => x.p === p)) return;
@@ -1396,6 +1706,7 @@ export class Defensa {
     const sim = this.sim;
     const cv = this.choqueVivo!;
     this.choqueVivo = null;
+    if (cv.bat) this.cerrarBatalla(cv);
     const ev = this.ev();
     for (const a of cv.nos) {
       const p = a < sim.agents.count ? sim.agents.nameId[a] : -1;
@@ -1569,6 +1880,15 @@ export class Defensa {
       else put(t, o.pos, est);
     }
     for (const c of this.cerradas) if (z === 0 && !this.obras.some((o) => o.k === "puerta" && o.pos === c.pos)) put(DEF_PUERTA, c.pos, 3, 1, Math.round((100 * c.hp) / Math.max(1, c.max)));
+    // La guerra, parte 1: en la batalla, los de ellos están donde el motor los tiene (en su nivel, con su ranura).
+    const bat = this.choqueVivo?.bat;
+    const hb = bat ? this.hostiles.find((x) => x.id === this.choqueVivo!.h) : undefined;
+    if (bat && hb)
+      for (let u = 0, primero = true; u < bat.lado.length; u++) {
+        if (bat.lado[u] !== 1 || (bat.st[u] !== Est.Pelea && bat.st[u] !== Est.Huye) || m.zOf(bat.pos[u]) !== z) continue;
+        put(DEF_ENEMIGO, bat.pos[u], hb.bando.k === "clan" ? hb.bando.clan & 7 : 7, primero && !hb.bestia ? 1 : 0, ((bat.ix[u] & 1023) << 5) | ((bat.st[u] === Est.Huye ? FaseHostil.Retiran : hb.fase) << 1) | (hb.bestia ? 1 : 0));
+        primero = false;
+      }
     if (z === 0)
       for (const h of this.hostiles) {
         if (h.fase === FaseHostil.Fuera) continue;
@@ -1584,7 +1904,7 @@ export class Defensa {
             put(DEF_FOGATA, camp, (sim.tick % DAY) / DAY > 0.75 ? 1 : 0);
           }
         }
-        const n = Math.min(DIBUJA_MAX, h.grupo.n);
+        const n = bat && hb === h ? 0 : Math.min(DIBUJA_MAX, h.grupo.n);
         for (let k = 0; k < n; k++) {
           let i = posEnemigo(h, mar, k, sim.tick, m.w);
           if (i < 0 || i >= P) i = h.boca % P;
@@ -1753,6 +2073,8 @@ export function installDefensa(sim: Sim, st: SystemsState): Defensa {
     if (c.type === "defensa") d.orden(c);
   });
   sim.addSystem({ name: "defensa-hora", period: TICKS_POR_HORA, offset: OFF_HORA, run: () => d.hora() });
+  // La guerra, parte 1: la batalla de verdad, cada tick mientras dura (sin batalla sale al instante).
+  sim.addSystem({ name: "batalla", period: 1, offset: 0, run: () => d.tickBatalla() });
   sim.addSystem({ name: "defensa-dia", period: TICKS_PER_DAY, offset: OFF_DIA, run: () => d.dia() });
   // El bloque se registra solo al activarse (`activar`): sin guerra, el hash es el de antes.
   return d;
