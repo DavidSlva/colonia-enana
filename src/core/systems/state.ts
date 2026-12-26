@@ -310,6 +310,11 @@ export class SystemsState {
    * no come). comioHook: acaba de comer (el pensamiento del comedor y la cuenta de comidas al raso).
    */
   comerHook: ((a: number) => boolean) | null = null;
+  /**
+   * Sequías, parte 2 (src/core/sequia/irse.ts): hambre de más que se aguanta antes de comer con media ración (0 = como
+   * siempre). No se guarda: lo pone el bloque "sequia" al cargar.
+   */
+  comerExtra = 0;
   comioHook: ((a: number) => void) | null = null;
   /**
    * El fuego (src/core/caos/esquivar.ts): ¿puede el colono `a` dar el paso de `desde` a `hacia`? false = espera donde

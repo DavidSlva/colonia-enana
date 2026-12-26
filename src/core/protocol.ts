@@ -180,7 +180,8 @@ export type ToSim =
   /** `?demo=caida`: tumba la colonia de verdad (src/client/caida-demo.ts). */
   | { type: "demo_caida"; caso?: string }
   /** Sequías, parte 1, `?demo=sequia`: una sequía ya de `dias` días (o "lluvia": que llueva ahora). */
-  | { type: "demo_sequia"; dias?: number; lluvia?: boolean }
+  /** `caso` (por enlace, `?demo=sequia&caso=…`): "sequia" o "irse"; la partida de la demo no se autoguarda. */
+  | { type: "demo_sequia"; dias?: number; lluvia?: boolean; caso?: string }
   /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
   | { type: "demo_enfermeria"; caso?: string }
   /** Fase 10, tramo 10a, solo con `?demo=metal` (src/client/metal-demo.ts). */

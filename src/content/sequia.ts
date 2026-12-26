@@ -7,6 +7,9 @@ import { enLetras } from "./voz";
 
 const dias = (n: number) => (n === 1 ? "1 día" : `${n} días`);
 
+/** Para cuánto alcanza la comida, como lo dice una carta ("6 días", "más de 120 días"). */
+export const duraTexto = (n: number, mas: boolean) => `${mas ? "más de " : ""}${dias(n)}`;
+
 /** Lo que dicen los bancales y el almacén del lugar mientras dura (huertos.ts). */
 export const HUERTOS_SEQUIA = {
   /** Tras "les falta agua: ". `hay`: "hay" o "había". */
@@ -55,3 +58,90 @@ export const CRONICA_SEQUIA = {
 
 /** Cómo termina el hilo si la sequía sigue cuando termina el capítulo (cronica/texto.ts). */
 export const H_SEQUIA_SIGUE = ["La lluvia seguía sin venir.", "La tierra seguía seca."] as const;
+
+// ------------------------------------------------------------------------------------------------------------------
+// Sequías, parte 2: "Apretarse y después irse" (decisión "Sequías, parte 2" en docs/decisiones.md). Primero comen menos,
+// si sigue algunos se van con un clan amigo y con la lluvia algunos vuelven. Lo narrado va sin cifras (content/voz.ts).
+
+/** "A", "A y B", "A, B y C". */
+export function listaNombres(n: readonly string[]): string {
+  return n.length <= 1 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} y ${n[n.length - 1]}`;
+}
+
+/** Un grupo que se va o vuelve: cómo se nombra y si el verbo va en plural. */
+export interface Grupo {
+  q: string;
+  pl: boolean;
+}
+
+/** Los nombres de un grupo: hasta tres; con niños, "y sus hijos"; si son más, "y los suyos". */
+export function nombresGrupo(adultos: readonly string[], ninos: number): Grupo {
+  if (adultos.length === 0) return { q: ninos === 1 ? "un niño" : "unos niños", pl: ninos !== 1 };
+  if (adultos.length > 3) return { q: `${adultos.slice(0, 2).join(", ")} y los suyos`, pl: true };
+  if (ninos > 0) return { q: `${listaNombres(adultos)} y ${adultos.length === 1 ? "sus hijos" : "los hijos"}`, pl: true };
+  return { q: listaNombres(adultos), pl: adultos.length > 1 };
+}
+
+const v = (g: Grupo, uno: string, varios: string) => (g.pl ? varios : uno);
+
+/** La carta de la media ración (reusa el título de "Poco para tantos", events-era1.ts). */
+export const RACION = {
+  titulo: "Poco para tantos",
+  texto: (dura: string) =>
+    `No llueve y los huertos casi no dan: al ritmo de ahora, la comida guardada alcanza para ${dura}. Alrededor del fuego todos miran la olla, ` +
+    "y alguien propone servir media ración hasta que vuelva a llover.",
+  opciones: ["Media ración hasta que llueva", "Comer como siempre"],
+  causa: (dura: string) => `No llueve: comiendo como siempre, la comida guardada alcanza para ${dura}.`,
+  si: "Media ración para todos hasta que llueva: la comida dura más, pero nadie se levanta satisfecho.",
+  no: "Se come como siempre: la olla se vacía más rápido.",
+  animo: "Media ración hasta que llueva",
+  cronica: [
+    "Empezaron a servir media ración: la olla tenía que durar hasta la lluvia.",
+    "Nadie se llenaba ya: se repartía media ración y se guardaba el resto para los días secos.",
+  ],
+  cronicaNo: "Hubo quien pidió servir menos, pero se siguió comiendo como siempre.",
+};
+
+/** La gente que se va con un clan amigo, la que se queda si se lo piden y la que vuelve con la lluvia. */
+export const IRSE = {
+  titulo: (g: Grupo) => `${cap(g.q)} ${v(g, "quiere", "quieren")} irse`,
+  texto: (g: Grupo, clan: string, dura: string, manana: boolean) =>
+    `${cap(g.q)} no ${v(g, "quiere", "quieren")} esperar a que se vacíe la olla: ${v(g, "piensa", "piensan")} irse con ${clan}, donde todavía hay comida, ` +
+    `${manana ? "mañana mismo" : "en un par de días"}. Si se ${v(g, "le", "les")} pide que se ${v(g, "quede", "queden")}, ${v(g, "se quedará", "se quedarán")}, ` +
+    `pero ${v(g, "seguirá", "seguirán")} comiendo de lo guardado (alcanza para ${dura}).`,
+  opciones: ["Dejarlos ir", "Pedirles que se queden"],
+  causa: (dura: string) => `No llueve y la comida alcanza para ${dura}. Antes de que falte del todo, algunos se van con quien todavía tiene.`,
+  seVanTitulo: (clan: string) => `Se fueron con ${clan}`,
+  seVan: (g: Grupo, clan: string) => `${cap(g.q)} se ${v(g, "fue", "fueron")} con ${clan} a esperar la lluvia. Quedan menos bocas para lo guardado.`,
+  seVanCausa: "No llovía y la comida no alcanzaba: se fueron con un clan que todavía tenía.",
+  ultimos: (g: Grupo, clan: string) => `${cap(g.q)} ya no ${v(g, "aguantaba", "aguantaban")} el hambre: se ${v(g, "fue", "fueron")} con ${clan} antes de que fuera tarde.`,
+  ultimosCausa: "La olla estaba vacía y llevaban días sin comer: se fueron antes de morir de hambre.",
+  todosTitulo: "Se fueron todos",
+  todos: (clan: string) => `Los últimos se fueron con ${clan}. La colonia quedó vacía, esperando una lluvia que nadie vio llegar.`,
+  quedan: (g: Grupo) => `${cap(g.q)} se ${v(g, "queda", "quedan")}: ${v(g, "esperará", "esperarán")} la lluvia con todos.`,
+  animoQuedan: "Se quedó aunque quería irse",
+  barra: (g: Grupo, clan: string) => `${cap(g.q)} se ${v(g, "fue", "fueron")} con ${clan}: no llueve y la comida no alcanza.`,
+  cronica: [
+    (g: Grupo, clan: string) => `${cap(g.q)} se ${v(g, "fue", "fueron")} con ${clan} a esperar la lluvia.`,
+    (g: Grupo, clan: string) => `Con la olla casi vacía, ${g.q} ${v(g, "tomó", "tomaron")} el camino de ${clan}.`,
+  ],
+  cronicaUltimos: (g: Grupo, clan: string) => `Con la olla vacía, ${g.q} se ${v(g, "fue", "fueron")} con ${clan} antes de morir de hambre.`,
+  cronicaTodos: (clan: string) => `Los últimos se fueron con ${clan} y la colonia quedó vacía.`,
+  cronicaQuedan: (g: Grupo) => `${cap(g.q)} ${v(g, "quiso", "quisieron")} irse, pero se ${v(g, "quedó", "quedaron")} cuando se lo pidieron.`,
+  aOtroLado: "otro clan",
+};
+
+export const VOLVER = {
+  titulo: (g: Grupo) => `${v(g, "Volvió", "Volvieron")} ${g.q}`,
+  texto: (g: Grupo, clan: string) =>
+    `${cap(g.q)} ${v(g, "volvió", "volvieron")} de ${clan}: allá ${v(g, "supo", "supieron")} que había llovido. ${v(g, "Llega", "Llegan")} con hambre y con ganas de quedarse.`,
+  causa: "Llovió: algunos de los que se fueron con la sequía vuelven a casa.",
+  barra: (g: Grupo) => `${v(g, "Volvió", "Volvieron")} ${g.q}: ${v(g, "supo", "supieron")} que había llovido.`,
+  animo: "Volvió a casa después de la sequía",
+  cronica: (g: Grupo, clan: string) => `Con la lluvia ${v(g, "volvió", "volvieron")} ${g.q}, que ${v(g, "había", "habían")} esperado con ${clan}.`,
+  cronicaNo: (g: Grupo, clan: string) => `${cap(g.q)} no ${v(g, "volvió", "volvieron")}: se ${v(g, "quedó", "quedaron")} con ${clan}.`,
+};
+
+function cap(s: string): string {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}

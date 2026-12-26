@@ -35,9 +35,11 @@ import { aguaOf } from "../systems/agua";
 import { dificultadDeSim } from "../enfermeria/muerte";
 import { CRONICA_SEQUIA, LLUVIA } from "../../content/sequia";
 import type { DificultadId } from "../../content/dificultad";
+import { Irse, type IrseSaved } from "./irse";
 
 export const SEQUIA_BLOB = "sequia";
-export const SEQUIA_FORMAT = 1;
+/** 2 desde la parte 2 (campo `i`: apretarse e irse); el 1 carga. */
+export const SEQUIA_FORMAT = 2;
 /** Fuente de la carta de cada primavera seca (la nueva reemplaza a la vieja). */
 export const SEQUIA_CARTA = "sequia:carta";
 
@@ -141,6 +143,8 @@ interface Saved {
   f: number;
   h: [number, number][];
   l: number;
+  /** Parte 2 (irse.ts), desde el FORMAT 2. */
+  i?: IrseSaved;
 }
 
 const modules = new WeakMap<Sim, Sequia>();
@@ -167,6 +171,8 @@ export class Sequia {
   readonly alEmpezar: ((s: SequiaActiva) => void)[] = [];
   readonly alTerminar: ((s: SequiaActiva) => void)[] = [];
   private registrado = false;
+  /** Parte 2: apretarse, irse y volver (irse.ts). */
+  readonly irse: Irse = new Irse(this);
 
   constructor(
     readonly sim: Sim,
@@ -190,8 +196,8 @@ export class Sequia {
   }
 
   /** Días que alcanza la comida guardada con los huertos de hoy (la cuenta de la carta). */
-  diasDeComida(horizonte = SEQUIA_HORIZONTE_DIAS): number {
-    return diasDeComida(this.sim, horizonte);
+  diasDeComida(horizonte = SEQUIA_HORIZONTE_DIAS, bocasPct = 100): number {
+    return diasDeComida(this.sim, horizonte, bocasPct);
   }
 
   /** ¿La lluvia que terminó la sequía se ve ahora? */
@@ -220,9 +226,15 @@ export class Sequia {
 
   /** Al empezar cada día (desde runSeasons, antes que lo demás de las estaciones). */
   dia(): void {
+    if (this.sim.tick % TICKS_PER_DAY !== 0) return;
+    this.diaSequia();
+    // Parte 2: apretarse, irse y volver (después de la sequía: la lluvia de hoy ya dejó decidido quién vuelve).
+    if (this.registrado) this.irse.dia();
+  }
+
+  private diaSequia(): void {
     const sim = this.sim;
     const tick = sim.tick;
-    if (tick % TICKS_PER_DAY !== 0) return;
     const a = this.act;
     if (a && tick >= a.fin) {
       this.terminar();
@@ -279,6 +291,7 @@ export class Sequia {
   serialize(): ArrayBuffer {
     const a = this.act;
     const o: Saved = { v: SEQUIA_FORMAT, a: a ? [a.t0, a.anios, a.fin, a.r] : null, f: this.finAnio, h: this.hist, l: this.lluvia };
+    if (!this.irse.vacio()) o.i = this.irse.guardar();
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
 
@@ -288,13 +301,14 @@ export class Sequia {
     this.finAnio = o.f;
     this.hist = o.h.map((x) => [x[0], x[1]]);
     this.lluvia = o.l;
+    this.irse.cargar(o.i);
     this.registrar();
   }
 }
 
 export function parseSequiaBlob(buf: ArrayBuffer): Saved {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Saved;
-  if (!o || typeof o !== "object" || o.v !== SEQUIA_FORMAT || !Array.isArray(o.h) || typeof o.f !== "number") throw new Error("bloque de la sequía inválido");
+  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== SEQUIA_FORMAT) || !Array.isArray(o.h) || typeof o.f !== "number") throw new Error("bloque de la sequía inválido");
   return o;
 }
 
@@ -322,6 +336,10 @@ export function installSequia(sim: Sim): Sequia | null {
   modules.set(sim, s);
   ponerSequiaClima(sim, () => s.act !== null);
   ponerSequiaDia(sim, () => s.dia());
+  s.alTerminar.push((a) => s.irse.alLlover(a));
+  sim.onCommand("choose", (_s, c) => {
+    if (c.type === "choose") s.irse.onChoose(c.card, c.option);
+  });
   return s;
 }
 

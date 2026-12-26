@@ -539,17 +539,7 @@ export class ErasModule implements ErasApi {
 
   /** Saca a alguien del mapa vivo (se fue): suelta su trabajo y su camino; el clan que lo recibe suma uno (cohorte). */
   private sacar(p: number, clan: number, cohorte: 1 | 2): boolean {
-    const a = this.ctx.agentOf(p);
-    const ag = this.sim.agents;
-    if (a < 0 || ag.activity[a] === Activity.Dead || ag.tier[a] === Tier.Free) return false;
-    const sys = systemsState(this.sim);
-    if (sys) {
-      releaseJob(this.sim, sys, a);
-      sys.extra.clearPath(a);
-    }
-    ag.remove(a);
-    const w = worldOf(this.sim);
-    if (w && clan >= 0) w.pop[clan * 3 + cohorte]++;
+    if (!sacarDelMapa(this.sim, this.ctx.agentOf(p), clan, cohorte)) return false;
     this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, a: p, s: "era:se_fue", x: `${this.nombre(p)} se fue de la colonia.` });
     this.ctx.metrics.refresh(true);
     return true;
@@ -1124,3 +1114,23 @@ export function installEras(sim: Sim, opts: ErasOptions = {}, restored?: ErasSta
 }
 
 export { NEVER, MEDIDOR_LABEL };
+
+/**
+ * Saca al colono `a` del mapa vivo (se fue con un clan): suelta su trabajo y su camino y el clan `clan` suma uno en la
+ * cohorte (0 niños, 1 adultos, 2 ancianos). La persona sigue viva (no muere: puede volver). La usan el precio de
+ * "Todavía no" y lo que rompe el paso de era (aquí) y la gente que se va con la sequía (sequia/irse.ts). false si no
+ * estaba en el mapa.
+ */
+export function sacarDelMapa(sim: Sim, a: number, clan: number, cohorte: 0 | 1 | 2): boolean {
+  const ag = sim.agents;
+  if (a < 0 || a >= ag.count || ag.activity[a] === Activity.Dead || ag.tier[a] === Tier.Free) return false;
+  const sys = systemsState(sim);
+  if (sys) {
+    releaseJob(sim, sys, a);
+    sys.extra.clearPath(a);
+  }
+  ag.remove(a);
+  const w = worldOf(sim);
+  if (w && clan >= 0) w.pop[clan * 3 + cohorte]++;
+  return true;
+}

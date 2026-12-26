@@ -8,6 +8,7 @@ import type { CausaCaida } from "../core/historia/api";
 /** Familias de lo que pasó el último año (eslabones de la cadena), en el orden en que se cuentan si empatan. */
 export type EslabonK =
   | "hambre"
+  | "sequia"
   | "sed"
   | "fuego"
   | "hueste"
@@ -29,6 +30,7 @@ export type EslabonK =
 /** Qué es cada eslabón, en una palabra para la lista (con icono propio). */
 export const ESLABON: Readonly<Record<EslabonK, { ico: string; nombre: string }>> = {
   hambre: { ico: "🍂", nombre: "Hambre" },
+  sequia: { ico: "☀", nombre: "Sequía" },
   sed: { ico: "💧", nombre: "Sed" },
   fuego: { ico: "🔥", nombre: "Fuego" },
   hueste: { ico: "⚔", nombre: "Hueste" },
@@ -59,6 +61,8 @@ export function lineaEslabon(k: EslabonK, cuando: string, hechos: number, muerto
       return `${cuando}: hubo hambre${hechos > 1 ? ` (${veces(hechos)})` : ""}${murieron(muertos)}.`;
     case "sed":
       return `${cuando}: faltó el agua${murieron(muertos)}.`;
+    case "sequia":
+      return `${cuando}: no llovió${murieron(muertos)}.`;
     case "fuego":
       return `${cuando}: hubo fuego${hechos > 1 ? ` (${veces(hechos)})` : ""}${murieron(muertos)}.`;
     case "hueste":
@@ -89,6 +93,7 @@ export function fraseCaida(causa: CausaCaida, como: "murieron" | "se_fueron", pr
 /** Cómo se nombra lo que más pesó, para la frase ("el hambre", "el fuego y el hambre"). */
 export const PESO: Readonly<Record<EslabonK, string>> = {
   hambre: "el hambre",
+  sequia: "la sequía",
   sed: "la sed",
   fuego: "el fuego",
   hueste: "la hueste",

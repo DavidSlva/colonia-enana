@@ -163,10 +163,21 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       break;
     // La colonia que cae: demoCaida() tumba la colonia (fuego, heridas y hambre) para ver la pantalla de la caída.
     // Sequías, parte 1: demoSequia(dias = 3) empieza una sequía que dura esos días (la carta, los bancales al 10 % y la
-    // lluvia que se ve al terminar); demoSequia("lluvia") la termina ya.
-    case "sequia":
-      w.demoSequia = (d?: number | string) => send(d === "lluvia" ? { type: "demo_sequia", lluvia: true } : { type: "demo_sequia", dias: typeof d === "number" ? d : 3 });
+    // lluvia que se ve al terminar); demoSequia("lluvia") la termina ya. Parte 2: demoSequia("irse") (media ración, un
+    // grupo que se va y, con la lluvia, los que vuelven). Sin consola, por enlace: `?demo=sequia&caso=sequia` o
+    // `&caso=irse` empieza el caso apenas hay partida (la de la demo no se autoguarda: al recargar vuelve la tuya).
+    case "sequia": {
+      const enviar = (d?: number | string) =>
+        send(d === "lluvia" ? { type: "demo_sequia", lluvia: true } : typeof d === "string" ? { type: "demo_sequia", caso: d } : { type: "demo_sequia", dias: typeof d === "number" ? d : 3 });
+      w.demoSequia = enviar;
+      const caso = new URLSearchParams(location.search).get("caso");
+      if (caso) {
+        const t0 = Date.now();
+        const esperar = () => (c.snap() ? enviar(caso) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
+        esperar();
+      }
       break;
+    }
     case "caida":
       w.demoCaida = (caso?: string) => send({ type: "demo_caida", caso });
       break;

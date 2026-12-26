@@ -107,6 +107,8 @@ export function familiaDe(h: Hecho): EslabonK | null {
   if (/derrumbe/.test(s)) return "derrumbe";
   if (s.startsWith("peste:")) return "plaga";
   if (/^mal:|enfermeria:mal|contagio/.test(s)) return "peste";
+  // Sequías (sequia/): que no llovió, la media ración, quién se fue y quién volvió (partes 1 y 2).
+  if (s.startsWith("sequia:")) return "sequia";
   return null;
 }
 
@@ -184,7 +186,7 @@ export function principalDe(c: readonly Eslabon[]): Eslabon | null {
 /** La causa de la ruina (CausaCaida) según lo que más pesó. */
 export function causaDe(k: EslabonK | null, como: Caida["como"]): CausaCaida {
   switch (k) {
-    case "hambre": case "sed": case "plaga": return "hambre";
+    case "hambre": case "sed": case "plaga": case "sequia": return "hambre";
     case "fuego": return "fuego";
     case "hueste": case "guerra": return "guerra";
     case "bestia": case "fieras": return "bestia";
@@ -207,6 +209,23 @@ function fraseDe(c: readonly Eslabon[], como: Caida["como"]): { frase: string; p
 }
 
 // ------------------------------------------------------------------ el registro
+
+/**
+ * Cómo se acabó una colonia sin nadie: "se_fueron" si los últimos salieron por su pie (sequías, parte 2: se fueron con un
+ * clan, hecho "sequia:se_fue") después de la última muerte; si no, "murieron".
+ */
+export function comoCayo(sim: Sim): Caida["como"] {
+  const cr = cronicaOf(sim);
+  if (!cr) return "murieron";
+  let ida = -1;
+  const st = cr.store;
+  for (let r = st.len - 1; r >= 0 && ida < 0; r--) if (st.k[r] === HechoTipo.Otro && st.getStr(st.s[r]) === "sequia:se_fue") ida = st.t[r];
+  if (ida < 0) return "murieron";
+  let muerte = -1;
+  const p = sim.people instanceof People ? sim.people : null;
+  if (p) for (let q = 0; q < p.count; q++) muerte = Math.max(muerte, p.deathTick[q] - 1);
+  return ida >= muerte ? "se_fueron" : "murieron";
+}
 
 /** La caída de la partida (o de la ciudad mirada) como registro. Puro: solo lee la partida. */
 export function caidaDe(sim: Sim, como: Caida["como"] = "murieron"): Caida {

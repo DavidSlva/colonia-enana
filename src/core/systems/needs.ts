@@ -185,7 +185,7 @@ export function needsDetailed(sim: Sim, st: SystemsState): void {
 
     if (act === Activity.Eating) continue;
     const drafted = ex.drafted[a] === 1;
-    if (h >= (drafted ? DRAFTED_HUNGER_EAT : HUNGER_EAT) && sim.stock.food > 0) {
+    if (h >= (drafted ? DRAFTED_HUNGER_EAT : HUNGER_EAT + st.comerExtra) && sim.stock.food > 0) {
       if (!drafted && st.comerHook?.(a)) continue; // CAVA-03: va caminando al comedor
       sim.stock.food--;
       ag.hunger[a] = 0;
@@ -229,7 +229,7 @@ export function needsSimple(sim: Sim, st: SystemsState): void {
       const qq = q + ag.nameId[a];
       h += Math.floor(((qq + 1) * SIMPLE_NEEDS_SCALE) / e) - Math.floor((qq * SIMPLE_NEEDS_SCALE) / e);
     }
-    if (h >= HUNGER_EAT && sim.stock.food > 0) {
+    if (h >= HUNGER_EAT + st.comerExtra && sim.stock.food > 0) {
       sim.stock.food--;
       st.eatHook?.(a);
       h = 0;
