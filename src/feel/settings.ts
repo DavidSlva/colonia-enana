@@ -18,6 +18,10 @@ export interface FeelSettings {
   reduceMotion: "auto" | "on" | "off";
   /** Subtítulos de sonidos importantes: "auto" = solo cuando el sonido está apagado. */
   captions: "auto" | "on" | "off";
+  /** Peleas, parte 1 (2026-12-26): chispa y destello del golpe en la vista 3D (el interruptor de la parte 6). */
+  marcasGolpe: boolean;
+  /** Peleas, parte 1: "cortas" muestra solo el golpe que decide cada lance, a cualquier velocidad. */
+  peleas: "completas" | "cortas";
 }
 
 export const DEFAULT_SETTINGS: Readonly<FeelSettings> = {
@@ -29,6 +33,8 @@ export const DEFAULT_SETTINGS: Readonly<FeelSettings> = {
   haptics: true,
   reduceMotion: "auto",
   captions: "auto",
+  marcasGolpe: true,
+  peleas: "completas",
 };
 
 const KEY = "colonia-enana:sonido-tacto";
@@ -60,6 +66,8 @@ export function sanitize(raw: unknown): FeelSettings {
     haptics: typeof r.haptics === "boolean" ? r.haptics : DEFAULT_SETTINGS.haptics,
     reduceMotion: pick(r.reduceMotion, ["auto", "on", "off"] as const, DEFAULT_SETTINGS.reduceMotion),
     captions: pick(r.captions, ["auto", "on", "off"] as const, DEFAULT_SETTINGS.captions),
+    marcasGolpe: typeof r.marcasGolpe === "boolean" ? r.marcasGolpe : DEFAULT_SETTINGS.marcasGolpe,
+    peleas: pick(r.peleas, ["completas", "cortas"] as const, DEFAULT_SETTINGS.peleas),
   };
 }
 

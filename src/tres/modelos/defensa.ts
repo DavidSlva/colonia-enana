@@ -19,6 +19,7 @@ import type { Emitir, FotoModelos, Modelo3D } from "./api";
 import { juego, ruidoCasilla } from "./comun";
 import type { Forja } from "./geo";
 import { mezcla } from "./geo";
+import { peleaDe, type PeleaFrame } from "./pelea";
 
 const PI = Math.PI;
 const MADERA = 0x8a5a2b, MADERA_OSC = 0x5e3d1c, PIEDRA = 0x8d8a84, PIEDRA_CLARA = 0xb3b0a8, ROJO = 0xb3342a, HUESO = 0xefe4c8;
@@ -207,9 +208,12 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
       break;
     case T_ENEMIGO: {
       const bestiaE = (c & 1) !== 0, n = c >> 5;
+      if (pelea?.sinFigura.has(n)) break; // Peleas, parte 1: pelea con el cuerpo del enano (colono.ts)
       const dx = enemigoDx(x, y, c), dz = enemigoDz(x, y, c);
       const giro = ruidoCasilla(n, 7, 35) * 2 * PI;
-      if (bestiaE) emitir(I.bestia, X + dx, Y, Z + dz, giro);
+      const ac = pelea?.actores.get(-1 - n);
+      if (ac) figuraEnPelea(emitir, ac, X + dx, Y, Z + dz, bestiaE, a, b !== 0);
+      else if (bestiaE) emitir(I.bestia, X + dx, Y, Z + dz, giro);
       else {
         emitir(I.enemigo, X + dx, Y + Math.abs(Math.sin(t * 3 + n)) * 0.03, Z + dz, giro, 1, CLAN[a & 7]);
         if (b) emitir(I.cresta, X + dx, Y, Z + dz, giro);
@@ -243,6 +247,13 @@ export const defensa: Modelo3D = {
   partes: J.partes,
   instancias(f: FotoModelos, emitir: Emitir) {
     const d = (f.snap as { defensa?: Int16Array }).defensa;
+    // Peleas, parte 1: los que caen en este lance sin cuerpo de enano (la figura de hoy cae donde estaba; también en el
+    // último lance, cuando la hueste ya se fue de la capa).
+    const pf = peleaDe(f);
+    for (const fg of pf.figuras) {
+      const ac = pf.actores.get(fg.clave);
+      if (ac) figuraEnPelea(emitir, ac, fg.X, fg.Y, fg.Z, fg.bestia, fg.clan, false);
+    }
     if (!d || !d.length) return;
     // Índice de los colonos por agente (solo si hay registros por agente).
     let porColono = false;
@@ -255,8 +266,31 @@ export const defensa: Modelo3D = {
       f.colonos.forEach((c, j) => (porAgente[c.id] = j));
     }
     const Y = -f.snap.z, t = f.ahora / 1000;
+    pelea = pf;
     for (let k = 0; k + DEFENSA_STRIDE - 1 < d.length; k += DEFENSA_STRIDE) emitirDefensa(f, emitir, d, k, Y, t);
+    pelea = null;
   },
 };
 
 export const DEFENSA_TIPOS = { T_PUERTA, T_VIGIA, T_ZANJA, T_HUMO, T_TECHO, T_PATIO, T_ESTANDARTE, T_PIEDRA, T_TIENDA, T_FOGATA, T_ENEMIGO, T_GUARDIA, T_CAIDO, T_SECUELA, T_CAUTIVO };
+
+// --------------------------------------------------------------------------------------------- peleas, parte 1
+
+let pelea: PeleaFrame | null = null;
+/**
+ * La figura de una pieza en la pelea: se mueve entera (se adelanta al pegar, se echa atrás al recibir y cae tendida);
+ * la bestia salta encima y, al caer, se aplasta. La figura mira hacia +Z; la bestia, hacia +X.
+ */
+function figuraEnPelea(emitir: Emitir, ac: { pose: { inc: number; cae: number; dz: number; dx: number; sal: number; dy: number; tw: number }; yaw: number; ox: number; oz: number }, X: number, Y: number, Z: number, bestiaE: boolean, clan: number, jefe: boolean): void {
+  const q = ac.pose, yaw = ac.yaw + q.tw * 0.4;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const px = X + ac.ox + (q.dx * cy + q.dz * sy), pz = Z + ac.oz + (-q.dx * sy + q.dz * cy), py = Y + q.sal + Math.min(0, q.dy);
+  if (bestiaE) {
+    const aplasta = q.cae !== 0 ? Math.min(1, -q.cae / 1.5) : 0;
+    emitir(I.bestia, px, py, pz, yaw - PI / 2, [1 + 0.2 * aplasta, 1 - 0.6 * aplasta, 1 + 0.15 * aplasta]);
+    return;
+  }
+  const inc = q.cae !== 0 ? q.cae : q.inc * 0.6;
+  emitir(I.enemigo, px, py, pz, yaw, 1, CLAN[clan & 7], undefined, inc);
+  if (jefe) emitir(I.cresta, px, py, pz, yaw, 1, undefined, undefined, inc);
+}

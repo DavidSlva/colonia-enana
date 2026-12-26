@@ -2,6 +2,7 @@
 // la dirección pide una demo, y cada una deja en la consola sus funciones para revisar y sacar capturas.
 // `?demo=saber` y `?demo=cronica` siguen en main.ts (se meten en el flujo de los datos; sus datos ya van aparte).
 import type { Snapshot, ToSim } from "../core/protocol";
+import { AGENT_STRIDE, A_X, A_Y } from "../core/protocol";
 import type { Camera } from "./camera";
 
 export interface DemoCtx {
@@ -264,6 +265,46 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       break;
     // Fase 11, tramo 11j: demoIndustria() / demoIndustria("noche"): una muestra de cada cosa de las eras 7 a 9 junto al
     // fuego (src/client/industria-demo.ts), para ver su modelo 3D, la barra del rayo, la lente y tocar su tarjeta.
+    // Peleas, parte 1 ("Golpes que se ven"): una pelea de ejemplo en la vista 3D, sola, sin consola. Cinco de los
+    // nuestros (lanza, maza, hacha, espada, a mano) contra uno de ellos, lance tras lance, con bloqueos, esquivas,
+    // heridas, una caída y la huida. Solo vista (`globalThis.__peleaDemo`, src/tres/modelos/pelea.ts): no toca la
+    // partida ni se guarda. En la dirección: `&vel=4` (como a 4x), `&cortas=1` (peleas cortas), `&quieta=1` (la misma
+    // escena sin moverse, para medir). peleaDemo() la vuelve a poner frente a la cámara.
+    case "pelea": {
+      const q = new URLSearchParams(location.search);
+      const poner = (mover: boolean): boolean => {
+        const s = c.snap();
+        if (!s || !s.tiles?.length) return false;
+        const libre = (x: number, y: number) => x >= 0 && y >= 0 && x < s.w && y < s.h && (s.tiles[y * s.w + x] === 0 || s.tiles[y * s.w + x] === 6);
+        // Un claro de 6 × 6 lejos de los colonos (la pelea de ejemplo no se mezcla con la partida).
+        const claro = (x: number, y: number) => {
+          for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if (!libre(x + dx, y + dy)) return false;
+          for (let k = 0; k + AGENT_STRIDE <= s.agents.length; k += AGENT_STRIDE) if (Math.abs(s.agents[k + A_X] - x) < 5 && Math.abs(s.agents[k + A_Y] - y) < 5) return false;
+          return true;
+        };
+        const cx = Math.round(cam.cx - 0.5), cy = Math.round(cam.cy - 0.5);
+        let hallado: [number, number] | null = null;
+        for (let r = 0; r <= 40 && !hallado; r++)
+          for (let dy = -r; dy <= r && !hallado; dy++)
+            for (let dx = -r; dx <= r; dx++) {
+              if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+              if (claro(cx + dx, cy + dy)) { hallado = [cx + dx, cy + dy]; break; }
+            }
+        const [x, y] = hallado ?? [cx, cy];
+        (globalThis as { __peleaDemo?: unknown }).__peleaDemo = {
+          x, y, z: s.z,
+          vel: Number(q.get("vel")) || 1,
+          cortas: q.get("cortas") === "1",
+          quieta: q.get("quieta") === "1",
+        };
+        if (mover && hallado) c.goTile(x, y + 1, s.z); // una vez, al abrir el enlace (después la cámara es del jugador)
+        return true;
+      };
+      w.peleaDemo = () => poner(false) || "Todavía no hay partida.";
+      w.sinPeleaDemo = () => { delete (globalThis as { __peleaDemo?: unknown }).__peleaDemo; };
+      const espera = setInterval(() => { if (poner(true)) clearInterval(espera); }, 500);
+      break;
+    }
     case "industria":
       w.demoIndustria = (caso?: string) => send({ type: "demo_industria", caso });
       w.verCasilla = (x: number, y: number, z: number) => c.verTarjeta(x, y, z);

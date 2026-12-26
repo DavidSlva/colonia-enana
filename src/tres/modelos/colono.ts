@@ -32,6 +32,8 @@ import {
   CUI_VENDA_CABEZA, CUI_VENDA_BRAZO, CUI_VENDA_PIERNA, CUI_TABLILLA_BRAZO, CUI_TABLILLA_PIERNA, CUI_CABESTRILLO, CUI_FIEBRE, CUI_EN_CAMA, CUI_TOS, CUI_MANTA,
 } from "../../core/protocol";
 import { giroContraPared } from "./comun";
+import { peleaDe, type Actor, type Cuerpo } from "./pelea";
+import { gearArma } from "../../core/protocol";
 
 /** Las partes del enano usan su material (piso de luz y borde cálido) salvo que pidan otro (lo que brilla). */
 const parte = (d: Detalle, semilla: number, max: number, f: (k: Forja) => void,
@@ -416,6 +418,19 @@ function posar(c: ColonoVista, mano: number, t: number, fase: number, anda: bool
   const viejo = (c.flags & FLAG_ELDER) !== 0;
   const vel = viejo ? 0.75 : 1;
   const act = c.act;
+  if (pel && !pel.camina) {
+    // Peleas, parte 1: la pose de la pelea (src/tres/pelea.ts) en las articulaciones del colono.
+    const q = pel.pose;
+    p.inc = q.cae !== 0 ? q.cae + q.inc * 0.3 : q.inc * 0.6;
+    p.dy = q.dy * 0.8 + q.sal;
+    p.piernaI = q.pI; p.piernaD = q.pD; p.brazoI = q.aI; p.brazoD = q.aD; p.cabeza = q.cab;
+    p.herr = q.punta - q.aD - (q.cae !== 0 ? 0 : p.inc);
+    if (pel.anda) {
+      const s = Math.sin(t * 13 + fase);
+      p.piernaI = 0.7 * s; p.piernaD = -0.7 * s; p.dy += Math.abs(Math.cos(t * 13 + fase)) * 0.05;
+    }
+    return;
+  }
   if (act === DEAD) {
     p.inc = PI / 2; p.dy = 0.13; p.brazoI = -2.9; p.brazoD = -2.9;
     return;
@@ -718,8 +733,13 @@ export const colono: Modelo3D = {
     const g3 = f.snap.guerra3d;
     prendas.clear();
     if (g3) for (const p of g3.prendas) prendas.set(p.persona, p);
-    for (const c0 of f.colonos) {
-      if (c0.z < f.corte || c0.z > f.hasta) continue;
+    const pf = peleaDe(f);
+    for (const c00 of f.colonos) {
+      if (c00.z < f.corte || c00.z > f.hasta) continue;
+      const pa = pf.actores.size ? pf.actores.get(c00.id) : undefined;
+      const c0 = pa ? conPelea(c00, pa) : c00;
+      pel = pa ?? null;
+      golpeTun = pa && pa.golpe > 0 && pf.marcas ? pa.golpe : 0;
       arc = ar.size ? (ar.get(c0.id) ?? 0) : 0;
       edad = ed.size ? (ed.get(c0.id) ?? 0) : 0;
       pc = pcs.size ? (pcs.get(c0.id) ?? 0) : 0;
@@ -735,8 +755,26 @@ export const colono: Modelo3D = {
         continue;
       }
       if (pr) emitirColono(c, t, f.detalle, estilo, emitir, mezcla(tono(CLAN[pr.clan & 7], 0.8), lookDe(c.person).tunica, pr.mezcla), mezcla(CLAN[pr.clan & 7], 0xf4e6c8, 0.45));
-      else emitirColono(c, t, f.detalle, estilo, emitir);
+      else emitirColono(c, t, f.detalle, estilo, emitir, golpeTun ? mezcla(lookDe(c.person).tunica, DESTELLO, golpeTun * 0.55) : undefined);
     }
+    pel = null;
+    golpeTun = 0;
+    // Peleas, parte 1: la demo (los nuestros de ejemplo) y los de ellos que pelean con cuerpo de enano.
+    for (const c of pf.demo) {
+      const pa = pf.actores.get(c.id);
+      pel = pa ?? null;
+      const g = pa && pa.golpe > 0 && pf.marcas ? pa.golpe : 0;
+      emitirColono(pa ? conPelea(c, pa) : c, t, f.detalle, estilo, emitir, g ? mezcla(lookDe(c.person).tunica, DESTELLO, g * 0.55) : undefined);
+    }
+    for (const cu of pf.cuerpos) {
+      const pa = pf.actores.get(cu.clave);
+      if (!pa) continue;
+      pel = pa;
+      const e = enemigoComoColono(cu);
+      const tun = mezcla(CLAN[cu.clan & 7], 0x6a5a48, 0.25);
+      emitirColono(conPelea(e, pa), t, f.detalle, -1, emitir, pa.golpe > 0 && pf.marcas ? mezcla(tun, DESTELLO, pa.golpe * 0.55) : tun);
+    }
+    pel = null;
     arc = 0;
     edad = 0;
     pc = 0;
@@ -1282,4 +1320,41 @@ function emitirIndustria(emitir: Emitir): void {
   const inc = pose.brazoD + PI / 2;
   m.aqui(emitir, P.mangoCorto, inc);
   m.aqui(emitir, P.martilloCab, inc, TINTE[13]);
+}
+
+// --------------------------------------------------------------------------------------------- peleas, parte 1
+
+/** La pose de la pelea del colono que se dibuja (null: la de siempre) y su destello al recibir. */
+let pel: Actor | null = null;
+let golpeTun = 0;
+const DESTELLO = 0xfff2dc;
+const conPeleaTmp: ColonoVista = { id: -1, person: 0, x: 0, y: 0, z: 0, yaw: 0, act: IDLE, flags: 0, gear: 0, mood: 0, hunger: 0 };
+/** El colono corrido y girado por la pelea (una copia de trabajo: no se guarda). */
+function conPelea(c: ColonoVista, a: Actor): ColonoVista {
+  const o = conPeleaTmp;
+  Object.assign(o, c);
+  if (a.camina) {
+    o.x = c.x + a.ox; o.y = c.y + a.oz; o.yaw = a.yaw; o.act = WALK;
+    return o;
+  }
+  const q = a.pose, yaw = a.yaw + q.tw * 0.6, s = ESCALA_COLONO;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  o.x = c.x + a.ox + (q.dx * cy + q.dz * sy) * s;
+  o.y = c.y + a.oz + (-q.dx * sy + q.dz * cy) * s;
+  o.yaw = yaw;
+  if (o.act === DEAD || o.act === SLEEP || o.act === EAT || o.act === WORK || o.act === WALK) o.act = IDLE;
+  return o;
+}
+const enemigoTmp: ColonoVista = { id: -1, person: 0, x: 0, y: 0, z: 0, yaw: 0, act: IDLE, flags: FLAG_DRAFTED, gear: 0, mood: 0, hunger: 0 };
+/** Uno de ellos con el cuerpo del enano: su clan en la ropa, lanza (el jefe, hacha y casco de metal) y rodela de cuero. */
+function enemigoComoColono(cu: Cuerpo): ColonoVista {
+  const e = enemigoTmp;
+  const r = -1 - cu.clave;
+  e.id = -2000 - r;
+  e.person = 200000 + (cu.clan & 7) * 97 + cu.cara;
+  e.x = cu.X - 0.5; e.y = cu.Z - 0.5; e.z = -cu.Y;
+  e.act = IDLE;
+  e.flags = FLAG_DRAFTED;
+  e.gear = cu.jefe ? gearArma(MANO_ARMA.hacha, 13, 2, 3, false) : gearArma(MANO_ARMA.lanzaGuerra, 13, (cu.cara & 1) + 1, cu.cara % 3 === 0 ? 1 : 0, false);
+  return e;
 }

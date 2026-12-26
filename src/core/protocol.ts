@@ -1216,7 +1216,17 @@ export interface GuerraTres {
   /** Prendas de otro pueblo que viven aquí (W12): persona, clan y cuánto se parece ya su ropa a la nuestra (0..1). */
   prendas: { persona: number; clan: number; mezcla: number }[];
   choque: ChoqueVista | null;
+  /**
+   * Peleas, parte 1 (2026-12-26): el choque que acaba de terminar, unos ticks más (el último lance entero y la huida),
+   * para que la vista 3D dibuje el golpe que lo decidió. El aviso de arriba usa solo `choque`. Solo vista: no se guarda.
+   */
+  peleaFin?: ChoqueVista & { fin: "nosotros" | "ellos" | null };
 }
+
+/** Peleas, parte 1: con qué pega quien da el golpe (la vista elige el movimiento: estocada, mazazo, hachazo…). */
+export type ArmaGolpe = "lanza" | "maza" | "hacha" | "espada" | "honda" | "punos" | "garra" | "mordida";
+/** Peleas, parte 1: dónde da el golpe (sale de la clase de la herida, como la venda de la enfermería). */
+export type SitioGolpe = "cabeza" | "brazo" | "torso" | "pierna";
 
 /** Un choque en la ciudad mirada, para leerlo de un vistazo (aviso arriba y marcas en 3D). */
 export interface ChoqueVista {
@@ -1235,7 +1245,19 @@ export interface ChoqueVista {
   /** Dónde está el frente (casilla x, y, z). */
   frente: [number, number, number];
   /** Los golpes del último lance (los nuestros con nombre; los suyos, con quién los dio). */
-  golpes: { a: number; bando: 0 | 1; grado: "leve" | "grave" | "muerte"; nombre: string; de: string }[];
+  golpes: {
+    a: number; bando: 0 | 1; grado: "leve" | "grave" | "muerte"; nombre: string; de: string;
+    /**
+     * Peleas, parte 1 (solo vista, no cambia la partida): el nuestro que lo da (bando 1; −1 si es de ellos), el
+     * enemigo dibujado que lo da (bando 0) o lo recibe (bando 1, si no cae; −1 si no hay), el arma de quien pega y dónde
+     * da. La simulación no guarda quién pegó: se elige entre los que pelean con un hash fijo del lance y el golpe.
+     */
+    deAg: number; ix: number; arma: ArmaGolpe; sitio: SitioGolpe;
+  }[];
+  /** Peleas, parte 1: tick en que empezó el lance (los golpes se reparten en la hora que sigue). */
+  inicio: number;
+  /** Peleas, parte 1: cuántos de ellos cayeron en este lance (los que la vista tumba durante el lance). */
+  bajasLance: number;
   /** Por qué va como va: las causas del primer lance (fuerza, lugar, trampas, armas). */
   causas: string[];
 }
