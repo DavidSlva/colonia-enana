@@ -98,6 +98,7 @@ import { gearOf } from "./hand";
 import { elaboracionOf } from "../core/elaboracion";
 import { oficiosNivel, vestido } from "../core/elaboracion/oficios";
 import { defensaOf } from "../core/defensa";
+import { ordenLimpia } from "../core/batalla/escuadras";
 import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 import { historiaVista, historiaDe, conRuinas, ruinasOf, linajeDe, resumenAntes } from "../core/historia";
@@ -501,6 +502,9 @@ function snapshot(): void {
   // Fase 9, tramo 9f: el enviado, las prendas y el choque en curso, en cada foto (src/client/guerra-vista.ts).
   const g3 = guerraTres(sim);
   if (g3) snap.guerra3d = g3;
+  // La guerra, parte 2: nuestras escuadras para el panel y los estandartes (solo durante una batalla).
+  const btl = sim ? defensaOf(sim)?.vistaBatalla() : null;
+  if (btl) snap.batalla = btl;
   // Peleas, parte 3: la Grande que ronda o llega, para las señales y los gestos de la vista 3D (src/client/llegada-vista.ts).
   const ll3 = llegadaTres(sim);
   if (ll3) snap.llegada3d = ll3;
@@ -1098,6 +1102,14 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "guerra", act: msg.act, clan: msg.clan });
       afterCommand();
       break;
+    case "batalla": {
+      // La guerra, parte 2: una orden a las escuadras (la limpia `ordenLimpia`; la valida el núcleo y dice la razón).
+      const o = sim ? ordenLimpia(msg.o) : null;
+      if (!sim || !o) break;
+      sim.apply({ type: "batalla", o });
+      afterCommand();
+      break;
+    }
     case "magia":
       // "Magia y dioses", MD2: el ajuste de lo arcano, borrar una marca, "Que vele" (lo valida src/core/magia).
       if (!sim) break;

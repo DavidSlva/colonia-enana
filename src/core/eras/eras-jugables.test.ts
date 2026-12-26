@@ -337,10 +337,13 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // La guerra, parte 1 (2026-12-26, rama guerra-1; cambio de diseño: el choque es una batalla casilla a casilla, ver
     // "Guerra, parte 1" en docs/decisiones.md): el choque de la semilla 2026 cambia a propósito (sin vecinos, antes
     // 2477947494 → 3762792176); las semillas 7 y 31, sin choque, dan lo mismo. Con vecinos, recalculadas al unir las dos.
+    // La guerra, parte 2 (2026-12-26, rama guerra-2, "Escuadras con el dedo"): en ese choque los cabos arman escuadras
+    // con papel y plan, la lanza pega desde la segunda fila y nuestra fila cerrada anda más lento: la semilla 2026 cambia
+    // a propósito (sin vecinos 3762792176 → 1995654351; con vecinos 3942807167 → 748974792); 7 y 31, sin choque, igual.
     expect([2026, 7, 31].map((s) => hash(s, { vecinos: false }))).toEqual(HASHES_SIN_VECINOS);
     expect([2026, 7, 31].map((s) => hash(s))).toEqual(HASHES_DE_HOY);
   }, 600_000);
 });
 
-const HASHES_SIN_VECINOS = [3762792176, 2692421729, 596112395];
-const HASHES_DE_HOY = [3942807167, 3478264163, 1391828348];
+const HASHES_SIN_VECINOS = [1995654351, 2692421729, 596112395];
+const HASHES_DE_HOY = [748974792, 3478264163, 1391828348];

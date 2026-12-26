@@ -205,6 +205,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
     onGuerraFoto(m); // fase 9, tramo 9f: el aviso del choque y el panel ⚔
+    batallaFoto(m); // la guerra, parte 2: estandartes y cartas de las escuadras (batalla-ui.ts, con import())
     seguirBtn.hidden = !dondePelea(m); // peleas, parte 6: «Seguir la pelea» (solo si la hay)
     onEnfermeriaFoto(m); // enfermería E5: el botón 🩹 y la lista de heridos
     updateHud(m);
@@ -4592,6 +4593,33 @@ function onGuerraFoto(m: Snapshot): void {
     return;
   }
   drawChoque();
+}
+// La guerra, parte 2 ("Escuadras con el dedo"): src/client/batalla-ui.ts se carga solo cuando hay una batalla.
+let batallaUi: typeof import("./client/batalla-ui") | null = null;
+let batallaPide = false;
+function batallaFoto(m: Snapshot): void {
+  if (batallaUi) return batallaUi.foto(m);
+  if (!m.batalla || batallaPide) return;
+  batallaPide = true;
+  void import("./client/batalla-ui").then((u) => {
+    u.instalar({
+      send: (o) => send(o),
+      vista3D: () => vista3d.vista,
+      cam,
+      canvas,
+      canvas3D: $<HTMLCanvasElement>("game3d"),
+      viewZ: () => viewZ,
+      toast,
+      // Mientras se arrastra un estandarte, el tiempo va lento; al soltar, vuelve a la velocidad elegida.
+      lento: (on) => {
+        if (userPaused || speedIdx === FF) return;
+        send({ type: "speed", ticksPerSecond: on ? 3 : BASE_TPS * SPEEDS[speedIdx] });
+      },
+      sonar: (t) => feedback.emit(t === "tap" ? "ui.tap" : "ui.denied", {}),
+    });
+    batallaUi = u;
+    if (snap) u.foto(snap);
+  });
 }
 function drawChoque(): void {
   const c = choqueAhora;

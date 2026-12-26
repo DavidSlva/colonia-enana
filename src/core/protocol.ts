@@ -47,6 +47,8 @@ export type PlayerCommand =
   | import("./zonas/api").OrdenZona
   /** Fase 9, tramo 9b: el panel 🛡 Defensa. */
   | Extract<Command, { type: "defensa" }>
+  /** La guerra, parte 2: las órdenes a las escuadras (las valida el núcleo: `ordenar` de batalla/escuadras.ts). */
+  | Extract<Command, { type: "batalla" }>
   /** "Magia y dioses", MD2: el ajuste de lo arcano, borrar una marca, "Que vele". */
   | Extract<Command, { type: "magia" }>
   /** "Magia y dioses", MD3: proponer una reliquia, pedir sacarla (la carta del aviso). */
@@ -836,6 +838,11 @@ export interface Snapshot {
    */
   guerra3d?: GuerraTres;
   /**
+   * La guerra, parte 2 (solo durante una batalla): nuestras escuadras con su papel, modo, ruta y gente, para los
+   * estandartes y el panel de escuadras (src/client/batalla-ui.ts). Lo arma `Defensa.vistaBatalla()`.
+   */
+  batalla?: BatallaVista;
+  /**
    * Enfermería E5 (src/client/enfermeria-vista.ts, en cada foto mientras haya enfermería): las camas de curar con su
    * mancha y el cuidado de cada colono (acostado, al hombro, arrodillado, venda, tablilla, fiebre). Lo dibujan
    * src/tres/modelos/enfermeria.ts y las partes de la enfermería al final de colono.ts.
@@ -1429,4 +1436,12 @@ export interface TierraVista {
   este: string;
   sur: string;
   pct: number;
+}
+
+/** La guerra, parte 2: lo que la pantalla sabe de la batalla en curso (`Snapshot.batalla`). */
+export interface BatallaVista {
+  id: number;
+  plan: number;
+  esperan: boolean;
+  escuadras: import("./batalla/escuadras").EscuadraVista[];
 }
