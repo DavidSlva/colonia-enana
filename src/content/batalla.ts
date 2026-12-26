@@ -9,9 +9,8 @@ import type { DificultadId } from "./dificultad";
 export const BATALLA = {
   /** Cada cuántos ticks se pega (todo golpe, aliento y ánimo pasa en el pulso). [M] */
   pulso: 10,
-  /** Ticks por casilla: suelta y en fila cerrada. [M] */
+  /** Ticks por casilla. [M] (La fila cerrada más lenta, en la parte 2.) */
   paso: 5,
-  pasoCerrada: 8,
   /**
    * Un golpe por pulso con probabilidad fuerza × 1000 / golpeDiv (por mil). golpeDiv = `FORMULA.golpeCada` × pulsos por
    * hora (5): con todos trabados da los mismos golpes por hora que el lance de antes.
@@ -25,10 +24,6 @@ export const BATALLA = {
   /** Fila cerrada: % de defensa por compañero pegado, hasta `vecinosMax`. [M] */
   vecinoPct: 15,
   vecinosMax: 2,
-  /** La lanza pega desde la segunda fila a este %; la honda, a este % y un pulso sí y otro no. */
-  lanzaLejosPct: 80,
-  hondaPct: 60,
-  hondaAlcance: 7,
   /** Aliento 0..100: baja peleando, sube descansando; pega a (60 + 40 × aliento / 100) %. [M] */
   alientoBaja: 2,
   alientoSube: 3,
@@ -36,8 +31,6 @@ export const BATALLA = {
   cabo: 18,
   vecinoRompe: 14,
   vecinoRompeDist: 14,
-  /** Rodeados: por pulso, hasta 3 golpes de costado × este número / 2. [M] */
-  rodeado: 6,
   /** Sin enemigos a 4 casillas, sube este tanto por pulso (hasta el inicial). */
   respira: 2,
   respiraDist: 4,
@@ -76,7 +69,7 @@ export const BATALLA_DIF: Readonly<Record<DificultadId, BatallaDif>> = {
 };
 
 export const BATALLA_TX = {
-  calmoAguanta: "La puerta aguanta: no pasan.",
-  seRompen: (quien: string) => `${quien} se rompieron y huyeron.`,
+  /** La primera causa del choque: dónde es la batalla. */
+  donde: { campo: "Se pelea en el campo, frente a la boca", boca: "Se pelea al pie de la boca", puerta: "Golpean la puerta de la boca" } as Record<string, string>,
   nuestrosHuyen: "Una de nuestras filas se rompió y corre adentro.",
 } as const;

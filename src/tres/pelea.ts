@@ -177,7 +177,7 @@ export function armarGuion(ch: ChoqueVista, pl: Plantel, tps: number, modo: Modo
     if (ACCION[p.acc].fin) caido.set(p.actor, p.toca);
   };
   // Los golpes reales: quién pega (clave) y quién recibe.
-  type Real = { atk: number; vic: number; arma: ArmaGolpe; grado: "leve" | "grave" | "muerte"; sitio: SitioGolpe };
+  type Real = { atk: number; vic: number; arma: ArmaGolpe; grado: "leve" | "grave" | "muerte"; sitio: SitioGolpe; t?: number };
   const reales: Real[] = [];
   let fantasma = 0;
   const unEnemigo = (ix: number, k: number) => (ix >= 0 ? claveEnemigo(ix) : pl.ellos.length ? claveEnemigo(pl.ellos[k % pl.ellos.length]) : ch.bajasLance ? claveEnemigo(FANTASMA) : null);
@@ -186,11 +186,11 @@ export function armarGuion(ch: ChoqueVista, pl: Plantel, tps: number, modo: Modo
       if (g.a < 0) return;
       const atk = unEnemigo(g.ix, k);
       if (atk === null) return;
-      reales.push({ atk, vic: g.a, arma: g.arma, grado: g.grado, sitio: g.sitio });
+      reales.push({ atk, vic: g.a, arma: g.arma, grado: g.grado, sitio: g.sitio, t: g.t });
     } else {
       const vic = g.grado !== "leve" ? claveEnemigo(FANTASMA + fantasma++) : unEnemigo(g.ix, k);
       if (vic === null || g.deAg < 0) return;
-      reales.push({ atk: g.deAg, vic, arma: g.arma, grado: g.grado, sitio: g.sitio });
+      reales.push({ atk: g.deAg, vic, arma: g.arma, grado: g.grado, sitio: g.sitio, t: g.t });
     }
   });
   if (modo === "fija") {
@@ -228,7 +228,8 @@ export function armarGuion(ch: ChoqueVista, pl: Plantel, tps: number, modo: Modo
   lista.forEach((r, k) => {
     const acc = accionDeArma(r.arma);
     const dur = ticksDe(acc, tps), en = ACCION[acc].en;
-    let toca = T0 + D * (0.15 + (0.7 * (k + 0.5)) / Math.max(1, n));
+    // La guerra, parte 1: el golpe de la batalla de verdad toca en su tick (más lo que tarda en levantar el arma).
+    let toca = r.t !== undefined ? Math.max(T0 + 1, r.t + en * dur) : T0 + D * (0.15 + (0.7 * (k + 0.5)) / Math.max(1, n));
     const tope = T0 + D * 0.92;
     while (toca < tope && !(libre(r.atk, toca - en * dur, toca + (1 - en) * dur) && libre(r.vic, toca, toca + 1))) toca += 1;
     if (toca >= tope) toca = Math.min(tope, T0 + D * (0.15 + (0.7 * (k + 0.5)) / Math.max(1, n)));

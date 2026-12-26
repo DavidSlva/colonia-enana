@@ -330,8 +330,11 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // que cambia reglas): en Clásico, quien tiene poca valentía puede helarse o huir en plena pelea. La semilla 2026 tiene
     // ese choque antes del día 30 (Clásico es el modo por defecto), así que su partida cambia a propósito; las semillas
     // 7 y 31, sin choque, dan lo mismo (y Calmo no cambia: `defensa/miedo.test.ts`).
+    // La guerra, parte 1 (2026-12-26, rama guerra-1; cambio de diseño: el choque es una batalla casilla a casilla, ver
+    // "Guerra, parte 1" en docs/decisiones.md): el choque de la semilla 2026 cambia a propósito (antes 2477947494); las
+    // semillas 7 y 31, sin choque, dan lo mismo.
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [2477947494, 2692421729, 596112395];
+const HASHES_DE_HOY = [3762792176, 2692421729, 596112395];

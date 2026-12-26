@@ -258,6 +258,13 @@ export interface Golpe {
   avisoHoras: number;
   enElActo: boolean;
   secuela: boolean;
+  /**
+   * La guerra, parte 1 (la batalla de verdad): el tick del golpe, el agente nuestro que lo dio (bando 1) y la ranura
+   * de dibujo del de ellos que lo dio (bando 0) o lo recibió (bando 1). Opcionales: el choque por lances no los pone.
+   */
+  t?: number;
+  da?: number;
+  ix?: number;
 }
 
 /** Lo que se llevó el que ganó (lo llena quien maneja el choque: 9b o 9d). */

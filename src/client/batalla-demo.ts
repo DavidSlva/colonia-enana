@@ -1,0 +1,54 @@
+/**
+ * La guerra, parte 1 ("Batalla en casa"), solo con `?demo=batalla&caso=campo|boca|puerta` (sin consola, por enlace):
+ * una partida de demo nueva (no se autoguarda: al recargar sin `?demo` vuelve la tuya) y una hueste de catorce que ya
+ * acampó. `campo`: salimos al paso y la batalla es en el pasto, frente a la boca; `boca`: entran por la escalera abierta
+ * y se pelea en el pie de la boca; `puerta`: la boca cerrada con su barricada, la golpean y, si cede, bajan. Todo pasa
+ * de verdad (el motor de `core/batalla`): la cámara no se mueve sola; «Seguir la pelea» la lleva.
+ */
+import type { Sim } from "../core/sim";
+import { Tile } from "../core/map";
+import { Activity, Tier } from "../core/agents";
+import { defensaOf, FaseHostil } from "../core/defensa";
+import { TICKS_POR_HORA } from "../core/guerra/api";
+
+export function demoBatalla(sim: Sim, caso: string): string {
+  const d = defensaOf(sim);
+  if (!d) return "Sin la defensa no hay batalla.";
+  const m = sim.map;
+  const ag = sim.agents;
+  let a0 = -1;
+  for (let a = 0; a < ag.count && a0 < 0; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && ag.pos[a] < m.w * m.h) a0 = a;
+  if (a0 < 0) return "No hay nadie arriba para la demo.";
+  const x = m.xOf(ag.pos[a0]), y = m.yOf(ag.pos[a0]);
+  if (caso !== "campo" && m.d > 1) {
+    // Una boca con su sala al pie (la de una colonia que ya bajó).
+    const bx = Math.min(m.w - 6, x + 5);
+    for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = bx - 4; xx <= bx + 4; xx++) if (m.inBounds(xx, yy, 1)) m.setTile(m.idx(xx, yy, 1), Tile.Open);
+    m.setTile(m.idx(bx, y, 0), Tile.Stair);
+    m.setTile(m.idx(bx, y, 1), Tile.Stair);
+  }
+  sim.stock.food = Math.max(sim.stock.food, 500);
+  sim.apply({ type: "defensa", act: "armar", on: true });
+  const id = d.llega({ k: "clan", clan: 1 }, -1, 14, { nombre: "los de la demo", razon: "La demo de la batalla", piedra: 10, mineral: 0 });
+  const h = d.hostiles.find((q) => q.id === id);
+  if (!h) return "No llegó nadie.";
+  // Ya acamparon: sin la marcha ni la carta de la postura.
+  h.tCamp = sim.tick;
+  h.tFase = sim.tick - 100 * TICKS_POR_HORA;
+  const priv = d as unknown as { empezar(h: unknown, donde: string): void; cerrarBocas(): void };
+  if (caso === "campo" || !d.bocas().length) {
+    h.fase = FaseHostil.Acampan;
+    h.postura = "salir";
+    priv.empezar(h, "campo");
+    return "Demo: salimos al paso; la batalla es en el campo.";
+  }
+  h.postura = "cerrar";
+  h.fase = FaseHostil.Asedian;
+  if (caso === "puerta") {
+    priv.cerrarBocas();
+    priv.empezar(h, "puerta");
+    return "Demo: golpean la barricada de la boca.";
+  }
+  priv.empezar(h, "boca");
+  return "Demo: bajan por la boca abierta; se pelea al pie de la escalera.";
+}

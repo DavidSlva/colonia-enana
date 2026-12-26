@@ -1020,6 +1020,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       } else if (sim) sim.say(demoSequia(sim, typeof msg.dias === "number" ? msg.dias : undefined, msg.lluvia === true));
       dirty = true;
       break;
+    case "demo_batalla":
+      // La guerra, parte 1: una partida de demo nueva con la batalla ya empezada; no se autoguarda.
+      scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
+      sinAutoguardar = true;
+      if (sim) sim.say(demoBatalla(sim, typeof msg.caso === "string" ? msg.caso : "campo"));
+      dirty = true;
+      break;
     case "demo_caida":
       if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
       if (sim) {
@@ -2587,3 +2594,4 @@ import { industriaFoto, industriaTarjeta, industriaOlvidar } from "./industria-v
 import { demoIndustria } from "./industria-demo";
 import { sequiaOf } from "../core/sequia";
 import { demoSequia, demoSequiaCaso } from "./sequia-demo";
+import { demoBatalla } from "./batalla-demo";

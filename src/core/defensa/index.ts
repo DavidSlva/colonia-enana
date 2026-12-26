@@ -88,6 +88,7 @@ import {
   type Postura,
   type TrampaEnFrente,
   registrarDefensa,
+  modValido,
   tramoDeGanas,
   type HuesteALaPuerta,
 } from "../guerra/api";
@@ -1115,9 +1116,16 @@ export class Defensa {
     const b = nuevaBatalla(h.id * 4096 + h.choques, sim.tick, plan, m, centro, meta, h.camp, donde === "puerta" ? boca : -1);
     const lug = this.lugarBoca(donde === "campo" ? -1 : boca, c ? c.hp : 0, donde === "campo" ? 0 : 1, false);
     b.muroPct = donde === "campo" ? 100 : FORMULA.muroPct[lug.muro] + (lug.altura ? FORMULA.alturaPct : 0);
-    // Fuerza por los modificadores (la honda ya no: los honderos pegan en la batalla misma).
+    // Fuerza por los modificadores, como en `lance` (la honda también: tirar desde lejos llega en la parte 2), y sus causas.
     const pct = [100, 100];
-    for (const md of cv.mods) if (!md.causa.includes("con honda")) pct[md.bando] += md.fuerzaPct | 0;
+    if (BATALLA_TX.donde[donde]) cv.causas.push(BATALLA_TX.donde[donde]);
+    for (const md of cv.mods) {
+      if (!modValido(md)) continue;
+      pct[md.bando] += md.fuerzaPct | 0;
+      cv.causas.push(md.causa);
+    }
+    if (lug.muro > 0) cv.causas.push(lug.muro === 2 ? "Muro con almenas" : "Muro");
+    if (lug.altura) cv.causas.push("Pelean desde lo alto");
     const fz = (f: number, lado: 0 | 1) => Math.max(1, Math.floor((f * Math.max(0, pct[lado])) / 100));
     // Los nuestros: los puestos alrededor del frente (en el campo) o al pie de la boca.
     const pf = pathfinderOf(sim);
@@ -1176,6 +1184,7 @@ export class Defensa {
     b.reserva = n - activos;
     cv.bat = b;
     cv.dr = dr;
+    cv.max = Math.ceil(BATALLA.topeTicks / HORA); // el cartel dice "lance n de max": la batalla dura hasta su tope
     // La puerta suma lo que le dé la magia (una vez).
     if (c) for (const md of cv.mods) if (md.bando === 0 && md.puerta) c.hp = Math.max(1, c.hp + md.puerta);
     // Los golpes de los modificadores (magia, criaturas) caen al empezar, con la herida de siempre.
@@ -1200,7 +1209,7 @@ export class Defensa {
     for (const t of ts) {
       quita += t.recordada ? Math.floor(t.fuerza / FORMULA.trampaRecordadaDiv) : t.fuerza;
       this.saltar(h, cv, t);
-      if (cv.lance === 1) cv.causas.push(t.causa);
+      if (cv.lance === 1) cv.causas.push(t.recordada ? `${t.causa} (la conocían y la rodearon)` : t.causa); // el texto de `lance` (formula.ts)
     }
     b.deb = total > 0 ? Math.min(1000, Math.floor((quita * 1000) / total)) : 0;
     b.debHasta = this.sim.tick + BATALLA.trampaTicks;
@@ -1281,7 +1290,10 @@ export class Defensa {
     for (const g of r.golpes) {
       const v = g.v, u = g.u;
       const de = b.lado[u] === 0 ? this.causaNuestra(b.la[u]) : (h.grupo.nombrados.find((l) => l.agente === b.la[u] && b.la[u] >= 0)?.causa ?? h.grupo.causa ?? "uno de ellos");
-      this.golpeBatalla(h, cv, { lance: cv.lance, bando: b.lado[v] as 0 | 1, a: b.lado[v] === 0 ? b.la[v] : -1, persona: b.lp[v], grado: g.grado, de, avisoHoras: g.avisoHoras, enElActo: g.enElActo, secuela: g.secuela }, v);
+      const ix = b.lado[u] === 1 ? b.ix[u] : b.ix[v];
+      const gl: Golpe = { lance: cv.lance, bando: b.lado[v] as 0 | 1, a: b.lado[v] === 0 ? b.la[v] : -1, persona: b.lp[v], grado: g.grado, de, avisoHoras: g.avisoHoras, enElActo: g.enElActo, secuela: g.secuela, t: tick, ix };
+      if (b.lado[u] === 0 && b.ag[u] >= 0) gl.da = b.ag[u];
+      this.golpeBatalla(h, cv, gl, v);
     }
     // La puerta.
     const cer = b.plan === Plan.Puerta ? this.cerradas.find((c) => c.pos === b.puerta) : undefined;
