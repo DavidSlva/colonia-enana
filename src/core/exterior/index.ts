@@ -56,6 +56,7 @@ import {
   huyenDe,
   type Causa,
 } from "../../content/exterior";
+import { VECINOS } from "../../content/sequia";
 
 export const EXTERIOR_BLOB = "exterior";
 const FORMAT = 1;
@@ -200,6 +201,24 @@ export interface Oferta {
  * Gancho con la historia previa (fase 8a, contrato `HistoriaPrevia` en src/core/historia/): los rencores antiguos entre
  * clanes y contra nuestro pueblo. Hasta que exista, solo cuentan los que deja una guerra jugada y los agravios del comercio.
  */
+/** Sequías, parte 3: lo que la colonia hizo con el pedido o la gente de un clan seco. */
+export type TratoSequia = "dar" | "negar" | "recibir" | "rechazar";
+
+/**
+ * Sequías, parte 3 (src/core/sequia/vecinos.ts): mientras dura la sequía de la colonia, los clanes de cerca pueden
+ * perder la cosecha (`pct` % por estación; 0 sin sequía, y entonces no se tira nada: la partida no cambia). Lo hecho
+ * con sus pedidos y su gente se recuerda (`trato`). No se guarda: lo pone `enlazarSequia`.
+ */
+export interface SequiaExteriorHook {
+  pct(c: number): number;
+  causa(): string;
+  hambre(c: number): void;
+  trato(c: number, accion: TratoSequia, n?: number): void;
+}
+/** Comida que pide un clan seco y la confianza desde la que la pide (más baja que la de un pedido de siempre). */
+export const SEQUIA_AYUDA_COMIDA = 15;
+export const SEQUIA_AYUDA_CONFIANZA = 0;
+
 export interface RencoresHook {
   entre(a: number, b: number): { p: number; cx: string } | null;
   contraNosotros(c: number): { p: number; cx: string } | null;
@@ -238,6 +257,8 @@ export class Exterior {
    * se hizo cargo) y "Darles lo que piden" se le cuenta (`dar`). No se guarda: lo pone `installGuerra`.
    */
   huesteHook: { gate(c: number): boolean; negar(q: Hueste): boolean; dar?(q: Hueste): void } | null = null;
+  /** Sequías, parte 3: la región también se seca (sin guardar; lo pone `enlazarSequia`). */
+  sequiaHook: SequiaExteriorHook | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -390,10 +411,28 @@ export class Exterior {
         const n = this.matar(A.id, 0, 10) + this.matar(A.id, 2, 15);
         this.ofrecer(this.nuevoHecho(Clase.Hambruna, A.id, -1, n, "invierno", CAUSA.invierno(bioma)));
         nuevos++;
+      } else {
+        // Sequías, parte 3: la sequía de la colonia les secó la cosecha (solo se tira mientras dura: pct 0 sin ella).
+        const ps = this.sequiaHook?.pct(A.id) ?? 0;
+        if (ps > 0 && roll(ps)) {
+          this.hambreDeSequia(A.id);
+          nuevos++;
+        }
       }
     }
     this.diosesDeClanes();
     this.planearHueste();
+  }
+
+  /** Sequías, parte 3: al clan `c` se le secó la cosecha (hambruna con la causa "sequia"): baja su gente y pide. */
+  hambreDeSequia(c: number): HechoFuera | null {
+    const hk = this.sequiaHook;
+    if (!hk || !this.vivo(c)) return null;
+    const n = this.matar(c, 0, 8) + this.matar(c, 2, 12);
+    const g = this.nuevoHecho(Clase.Hambruna, c, -1, n, "sequia", hk.causa());
+    hk.hambre(c);
+    this.ofrecer(g);
+    return g;
   }
 
   // ------------------------------------------------------------------ MD6: los dioses de los clanes
@@ -826,6 +865,13 @@ export class Exterior {
     const d = this.w.distance(cl);
     const rel = this.w.relation[quien];
     const llega = this.sim.tick + Math.max(1, d) * TICKS_PER_DAY;
+    if (h.cz === "sequia") {
+      // Sequías, parte 3: piden comida (también los que no son tan amigos) y su gente viene adonde hay comida.
+      if (d <= 12 && rel >= SEQUIA_AYUDA_CONFIANZA) this.ofertas.push({ k: 1, h: h.id, c: quien, n: SEQUIA_AYUDA_COMIDA, desde: llega, card: -1 });
+      if (d <= REFUGIO_DIST && rel >= -20 && this.adultos(quien) >= 8)
+        this.ofertas.push({ k: 0, h: h.id, c: quien, n: 2 + this.rng.int(2), desde: llega + 2 * TICKS_PER_DAY, card: -1 });
+      return;
+    }
     if ((h.k === Clase.Guerra || h.k === Clase.Hambruna) && d <= REFUGIO_DIST && rel >= -20 && this.adultos(quien) >= 8)
       this.ofertas.push({ k: 0, h: h.id, c: quien, n: 2 + this.rng.int(2), desde: llega, card: -1 });
     else if (d <= 12 && rel >= AYUDA_CONFIANZA) this.ofertas.push({ k: 1, h: h.id, c: quien, n: AYUDA_COMIDA, desde: llega, card: -1 });
@@ -849,16 +895,18 @@ export class Exterior {
         if (ev?.director.famine() || ev?.ctx.hooks.winterShort?.(true)) continue;
         // El primer año la colonia es nueva y nadie la conoce: los que huyen siguen de largo (y el crecimiento del
         // primer año queda como antes: "la colonia crece en el primer año", sin explotar).
-        if (sim.tick < this.refugioDesde) continue;
+        // (Los de una sequía no: las sequías llegan desde el tercer año, y así la demo y las pruebas no tocan este campo.)
+        if (sim.tick < this.refugioDesde && h.cz !== "sequia") continue;
         if (!this.puedeCarta(false)) continue;
         const de = huyenDe(h.k, this.nombre(h.a));
+        const seca = h.cz === "sequia";
         this.saber(h.id, Portador.Huyen, o.c, 85);
         o.card = sim.addCard({
-          title: corto(REFUGIO.titulo(clan), 32),
-          text: corto(REFUGIO.texto(o.n, clan, de), 230),
+          title: corto(seca ? VECINOS.refugioTitulo(clan) : REFUGIO.titulo(clan), 32),
+          text: corto(seca ? VECINOS.refugioTexto(o.n, clan) : REFUGIO.texto(o.n, clan, de), 260),
           options: [REFUGIO.recibir, REFUGIO.seguir],
           gravity: "buena",
-          cause: corto(REFUGIO.causa(de, h.k === Clase.Guerra ? h.cx : ""), 120),
+          cause: corto(seca ? VECINOS.refugioCausa : REFUGIO.causa(de, h.k === Clase.Guerra ? h.cx : ""), 120),
           source: "exterior:refugio",
           auto: 0,
         });
@@ -866,12 +914,16 @@ export class Exterior {
       } else {
         if (sim.stock.food < pop * AYUDA_RESERVA_DIAS + o.n) continue;
         if (!this.puedeCarta(false)) continue;
+        const seca = h.cz === "sequia";
+        const rel = relacionLabel(this.w.relation[o.c]).toLowerCase();
         o.card = sim.addCard({
-          title: corto(AYUDA.titulo(clan), 32),
-          text: corto(AYUDA.texto(clan, pedidoDe(h.k, this.nombre(h.k === Clase.Guerra ? (h.a === o.c ? h.b : h.a) : -1)), o.n, Math.floor(sim.stock.food) - o.n), 230),
+          title: corto(seca ? VECINOS.ayudaTitulo(clan) : AYUDA.titulo(clan), 32),
+          text: seca
+            ? corto(VECINOS.ayudaTexto(clan, o.n, Math.floor(sim.stock.food) - o.n), 260)
+            : corto(AYUDA.texto(clan, pedidoDe(h.k, this.nombre(h.k === Clase.Guerra ? (h.a === o.c ? h.b : h.a) : -1)), o.n, Math.floor(sim.stock.food) - o.n), 230),
           options: [AYUDA.no, AYUDA.si(o.n)],
           gravity: "neutra",
-          cause: corto(AYUDA.causa(relacionLabel(this.w.relation[o.c]).toLowerCase()), 120),
+          cause: corto(seca ? VECINOS.ayudaCausa(rel) : AYUDA.causa(rel), 120),
           source: "exterior:ayuda",
           auto: 0,
         });
@@ -888,9 +940,11 @@ export class Exterior {
     o.card = -2;
     this.ofertas = this.ofertas.filter((x) => x !== o);
     this.version++;
+    const seca = h?.cz === "sequia" ? this.sequiaHook : null;
     if (o.k === 0) {
       if (option !== 0) {
-        sim.say(REFUGIO.siguen(clan));
+        if (seca) seca.trato(o.c, "rechazar", o.n);
+        else sim.say(REFUGIO.siguen(clan));
         return;
       }
       const ev = eventsOf(sim);
@@ -911,6 +965,11 @@ export class Exterior {
       }
       this.llegadaHook?.(llegan, o.c); // enfermería E4: los de un clan con peste pueden traer la tos
       this.w.relate(o.c, 8);
+      if (seca) {
+        seca.trato(o.c, "recibir", n);
+        ev?.ctx.metrics.refresh(true);
+        return;
+      }
       const de = h ? huyenDe(h.k, this.nombre(h.a)) : "";
       const line = REFUGIO.cronica(n, clan, de);
       sim.say(line);
@@ -919,6 +978,7 @@ export class Exterior {
       return;
     }
     if (option !== 1 || sim.stock.food < o.n) {
+      if (seca && option !== 1) return seca.trato(o.c, "negar");
       this.w.relate(o.c, -4);
       sim.say(AYUDA.negado(clan));
       return;
@@ -930,6 +990,7 @@ export class Exterior {
       co.fav[o.c] += o.n;
       co.version++;
     }
+    if (seca) return seca.trato(o.c, "dar");
     sim.say(AYUDA.dado(clan));
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "exterior:ayuda", x: AYUDA.cronica(clan) });
   }

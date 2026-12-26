@@ -82,7 +82,7 @@ import { installCommands, syncAgents, readPriorities, taskLabel, serialize, rest
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
 import { installComercio } from "../comercio";
-import { installSequia } from "../sequia";
+import { installSequia, enlazarSequia } from "../sequia";
 import { People } from "../people";
 import { Activity } from "../agents";
 import { friendlyLoadError } from "../save";
@@ -527,6 +527,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false) installHistoria(sim);
   // Fase 8 (src/core/exterior): lo que pasa fuera, los rumores, las huestes y la dificultad (bloque "exterior").
   if (opts.world !== false && opts.exterior !== false) installExterior(sim, opts.dificultad);
+  // Sequías, parte 3: la región también se seca (los vecinos pierden la cosecha, piden, la cambian cara, y no llegan
+  // los que venían por gusto). Después del mundo exterior y del comercio.
+  enlazarSequia(sim);
   // Enfermería E1 (src/core/enfermeria): atender y llevar, el rincón y la cama de curar, la atención en los dos momentos
   // de las heridas, el triage y la ficha de salud (bloque "enfermeria", solo desde la primera herida). Después de obras,
   // vista, plano y eventos; antes de la guerra (que le pide el desenlace) y del estado vivo (sus trabajos).
