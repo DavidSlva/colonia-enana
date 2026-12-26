@@ -186,6 +186,50 @@ export const VECINOS = {
   cronicaRechazar: (clan: string, varios: boolean) => `${varios ? "Unos" : "Uno"} de los ${clan} ${varios ? "pidieron" : "pidió"} refugio de la sequía y no ${varios ? "los" : "lo"} recibimos.`,
 };
 
+/**
+ * Sequías, parte 4: "El vecino con hambre" (src/core/sequia/vecinos.ts y la hueste del mundo exterior). Un clan al que
+ * la sequía le secó los campos y que además nos guarda rencor (negarle comida cuenta) viene a llevarse la despensa.
+ */
+export const ASALTO = {
+  /** La causa de la hueste (el hecho de fuera y el "¿Por qué?"), dicha como verdad. */
+  causaNegada: "pasan hambre y les negamos comida",
+  causaRencor: "pasan hambre y nos guardan rencor",
+  causaBelicosos: "pasan hambre y su gente vive de pelear",
+  /** La carta del aviso (32 letras como mucho). */
+  avisoTitulo: (negada: boolean) => (negada ? "Pasan hambre; les negamos comida" : "Vienen por nuestra comida"),
+  avisoTexto: (clan: string, n: number, dias: number, comida: number) =>
+    `Los ${clan} no tienen qué comer desde que se les secaron los campos. Unos ${n} vienen hacia aquí; llegarían en unos ${dias} días ` +
+    `a llevarse ${comida} 🍄 de la despensa. Se les puede mandar comida al camino o esperarlos.`,
+  avisoCausa: (causa: string, portador: string) => `${cap(causa)}. Lo trajeron ${portador}.`,
+  regalo: (comida: number) => `Mandarles ${comida} 🍄 al camino`,
+  regaloHecho: (clan: string) => `Les mandamos comida al camino y los ${clan} se volvieron a su tierra.`,
+  regaloNoAlcanza: (clan: string) => `No había comida para mandarles: los ${clan} siguen su marcha.`,
+  llegaTitulo: "Vienen por la despensa",
+  llegaTexto: (clan: string, n: number, comida: number) =>
+    `Unos ${n} de los ${clan}, flacos y con las armas en la mano, acampan junto a la colonia. Piden ${comida} 🍄. Si no se les da, vendrán a buscarla.`,
+  llegaCausa: (causa: string) => `${cap(causa)}.`,
+  dar: (comida: number) => `Darles ${comida} 🍄`,
+  dado: (clan: string, comida: number) => `Les dimos ${comida} 🍄 a los ${clan} y levantaron el campo.`,
+  saqueo: (clan: string, comida: number) => `Los ${clan} se llevaron por la fuerza ${comida} 🍄 de la despensa.`,
+  /** Lo que pide el enviado de una guerra que encendió el hambre. */
+  pideEnviado: (comida: number) => `${comida} 🍄 de nuestra despensa`,
+  /** Las partes de las ganas de guerra (el "¿Por qué?") y lo que las bajaría. */
+  parteNegada: "Pasan hambre y les negamos comida",
+  parteHambre: "Pasan hambre y saben que tenemos comida",
+  bajaria: "Lo bajaría mandarles comida mientras dure su hambre.",
+  /** La crónica, en el hilo de la sequía: en pasado y sin cifras. */
+  cronicaViene: (clan: string, negada: boolean) =>
+    negada ? `Los ${clan}, con hambre y sin la comida que les negamos, salieron a buscarla a nuestra despensa.` : `Los ${clan}, con hambre, salieron a buscar nuestra comida.`,
+  cronicaRegalo: (clan: string) => `Les mandamos comida al camino a los ${clan} y se volvieron.`,
+  cronicaDado: (clan: string) => `Los ${clan} acamparon a la puerta y les dimos de la despensa.`,
+  cronicaSaqueo: (clan: string) => `Los ${clan} se llevaron por la fuerza comida de la despensa.`,
+  cronicaCerrado: (clan: string) => `Los ${clan} vinieron por la despensa y no se la abrimos.`,
+  /** El rencor que deja en la colonia (8c: lo que se llevaron). */
+  rencorSaqueo: (anio: number) => `se llevaron nuestra comida en el año ${anio}`,
+  cronicaDeshecha: (clan: string) => `Los ${clan} venían por la despensa, pero el hambre los deshizo en el camino.`,
+  cronicaGuerra: (clan: string) => `El hambre de los ${clan} encendió el pleito que nos tenían.`,
+};
+
 function cap(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }

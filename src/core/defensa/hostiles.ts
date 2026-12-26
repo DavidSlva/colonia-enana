@@ -44,6 +44,8 @@ export interface Hostil {
   /** Lo que piden para irse (piedra y mineral, como la hueste de la 8c); 0 y 0: nada (venganza o bestia). */
   piedra: number;
   mineral: number;
+  /** Sequías, parte 4: comida que piden (la hueste del hambre; sin el campo, nada). */
+  pideComida?: number;
   /** El grupo con su fuerza (cabezas, fuerza total, aguante inicial, jefe con nombre). */
   grupo: GrupoResumido;
   /** Comida que les queda, en horas. */

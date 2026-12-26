@@ -31,7 +31,8 @@ import { TICKS_PER_DAY, TICKS_PER_SEASON, TICKS_PER_YEAR } from "../calendar";
 import { HechoTipo } from "../cronica/api";
 import { worldOf, type WorldModule } from "../world";
 import { comercioOf, SOCIAL } from "../comercio";
-import { exteriorOf, type Exterior, type Hueste } from "../exterior";
+import { exteriorOf, ASALTO_COMIDA, type Exterior, type Hueste } from "../exterior";
+import { ASALTO } from "../../content/sequia";
 import { Clase, type Causa } from "../../content/exterior";
 import { eventsOf } from "../events";
 import { addMoodThought } from "../events/effects";
@@ -63,7 +64,7 @@ import {
   type Razon,
   type TramoGanas,
 } from "./api";
-import { partesDe, metaDe, paso, tramoAnunciado, tresMayores, razonDe, bajaria, vistaDe, type EntornoClan, type Parte } from "./ganas";
+import { partesDe, metaDe, paso, tramoAnunciado, tresMayores, razonDe, razonDeHambre, bajaria, vistaDe, type EntornoClan, type Parte } from "./ganas";
 import { armarTerminos, lineas, quienGana, rindeCompra, pesoDeChoque, caidos, PESO, ERA_MATRIMONIO, CONFIANZA_MATRIMONIO, PRENDA_ANIOS } from "./paz";
 import {
   GANAS,
@@ -95,7 +96,13 @@ const corto = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, m
 const anioDe = (t: number) => Math.floor(t / TICKS_PER_YEAR) + 1;
 
 /** Lo que pide un enviado. */
-export type Pide = { k: "pagar"; piedra: number; mineral: number } | { k: "tributo"; piedra: number; mineral: number; anios: number } | { k: "prenda" } | { k: "sangre" };
+export type Pide =
+  | { k: "pagar"; piedra: number; mineral: number }
+  | { k: "tributo"; piedra: number; mineral: number; anios: number }
+  | { k: "prenda" }
+  | { k: "sangre" }
+  /** Sequías, parte 4: la guerra que encendió el hambre pide comida. */
+  | { k: "comida"; comida: number };
 
 /** Por clan: las ganas y por dónde va la escalada. */
 export interface Escalada {
@@ -203,7 +210,7 @@ export function choqueSinDefensa(ex: Exterior, q: Hueste): { res: ChoqueResultad
       golpes: [],
       cede: "nosotros",
       lances: 0,
-      botin: { bienes: { ...(r.piedra > 0 ? { piedra: r.piedra } : {}), ...(r.mineral > 0 ? { mineral: r.mineral } : {}) }, cautivos: [] },
+      botin: { bienes: { ...(r.piedra > 0 ? { piedra: r.piedra } : {}), ...(r.mineral > 0 ? { mineral: r.mineral } : {}), ...(r.comida > 0 ? { comida: r.comida } : {}) }, cautivos: [] },
       aguante: [0, 0],
       puerta: 0,
       causas: [CHOQUE.sinDefensa],
@@ -495,6 +502,8 @@ export class Relaciones {
       ajena: ajena ? this.nombre(ajena.a === c ? ajena.b : ajena.a) : null,
       compra: e?.compra ?? 0,
       raras: partesRaras(sim, c),
+      // Sequías, parte 4: el hambre de ellos (sin sequía, null y no suma nada).
+      hambreSuya: this.ex.sequiaHook?.hambreDe?.(c) ?? null,
     };
   }
 
@@ -615,6 +624,7 @@ export class Relaciones {
   private pideDe(c: number, r: Razon): Pide {
     const n = Math.max(4, Math.min(40, idiv(this.w.pop[c * 3 + 1] * 12, 100)));
     if (r.k === "venganza") return { k: "sangre" };
+    if (razonDeHambre(r)) return { k: "comida", comida: n * ASALTO_COMIDA };
     if (r.k === "codicia") return { k: "tributo", piedra: n * 2, mineral: n, anios: 1 };
     if (r.k === "rencor" && this.prendaPosible() >= 0) return { k: "prenda" };
     return { k: "pagar", piedra: n * 3 + r.peso * 2, mineral: n + r.peso };
@@ -624,6 +634,7 @@ export class Relaciones {
     if (p.k === "pagar") return ENVIADO.pidePagar(bienesTexto(p.piedra, p.mineral));
     if (p.k === "tributo") return ENVIADO.pideTributo(bienesTexto(p.piedra, p.mineral), p.anios);
     if (p.k === "prenda") return ENVIADO.pidePrenda;
+    if (p.k === "comida") return ENVIADO.pidePagar(ASALTO.pideEnviado(p.comida));
     return ENVIADO.pideSangre;
   }
 
@@ -694,6 +705,20 @@ export class Relaciones {
     this.version++;
     if (option === 0) {
       const p = v.pide;
+      if (p.k === "comida") {
+        // Sequías, parte 4: les damos la comida que piden (o la que hay, que pesa como "otra cosa").
+        if (st.food >= p.comida) {
+          st.food -= p.comida;
+          this.repara(v.c, e, 40);
+          sim.say(ENVIADO.dado(c));
+          this.ex.sequiaHook?.asaltoHecho?.(v.c, "dado");
+          return;
+        }
+        const dc = Math.max(0, Math.floor(st.food));
+        st.food -= dc;
+        sim.say(ENVIADO.noAlcanza(c));
+        return this.probarOtra(v, e, idiv(dc * 100, Math.max(1, p.comida)));
+      }
       if (p.k === "pagar" || p.k === "tributo") {
         const tp = p.k === "tributo" ? p.piedra : p.piedra;
         const tm = p.mineral;
@@ -772,7 +797,7 @@ export class Relaciones {
   /** El clan declara la guerra con la razón dicha (regla 2) y su hueste se pone en marcha. */
   declarar(c: number, razon: Razon, sinEnviado: boolean, partes?: Parte[]): GuerraEst {
     const sim = this.sim;
-    const objetivo: Objetivo = razon.k === "codicia" ? "tomar" : razon.k === "agravio" || razon.k === "fe" ? "cobrar" : "escarmentar";
+    const objetivo: Objetivo = razonDeHambre(razon) ? "cobrar" : razon.k === "codicia" ? "tomar" : razon.k === "agravio" || razon.k === "fe" ? "cobrar" : "escarmentar";
     const g = this.abrir(c, razon, objetivo, false, sinEnviado);
     const nombre = this.nombre(c);
     this.carta({
@@ -786,16 +811,21 @@ export class Relaciones {
     }, g, false);
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: "guerra:declara", x: DECLARA.cronica(nombre, razon.frase) });
     this.lanzar(g);
-    this.alDeclarar?.(g, partes ?? this.partesDe(c));
+    const ps = partes ?? this.partesDe(c);
+    // Sequías, parte 4: el hambre de ellos encendió este pleito (una línea en el hilo de la sequía).
+    if (ps.some((p) => p.k === "hambre")) this.ex.sequiaHook?.asaltoHecho?.(c, "guerra");
+    this.alDeclarar?.(g, ps);
     return g;
   }
 
   /** La hueste de la guerra: sale para que el primer golpe llegue al menos `avisoDias` después de "afilan hachas". */
   private lanzar(g: GuerraEst): boolean {
-    const cz: Causa = g.razon.k === "agravio" ? "agravio" : g.razon.k === "codicia" ? "codicia" : "rencor";
+    const hambre = razonDeHambre(g.razon);
+    const cz: Causa = hambre ? "hambre" : g.razon.k === "agravio" ? "agravio" : g.razon.k === "codicia" ? "codicia" : "rencor";
     const sale = g.sinEnviado ? this.sim.tick : g.af + this.gd.avisoDias * DIA;
     const q = this.ex.lanzarHueste(g.c, cz, g.razon.frase, sale);
     if (!q) return false;
+    if (hambre && g.razon.frase === ASALTO.parteNegada) q.neg = 1;
     g.hueste = this.sim.tick;
     return true;
   }
@@ -1213,6 +1243,19 @@ export class Relaciones {
   negar(q: Hueste): boolean {
     const sim = this.sim;
     let g = this.guerraCon(q.c);
+    if (!g && q.comida) {
+      // Sequías, parte 4: la hueste del hambre viene por la despensa, no a una guerra: el choque sin abrir guerra.
+      const d = defensaDe(sim);
+      const h = this.ex.hechos.find((x) => x.id === q.h);
+      if (d && d.hueste({ guerra: -1, clan: q.c, n: q.n, pide: { comida: q.comida }, razon: h?.cx ?? "" })) {
+        this.ex.sequiaHook?.asaltoHecho?.(q.c, "cerrado");
+        return true;
+      }
+      const r = choqueSinDefensa(this.ex, q);
+      sim.say(r.linea);
+      this.ex.sequiaHook?.asaltoHecho?.(q.c, "saqueo");
+      return true;
+    }
     if (!g) {
       // Solo pasa con una hueste forzada (demo y pruebas de la 8c) o de antes de la fase 9: la razón es la de su hecho.
       const h = this.ex.hechos.find((x) => x.id === q.h);
@@ -1221,7 +1264,7 @@ export class Relaciones {
       g.hueste = sim.tick;
     }
     const d = defensaDe(sim);
-    if (d && d.hueste({ guerra: g.id, clan: q.c, n: q.n, pide: { piedra: q.piedra, mineral: q.mineral }, razon: g.razon.frase })) return true;
+    if (d && d.hueste({ guerra: g.id, clan: q.c, n: q.n, pide: q.comida ? { comida: q.comida } : { piedra: q.piedra, mineral: q.mineral }, razon: g.razon.frase })) return true;
     const r = choqueSinDefensa(this.ex, q);
     sim.say(r.linea);
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: "exterior:hueste:saqueo", x: r.linea });

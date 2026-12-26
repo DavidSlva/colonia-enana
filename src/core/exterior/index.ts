@@ -56,12 +56,14 @@ import {
   huyenDe,
   type Causa,
 } from "../../content/exterior";
-import { VECINOS } from "../../content/sequia";
+import { VECINOS, ASALTO } from "../../content/sequia";
 
 export const EXTERIOR_BLOB = "exterior";
 const FORMAT = 1;
 /** MD6: el bloque con lo de los dioses de los clanes (lo que hizo cada uno y cuándo); sin ellos se escribe el 1 de siempre. */
 const FORMAT_DIOSES = 2;
+/** Sequías, parte 4: con una hueste del hambre (dos campos más: la comida que pide y si les negamos comida); lee el 1 y el 2. */
+const FORMAT_ASALTO = 3;
 const PERIOD = TICKS_PER_DAY;
 /** Corre a otra hora que el mundo (613) y las caravanas (611). */
 const OFFSET = TICKS_PER_DAY - 607;
@@ -170,6 +172,9 @@ export interface Hueste {
   n: number;
   piedra: number;
   mineral: number;
+  /** Sequías, parte 4: comida que piden (la hueste del hambre; sin el campo, nada) y si les negamos comida (1). */
+  comida?: number;
+  neg?: 1;
   /** 0 se junta, 1 marcha, 2 a la vista, 3 acampa, 4 se fue. */
   e: number;
   x: number;
@@ -214,10 +219,22 @@ export interface SequiaExteriorHook {
   causa(): string;
   hambre(c: number): void;
   trato(c: number, accion: TratoSequia, n?: number): void;
+  /** Parte 4: ¿puede venir el clan por la despensa? (peso 0..100 de su rencor, si les negamos comida y la causa) */
+  asalto?(c: number): { peso: number; negada: boolean; causa: string } | null;
+  /** Parte 4: el clan pasa hambre por la sequía (para las ganas de guerra) y cuánto pesa que le negamos comida. */
+  hambreDe?(c: number): { negada: number } | null;
+  /** Parte 4: lo que pasó con la hueste del hambre (una línea en el hilo de la sequía). */
+  asaltoHecho?(c: number, que: AsaltoQue, negada?: boolean): void;
 }
+/** Lo que pasa con la hueste del hambre (parte 4). */
+export type AsaltoQue = "viene" | "regalo" | "dado" | "saqueo" | "cerrado" | "deshecha" | "guerra";
 /** Comida que pide un clan seco y la confianza desde la que la pide (más baja que la de un pedido de siempre). */
 export const SEQUIA_AYUDA_COMIDA = 15;
 export const SEQUIA_AYUDA_CONFIANZA = 0;
+/** Sequías, parte 4: % por estación de que un clan con hambre y rencor salga por la despensa (× el peso de su rencor, × huestePct). */
+export const ASALTO_PCT = 40;
+/** Sequías, parte 4: comida que pide cada cabeza de la hueste del hambre. */
+export const ASALTO_COMIDA = 3;
 
 export interface RencoresHook {
   entre(a: number, b: number): { p: number; cx: string } | null;
@@ -422,6 +439,7 @@ export class Exterior {
     }
     this.diosesDeClanes();
     this.planearHueste();
+    this.planearAsalto();
   }
 
   /** Sequías, parte 3: al clan `c` se le secó la cosecha (hambruna con la causa "sequia"): baja su gente y pide. */
@@ -533,6 +551,36 @@ export class Exterior {
     return this.crearHueste(m, sim.tick + JUNTA_DIAS * TICKS_PER_DAY);
   }
 
+  /**
+   * Sequías, parte 4: una vez por estación, ¿un clan con hambre por la sequía y rencor (negarle comida cuenta; en
+   * Desquiciado basta belicoso) sale a llevarse la despensa? Sin candidatos no se tira nada (sin sequía, la partida no
+   * cambia). `forzar` (pruebas y demo) salta la tirada, nunca el motivo ni lo que el director deja.
+   */
+  planearAsalto(forzar = false): Hueste | null {
+    const hk = this.sequiaHook;
+    const sim = this.sim;
+    if (!hk?.asalto || this.huestes.some((h) => h.e < 4) || sim.agents.alive === 0) return null;
+    const cands: { c: number; peso: number; negada: boolean; causa: string }[] = [];
+    for (const cl of this.w.world.clans) {
+      if (!this.vivo(cl.id) || this.adultos(cl.id) < 8 || this.w.distance(cl) > HUESTE_DIST) continue;
+      const a = hk.asalto(cl.id);
+      if (a) cands.push({ c: cl.id, ...a });
+    }
+    if (!cands.length || !this.directorDeja()) return null;
+    const m = cands.length === 1 ? cands[0] : cands[this.rng.int(cands.length)];
+    if (!forzar && this.rng.int(100) >= idiv(idiv(ASALTO_PCT * m.peso, 100) * this.dif.huestePct, 100)) return null;
+    return this.lanzarAsalto(m.c, m);
+  }
+
+  /** Sequías, parte 4: la hueste del hambre del clan `c` se junta y sale (pide comida). Null si ya hay una hueste en marcha. */
+  lanzarAsalto(c: number, a: { negada: boolean; causa: string }): Hueste | null {
+    if (this.huestes.some((h) => h.e < 4) || !this.vivo(c)) return null;
+    const q = this.crearHueste({ c, cz: "hambre", cx: a.causa }, this.sim.tick + JUNTA_DIAS * TICKS_PER_DAY);
+    if (a.negada) q.neg = 1;
+    this.sequiaHook?.asaltoHecho?.(c, "viene", a.negada);
+    return q;
+  }
+
   private crearHueste(m: { c: number; cz: Causa; cx: string }, sale: number): Hueste {
     const sim = this.sim;
     const ev = eventsOf(sim);
@@ -547,8 +595,9 @@ export class Exterior {
       sale,
       v: this.dif.diasPorCelda,
       n,
-      piedra: n * 3,
-      mineral: m.cz === "codicia" ? n * 2 : n,
+      piedra: m.cz === "hambre" ? 0 : n * 3,
+      mineral: m.cz === "hambre" ? 0 : m.cz === "codicia" ? n * 2 : n,
+      ...(m.cz === "hambre" ? { comida: n * ASALTO_COMIDA } : {}),
       e: 0,
       x: cl.x,
       y: cl.y,
@@ -592,6 +641,7 @@ export class Exterior {
         q.e = 4;
         if (hecho) hecho.fin = sim.tick;
         if (q.aviso >= 0) sim.say(HUESTE.deshecha(this.nombre(q.c)));
+        if (q.comida) this.sequiaHook?.asaltoHecho?.(q.c, "deshecha");
         this.version++;
         continue;
       }
@@ -626,6 +676,21 @@ export class Exterior {
     const clan = this.nombre(q.c);
     const piedra = q.piedra >> 1;
     const mineral = q.mineral >> 1;
+    if (q.comida) {
+      // Sequías, parte 4: la hueste del hambre viene por la despensa ("Pasan hambre y les negamos comida").
+      q.card = sim.addCard({
+        title: ASALTO.avisoTitulo(!!q.neg),
+        text: corto(ASALTO.avisoTexto(clan, r.n, Math.max(1, this.diasParaLlegar(q)), q.comida), 230),
+        options: [HUESTE.esperar, ASALTO.regalo(q.comida >> 1)],
+        gravity: "amenaza",
+        cause: corto(ASALTO.avisoCausa(h.cx, portadorTexto(r.q, this.nombre(r.c))), 120),
+        source: "exterior:hueste:aviso",
+        auto: 0,
+      });
+      this.marcarCarta(true, false);
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "exterior:hueste:aviso", x: RUMOR.cronica(hechoTexto(Clase.Hueste, clan, "", r.n), portadorTexto(r.q, this.nombre(r.c))) });
+      return;
+    }
     q.card = sim.addCard({
       title: HUESTE.avisoTitulo,
       text: corto(HUESTE.avisoTexto(clan, r.n, Math.max(1, this.diasParaLlegar(q)), q.piedra, q.mineral), 230),
@@ -643,12 +708,13 @@ export class Exterior {
     const sim = this.sim;
     const h = this.hechos.find((x) => x.id === q.h)!;
     const clan = this.nombre(q.c);
+    const hambre = !!q.comida;
     q.card = sim.addCard({
-      title: HUESTE.llegaTitulo,
-      text: corto(HUESTE.llegaTexto(clan, q.n, q.piedra, q.mineral), 230),
-      options: [HUESTE.dar, HUESTE.negar],
+      title: hambre ? ASALTO.llegaTitulo : HUESTE.llegaTitulo,
+      text: corto(hambre ? ASALTO.llegaTexto(clan, q.n, q.comida!) : HUESTE.llegaTexto(clan, q.n, q.piedra, q.mineral), 230),
+      options: [hambre ? ASALTO.dar(q.comida!) : HUESTE.dar, HUESTE.negar],
       gravity: "amenaza",
-      cause: corto(HUESTE.llegaCausa(h.cx), 120),
+      cause: corto(hambre ? ASALTO.llegaCausa(h.cx) : HUESTE.llegaCausa(h.cx), 120),
       source: "exterior:hueste:llega",
       auto: 0,
     });
@@ -699,6 +765,22 @@ export class Exterior {
         sim.say(HUESTE.esperan(clan));
         return;
       }
+      if (q.comida) {
+        // Sequías, parte 4: mandarles comida al camino (la mitad de lo que vienen a buscar).
+        const comida = q.comida >> 1;
+        if (st.food < comida) {
+          sim.say(ASALTO.regaloNoAlcanza(clan));
+          return;
+        }
+        st.food -= comida;
+        q.e = 4;
+        if (h) h.fin = sim.tick;
+        this.w.relate(q.c, 5);
+        this.quitarAgravio(q.c, 10);
+        sim.say(ASALTO.regaloHecho(clan));
+        this.sequiaHook?.asaltoHecho?.(q.c, "regalo");
+        return;
+      }
       const piedra = q.piedra >> 1;
       const mineral = q.mineral >> 1;
       if (st.stone < piedra || st.ore < mineral) {
@@ -720,15 +802,18 @@ export class Exterior {
     if (option !== 1) {
       const piedra = Math.min(q.piedra, Math.floor(st.stone));
       const mineral = Math.min(q.mineral, Math.floor(st.ore));
+      const comida = Math.min(q.comida ?? 0, Math.floor(st.food));
       st.stone -= piedra;
       st.ore -= mineral;
+      st.food -= comida;
       this.w.relate(q.c, 3);
       this.quitarAgravio(q.c, 15);
       const r = this.rencores.find((x) => x.a === q.c && x.b === -1);
       if (r) r.p >>= 1;
-      const line = HUESTE.dado(clan, piedra, mineral);
+      const line = q.comida ? ASALTO.dado(clan, comida) : HUESTE.dado(clan, piedra, mineral);
       sim.say(line);
-      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "exterior:hueste:tributo", x: line });
+      if (q.comida) this.sequiaHook?.asaltoHecho?.(q.c, "dado");
+      else sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "exterior:hueste:tributo", x: line });
       this.huesteHook?.dar?.(q);
       return;
     }
@@ -736,26 +821,30 @@ export class Exterior {
     if (this.huesteHook?.negar(q)) return;
     const r = this.saquear(q);
     sim.say(r.line);
-    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: "exterior:hueste:saqueo", x: r.line });
+    if (q.comida) this.sequiaHook?.asaltoHecho?.(q.c, "saqueo");
+    else sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: "exterior:hueste:saqueo", x: r.line });
   }
 
   /**
-   * Lo que se lleva una hueste a la que no se le dio nada y nadie le cerró el paso (lo de la 8c): piedra y mineral (nunca
-   * comida), nuestro rencor contra ellos y, en caótico, un herido leve. Devuelve lo llevado y la línea.
+   * Lo que se lleva una hueste a la que no se le dio nada y nadie le cerró el paso (lo de la 8c): piedra y mineral (y,
+   * la hueste del hambre de la sequía, solo comida), nuestro rencor contra ellos y, en caótico, un herido leve.
+   * Devuelve lo llevado y la línea.
    */
-  saquear(q: Hueste): { piedra: number; mineral: number; line: string } {
+  saquear(q: Hueste): { piedra: number; mineral: number; comida: number; line: string } {
     const sim = this.sim;
     const st = sim.stock;
     const clan = this.nombre(q.c);
     const pct = this.dif.tomaPct;
     const piedra = Math.min(idiv(q.piedra * 3, 2), idiv(Math.floor(st.stone) * pct, 100));
     const mineral = Math.min(idiv(q.mineral * 3, 2), idiv(Math.floor(st.ore) * pct, 100));
+    const comida = q.comida ? Math.min(idiv(q.comida * 3, 2), idiv(Math.floor(st.food) * pct, 100)) : 0;
     st.stone -= piedra;
     st.ore -= mineral;
+    st.food -= comida;
     this.w.relate(q.c, -15);
     const anio = Math.floor(sim.tick / TICKS_PER_YEAR) + 1;
-    this.anotarRencor(-1, q.c, 40, CAUSA.rencorSaqueo(anio));
-    let line = HUESTE.saqueo(clan, piedra, mineral);
+    this.anotarRencor(-1, q.c, 40, q.comida ? ASALTO.rencorSaqueo(anio) : CAUSA.rencorSaqueo(anio));
+    let line = q.comida ? ASALTO.saqueo(clan, comida) : HUESTE.saqueo(clan, piedra, mineral);
     if (this.dif.hiere) {
       const ev = eventsOf(sim);
       const a = this.primerAdulto();
@@ -765,7 +854,7 @@ export class Exterior {
         line += ` ${HUESTE.herido(sim.names[p] ?? "Alguien")}`;
       }
     }
-    return { piedra, mineral, line };
+    return { piedra, mineral, comida, line };
   }
 
   private primerAdulto(): number {
@@ -1068,14 +1157,18 @@ export class Exterior {
 
   serialize(): ArrayBuffer {
     const dioses = this.diosActo.length > 0 || this.hechos.some((h) => h.q !== undefined);
+    const asalto = this.huestes.some((q) => q.comida !== undefined);
     const d = {
-      f: dioses ? FORMAT_DIOSES : FORMAT,
+      f: asalto ? FORMAT_ASALTO : dioses ? FORMAT_DIOSES : FORMAT,
       dif: this.dif.id,
       sig: this.sig,
       cartas: this.cartas,
       h: this.hechos.map((h) => (h.q !== undefined ? [h.id, h.k, h.t, h.fin, h.r, h.x, h.y, h.a, h.b, h.n, h.cz, h.cx, h.q] : [h.id, h.k, h.t, h.fin, h.r, h.x, h.y, h.a, h.b, h.n, h.cz, h.cx])),
       r: this.rumores.map((r) => [r.h, r.t, r.q, r.c, r.f, r.n, r.x, r.y]),
-      q: this.huestes.map((q) => [q.h, q.c, q.ox, q.oy, q.sale, q.v, q.n, q.piedra, q.mineral, q.e, q.x, q.y, q.aviso, q.card]),
+      q: this.huestes.map((q) => {
+        const a = [q.h, q.c, q.ox, q.oy, q.sale, q.v, q.n, q.piedra, q.mineral, q.e, q.x, q.y, q.aviso, q.card];
+        return q.comida !== undefined ? [...a, q.comida, q.neg ?? 0] : a;
+      }),
       re: this.rencores.map((r) => [r.a, r.b, r.p, r.cx, r.t]),
       o: this.ofertas.map((o) => [o.k, o.h, o.c, o.n, o.desde, o.card]),
       ...(this.diosActo.length ? { dz: this.diosActo.map((x) => [x[0], x[1]]) } : {}),
@@ -1091,7 +1184,7 @@ export class Exterior {
     this.cartas = d.cartas;
     this.hechos = d.h.map((a) => ({ id: a[0], k: a[1], t: a[2], fin: a[3], r: a[4], x: a[5], y: a[6], a: a[7], b: a[8], n: a[9], cz: a[10], cx: a[11], ...(typeof a[12] === "string" ? { q: a[12] } : {}) }));
     this.rumores = d.r.map((a) => ({ h: a[0], t: a[1], q: a[2], c: a[3], f: a[4], n: a[5], x: a[6], y: a[7] }));
-    this.huestes = d.q.map((a) => ({ h: a[0], c: a[1], ox: a[2], oy: a[3], sale: a[4], v: a[5], n: a[6], piedra: a[7], mineral: a[8], e: a[9], x: a[10], y: a[11], aviso: a[12], card: a[13] }));
+    this.huestes = d.q.map((a) => ({ h: a[0], c: a[1], ox: a[2], oy: a[3], sale: a[4], v: a[5], n: a[6], piedra: a[7], mineral: a[8], e: a[9], x: a[10], y: a[11], aviso: a[12], card: a[13], ...(typeof a[14] === "number" ? { comida: a[14] } : {}), ...(a[15] === 1 ? { neg: 1 as const } : {}) }));
     this.rencores = d.re.map((a) => ({ a: a[0], b: a[1], p: a[2], cx: a[3], t: a[4] }));
     this.ofertas = d.o.map((a) => ({ k: a[0], h: a[1], c: a[2], n: a[3], desde: a[4], card: a[5] }));
     this.diosActo = Array.isArray(d.dz) ? d.dz.filter((x) => Array.isArray(x) && x.length === 2).map((x) => [x[0], x[1]]) : [];
@@ -1116,7 +1209,7 @@ interface ExteriorBlob {
 /** Lee y valida un bloque "exterior" (lanza Error si está dañado; null si es de otro formato: empieza de cero). */
 export function parseExteriorBlob(buf: ArrayBuffer): ExteriorBlob | null {
   const d = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as ExteriorBlob;
-  if (d.f !== FORMAT && d.f !== FORMAT_DIOSES) return null;
+  if (d.f !== FORMAT && d.f !== FORMAT_DIOSES && d.f !== FORMAT_ASALTO) return null;
   const arr = (v: unknown) => Array.isArray(v) && v.every(Array.isArray);
   if (typeof d.dif !== "string" || !Number.isInteger(d.sig) || ![d.h, d.r, d.q, d.re, d.o].every(arr)) throw new Error("exterior: bloque dañado");
   return d;
@@ -1186,7 +1279,7 @@ export function mezclarExterior(a: ArrayBuffer, b: ArrayBuffer | undefined): Arr
     if (!db) return b;
     const ids = new Set<number>([...db.q.map((q) => q[0] as number), ...db.o.map((o) => o[1] as number)]);
     const propios = db.h.filter((h) => ids.has(h[0] as number) && !da.h.some((x) => x[0] === h[0]));
-    const out = { ...da, sig: Math.max(da.sig, db.sig), cartas: db.cartas, h: [...da.h, ...propios], q: db.q, o: db.o };
+    const out = { ...da, f: Math.max(da.f, db.f), sig: Math.max(da.sig, db.sig), cartas: db.cartas, h: [...da.h, ...propios], q: db.q, o: db.o };
     return new TextEncoder().encode(JSON.stringify(out)).buffer as ArrayBuffer;
   } catch {
     return b;

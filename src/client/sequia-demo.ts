@@ -6,12 +6,14 @@
  * Por enlace, sin consola (para probar en el teléfono): `?demo=sequia&caso=sequia` (la parte 1, tres días) y
  * `?demo=sequia&caso=irse` (la parte 2: la comida justa para que salga "Poco para tantos" y un grupo quiera irse; la
  * lluvia llega a los ocho días y unos días después vuelven algunos) y `?demo=sequia&caso=region` (la parte 3: al clan
- * más cercano también se le seca la cosecha; piden comida y, medio día después, llega su gente a pedir refugio). La demo
+ * más cercano también se le seca la cosecha; piden comida y, medio día después, llega su gente a pedir refugio) y
+ * `?demo=sequia&caso=asalto` (la parte 4: al clan vecino se le secó la cosecha, le negamos comida y viene por la
+ * despensa: la carta "Pasan hambre; les negamos comida" enseguida y la hueste a la puerta en pocos días). La demo
  * por enlace no se autoguarda (worker.ts).
  */
 import type { Sim } from "../core/sim";
 import { forzarSequia, sequiaOf, terminarSequia } from "../core/sequia";
-import { secarVecino } from "../core/sequia/vecinos";
+import { secarVecino, asaltoDeVecino } from "../core/sequia/vecinos";
 
 export function demoSequia(sim: Sim, dias = 3, lluvia = false): string {
   if (!sequiaOf(sim)) return "Sin mundo no hay sequías: funda una colonia en un lugar del mapa.";
@@ -39,6 +41,15 @@ export function demoSequiaCaso(sim: Sim, caso: string): string {
     return c < 0
       ? "Demo: sequía de doce días, pero no hay ningún clan cerca que pueda pedir."
       : "Demo: sequía de doce días; al clan vecino también se le secaron los campos (piden comida y llega su gente).";
+  }
+  if (caso === "asalto") {
+    forzarSequia(sim, 1, 1, 20);
+    // Comida de sobra: que haya despensa que defender (y con qué mandarles algo al camino).
+    sim.stock.food = Math.max(sim.stock.food, sim.agents.alive * 40);
+    const c = asaltoDeVecino(sim);
+    return c < 0
+      ? "Demo: sequía de veinte días, pero no hay ningún clan cerca que pueda venir."
+      : "Demo: sequía de veinte días; al clan vecino le negamos comida y viene por la despensa.";
   }
   forzarSequia(sim, 1, 1, 3);
   return "Demo: sequía de tres días (la carta, los huertos quietos y la lluvia al final).";

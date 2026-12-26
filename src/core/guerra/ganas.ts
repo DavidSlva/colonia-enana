@@ -7,6 +7,7 @@
 import { tramoDeGanas, type CausaVista, type Razon, type TramoGanas } from "./api";
 import type { GuerraDificultad } from "../../content/dificultad";
 import { GANAS, PARTE } from "../../content/guerra";
+import { ASALTO } from "../../content/sequia";
 
 /** De dónde sale cada parte (las razones posibles de una guerra son agravio, sangre, rencor, codicia y fe). */
 export type ParteK =
@@ -25,7 +26,8 @@ export type ParteK =
   | "fuerza"
   | "peso"
   | "ajena"
-  | "compra";
+  | "compra"
+  | "hambre";
 
 export interface Parte {
   k: ParteK;
@@ -77,6 +79,11 @@ export interface EntornoClan {
   ajena: string | null;
   /** Lo que resta todavía la paz que se compró (0..). */
   compra: number;
+  /**
+   * Sequías, parte 4: el clan pasa hambre por la sequía (su hambruna tiene menos de un año) y cuánto pesa (0..100) que
+   * le negamos comida; null o sin el campo: no pasa hambre.
+   */
+  hambreSuya?: { negada: number } | null;
   /** Agregado 9g: partes que dejan los sucesos raros de guerra (espía, batalla de los dos, nieve…). */
   raras?: { k: ParteK; p: number; frase: string; t: number }[];
 }
@@ -113,6 +120,14 @@ export function partesDe(e: EntornoClan, dif: GuerraDificultad): Parte[] {
   if (e.otraGuerra) add("ocasion", oca(GANAS.otraGuerra), PARTE.otraGuerra(e.otraGuerra));
   if (e.marchan) add("ocasion", oca(GANAS.marchan), PARTE.marchan);
   for (const f of e.fe) add("fe", f.p, f.frase);
+  // Sequías, parte 4: el hambre de ellos enciende el pleito que ya tenían (agravio, sangre o rencor; negarles comida es
+  // un agravio); en Desquiciado también basta que sean belicosos. Sola no suma: el hambre del vecino no basta.
+  const hs = e.hambreSuya;
+  if (hs && dif.hambreVecino > 0) {
+    const pleito = (e.agravio?.p ?? 0) > 0 || e.agravioGuerra.some((a) => a.p > 0) || (e.sangre?.p ?? 0) > 0 || (e.rencor?.p ?? 0) > 0 || hs.negada > 0;
+    if (pleito || (dif.hambreVecino >= 2 && e.belicoso))
+      add("hambre", GANAS.hambreSuya + idiv(GANAS.hambreNegada * tope(hs.negada, 100), 100), hs.negada > 0 ? ASALTO.parteNegada : ASALTO.parteHambre);
+  }
   // Restan.
   if (e.confianza >= 15) add("confianza", -tope(idiv(e.confianza, 3), GANAS.confianzaMax), PARTE.confianza);
   else if (e.confianza <= -15) add("confianza", tope(idiv(-e.confianza, 5), GANAS.desconfianzaMax), PARTE.desconfianza);
@@ -167,7 +182,10 @@ export function tresMayores(partes: readonly Parte[]): Parte[] {
 }
 
 /** Las partes que pueden ser la razón de una guerra (cimiento 22: un agravio o una codicia que se lea). */
-const RAZONABLE: ReadonlySet<ParteK> = new Set(["agravio", "sangre", "rencor", "codicia", "fe"]);
+const RAZONABLE: ReadonlySet<ParteK> = new Set(["agravio", "sangre", "rencor", "codicia", "fe", "hambre"]);
+
+/** Sequías, parte 4: ¿la razón de la guerra es el hambre de ellos? (va como codicia de lo nuestro, con su frase) */
+export const razonDeHambre = (r: { frase: string }): boolean => r.frase === ASALTO.parteNegada || r.frase === ASALTO.parteHambre;
 
 /**
  * La razón (casus belli): la parte razonable que más pesa, con su frase, o null si ninguna llega a `GANAS.razonMin`
@@ -177,7 +195,7 @@ export function razonDe(partes: readonly Parte[], tick: number): Razon | null {
   let best: Parte | null = null;
   for (const p of partes) if (RAZONABLE.has(p.k) && p.p >= GANAS.razonMin && (!best || p.p > best.p)) best = p;
   if (!best) return null;
-  const k: Razon["k"] = best.k === "sangre" ? "venganza" : (best.k as Razon["k"]);
+  const k: Razon["k"] = best.k === "sangre" ? "venganza" : best.k === "hambre" ? "codicia" : (best.k as Razon["k"]);
   return { k, frase: best.frase, t: best.t >= 0 ? best.t : tick, peso: best.p };
 }
 
@@ -194,6 +212,8 @@ export function bajaria(partes: readonly Parte[]): string {
       return GANAS.bajariaCodicia;
     case "rencor":
       return GANAS.bajariaRencor;
+    case "hambre":
+      return ASALTO.bajaria;
     default:
       return GANAS.bajariaRegalo;
   }
