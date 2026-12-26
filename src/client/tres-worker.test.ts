@@ -17,6 +17,22 @@ describe("vista 3D: la foto por bloques (solo lo que cambió)", () => {
     expect(f3.tiles[3 * 16 + 4]).toBe(Tile.Stair);
   });
 
+  it("muros de verdad: el muro levantado viaja con su bloque (y sin muros no va el arreglo)", () => {
+    const g = new GameMap(32, 32, 2);
+    const st = new TresEstado();
+    const muros = new Set<number>();
+    const f0 = tresFoto(st, g, () => 0, new Int16Array(0), 9, 4, vacio, vacio, muros);
+    expect(f0.muros).toBeUndefined();
+    const i = g.idx(20, 3, 0);
+    g.setTile(i, Tile.Rock);
+    muros.add(i);
+    muros.add(g.idx(5, 5, 0)); // un muro que ya no es roca (derrumbe): no va
+    const f = tresFoto(st, g, () => 0, new Int16Array(0), 9, 4, vacio, vacio, muros);
+    expect(Array.from(f.bloques)).toEqual([1]);
+    expect(f.muros?.[3 * 16 + 4]).toBe(1);
+    expect(f.muros?.reduce((a, b) => a + b, 0)).toBe(1);
+  });
+
   it("las marcas (poner y borrar) y los materiales cambiados llegan sin huella", () => {
     const g = new GameMap(32, 32, 2);
     const st = new TresEstado();

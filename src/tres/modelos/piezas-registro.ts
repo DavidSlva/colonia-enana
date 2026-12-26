@@ -4,6 +4,12 @@
  * bancal, escalera y aro de la hoguera). Sin three: corre en el worker.
  */
 import type { PiezaMalla } from "./api";
+import { muroLevantado } from "./muros";
 
 const suyas = import.meta.glob<{ PIEZAS?: PiezaMalla[] }>("./piezas.ts", { eager: true });
-export const PIEZAS: readonly PiezaMalla[] = Object.values(suyas)[0]?.PIEZAS ?? [];
+/**
+ * Muros de verdad, parte 1 (2026-12-26): el muro levantado de arriba va siempre (los peñascos de la roca natural
+ * siguen con la forma por defecto del mallador). Ojo: `piezas.ts` exporta `PIEZAS_MALLA`, no `PIEZAS`, así que el
+ * resto de las piezas de `piezas.ts` no llega hoy al worker (solo a la galería y a las pruebas, por `modelos.ts`).
+ */
+export const PIEZAS: readonly PiezaMalla[] = [muroLevantado, ...(Object.values(suyas)[0]?.PIEZAS ?? [])];

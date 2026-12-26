@@ -19,9 +19,11 @@ import { construir } from "./construir";
 import { senales } from "./senales";
 import { defensa } from "./defensa";
 import { PIEZAS_MALLA } from "./piezas";
+import { muroLevantado } from "./muros";
 
 export const MODELOS: Modelo3D[] = [colono, fauna, hoguera, objetos, obras, agua, huertos, construir, senales, humo, defensa];
-export const PIEZAS: PiezaMalla[] = PIEZAS_MALLA;
+/** Muros de verdad (parte 1): el muro levantado va primero (si no, la roca de arriba sería un peñasco). */
+export const PIEZAS: PiezaMalla[] = [muroLevantado, ...PIEZAS_MALLA];
 
 export { nivelAgua } from "./agua";
 

@@ -59,3 +59,76 @@ export function demoConstruir(sim: Sim): [number, number, number] | null {
   c.version++;
   return [cx, cy, z];
 }
+
+/**
+ * Muros de verdad, parte 1: `demoConstruir("muros")`. Un pueblo arriba (nivel 0), cerca del primer colono, con lo que
+ * levantan las obras grandes: tres casas de 5 × 5 (granito, caliza y arenisca) con su puerta y su piso de losas, la
+ * muralla de granito con un paso de 2 en el medio de cada lado, la torre de 2 × 2 de basalto y el monumento de caliza
+ * con su anillo de losas. Son muros hechos (`Construir.muros`), como los de una partida. Devuelve adónde mirar.
+ */
+export function demoMuros(sim: Sim): [number, number, number] | null {
+  const c = construirOf(sim);
+  if (!c) return null;
+  const m = sim.map;
+  const ag = sim.agents;
+  let a0 = -1;
+  for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) { a0 = a; break; }
+  if (a0 < 0) return null;
+  const R = 14;
+  const cx = Math.max(R + 2, Math.min(m.w - R - 3, m.xOf(ag.pos[a0]))), cy = Math.max(R + 2, Math.min(m.h - R - 3, m.yOf(ag.pos[a0])));
+  // El lugar: pasto llano en el nivel 0 sobre tierra firme.
+  for (let y = cy - R - 1; y <= cy + R + 1; y++)
+    for (let x = cx - R - 1; x <= cx + R + 1; x++) {
+      const i = m.idx(x, y, 0), j = m.idx(x, y, 1);
+      if (m.tiles[j] !== Tile.Rock && m.tiles[j] !== Tile.Soil) { m.setTile(j, Tile.Soil); m.setMat(j, 23); }
+      if (m.tiles[i] !== Tile.Open) m.setTile(i, Tile.Open);
+      m.setMat(i, 29);
+      if (m.marks[i]) m.clearMark(i);
+    }
+  const muro = (x: number, y: number, mat: number) => {
+    const i = m.idx(x, y, 0);
+    m.setTile(i, Tile.Rock);
+    m.setMat(i, mat);
+    c.muros.add(i);
+  };
+  const losa = (x: number, y: number, mat: number) => {
+    const i = m.idx(x, y, 0);
+    c.losas.set(i, [m.mats[i], mat]);
+    m.setMat(i, mat);
+  };
+  // Las casas: el anillo de 5 × 5 menos la puerta (hacia el centro) y las losas de adentro.
+  const casa = (x0: number, y0: number, mat: number) => {
+    const ccx = x0 + 2, ccy = y0 + 2, dx = cx - ccx, dy = cy - ccy;
+    const puerta = Math.abs(dx) >= Math.abs(dy) ? [dx < 0 ? x0 : x0 + 4, ccy] : [ccx, dy < 0 ? y0 : y0 + 4];
+    for (let y = y0; y <= y0 + 4; y++)
+      for (let x = x0; x <= x0 + 4; x++) {
+        const borde = x === x0 || x === x0 + 4 || y === y0 || y === y0 + 4;
+        if (x === puerta[0] && y === puerta[1]) losa(x, y, mat);
+        else if (borde) muro(x, y, mat);
+        else losa(x, y, mat);
+      }
+  };
+  casa(cx - 10, cy - 9, Mat.Granito);
+  casa(cx + 4, cy - 9, Mat.Caliza);
+  casa(cx - 10, cy + 3, Mat.Arenisca);
+  // La muralla: el rectángulo con un paso de 2 en el medio de cada lado.
+  const x0 = cx - R + 1, x1 = cx + R - 1, y0 = cy - R + 2, y1 = cy + R - 2;
+  const enPaso = (k: number, a: number, b: number) => { const mid = (a + b) >> 1; return k >= mid - 1 && k < mid + 1; };
+  for (let x = x0; x <= x1; x++) if (!enPaso(x, x0, x1)) { muro(x, y0, Mat.Granito); muro(x, y1, Mat.Granito); }
+  for (let y = y0 + 1; y < y1; y++) if (!enPaso(y, y0, y1)) { muro(x0, y, Mat.Granito); muro(x1, y, Mat.Granito); }
+  // La torre (2 × 2) y el monumento (1), con su anillo de losas.
+  const hito = (hx: number, hy: number, lado: number, mat: number, suelo: number) => {
+    for (let y = hy - 1; y <= hy + lado; y++)
+      for (let x = hx - 1; x <= hx + lado; x++) {
+        if (x >= hx && x < hx + lado && y >= hy && y < hy + lado) muro(x, y, mat);
+        else losa(x, y, suelo);
+      }
+  };
+  hito(cx + 6, cy + 5, 2, Mat.Basalto, Mat.Granito);
+  hito(cx + 1, cy + 6, 1, Mat.Caliza, Mat.Caliza);
+  // Nadie queda adentro de la piedra.
+  const libre = m.idx(cx, cy, 0);
+  for (let a = 0; a < ag.count; a++) if (m.tiles[ag.pos[a]] === Tile.Rock && m.zOf(ag.pos[a]) === 0) ag.pos[a] = libre;
+  c.version++;
+  return [cx, cy, 0];
+}

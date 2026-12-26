@@ -9,10 +9,11 @@ import { Lotes, LOTE } from "./lotes";
 import { mallarRegion, type Malla, type Mapa3 } from "./malla";
 import { PIEZAS } from "./modelos/piezas-registro";
 import type { Detalle } from "./modelos/api";
+import { MURO_MIRA } from "./modelos/muros";
 
 export type AMalla =
   | { t: "mapa"; w: number; h: number; d: number; lado?: number }
-  | { t: "bloques"; ids: Uint32Array; tiles: Uint8Array; mats: Uint8Array; marks: Uint8Array }
+  | { t: "bloques"; ids: Uint32Array; tiles: Uint8Array; mats: Uint8Array; marks: Uint8Array; muros?: Uint8Array }
   | { t: "ver"; z0: number; z1: number; cx: number; cy: number; detalle: Detalle }
   /** Volver a mallar todo lo visible (al cambiar el detalle). */
   | { t: "rehacer" };
@@ -61,7 +62,7 @@ self.onmessage = (e: MessageEvent<AMalla>) => {
   const m = e.data;
   if (m.t === "mapa") {
     const n = m.w * m.h * m.d;
-    mapa = { w: m.w, h: m.h, d: m.d, tiles: new Uint8Array(n), mats: new Uint8Array(n), marks: new Uint8Array(n) };
+    mapa = { w: m.w, h: m.h, d: m.d, tiles: new Uint8Array(n), mats: new Uint8Array(n), marks: new Uint8Array(n), muro: new Uint8Array(n) };
     lotes = new Lotes(m.w, m.h, m.d, m.lado ?? LOTE);
     lotes.sucio.fill(0); // nada que mallar hasta que lleguen sus bloques
   } else if (m.t === "bloques" && mapa && lotes) {
@@ -78,8 +79,11 @@ self.onmessage = (e: MessageEvent<AMalla>) => {
         M.tiles.set(m.tiles.subarray(o, o + ancho), i);
         M.mats.set(m.mats.subarray(o, o + ancho), i);
         M.marks.set(m.marks.subarray(o, o + ancho), i);
+        if (m.muros) M.muro!.set(m.muros.subarray(o, o + ancho), i);
+        else M.muro!.fill(0, i, i + ancho);
       }
-      lotes.ensuciarBloque(b);
+      // Arriba, un muro mira hasta MURO_MIRA casillas para saber si es casa, torre o paso de la muralla (muros.ts).
+      lotes.ensuciarBloque(b, z === 0 ? MURO_MIRA : 1);
     }
   } else if (m.t === "ver") {
     ver = { z0: m.z0, z1: m.z1, cx: m.cx, cy: m.cy, detalle: m.detalle };

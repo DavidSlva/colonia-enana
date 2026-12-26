@@ -150,10 +150,11 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     case "rarezas":
       w.demoRareza = (caso: string) => send({ type: "demo_rareza", caso });
       break;
-    // Menú 🔨, tramo 2: demoConstruir() (un cuarto con losas, paredes pulidas y grabados; src/client/construir-demo.ts)
+    // Menú 🔨, tramo 2: demoConstruir() (un cuarto con losas…) o demoConstruir("muros") (un pueblo arriba con casas,
+    // muralla, torre y monumento: muros de verdad, parte 1). Menú 🔨, tramo 2: demoConstruir() (un cuarto con losas, paredes pulidas y grabados; src/client/construir-demo.ts)
     // y verCasilla(x, y, z) para abrir la tarjeta de una casilla.
     case "construir":
-      w.demoConstruir = () => send({ type: "demo_construir" });
+      w.demoConstruir = (caso?: string) => send({ type: "demo_construir", caso });
       w.verCasilla = (x: number, y: number, z: number) => c.verTarjeta(x, y, z);
       break;
     // Fase 7, tramo 2: demoSociedad(): doctrina, cisma, ritos, ronda en un pozo y un pleito.

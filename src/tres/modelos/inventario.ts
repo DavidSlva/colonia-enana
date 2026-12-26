@@ -88,6 +88,11 @@ export class Escena {
     this.mapa.mats[i] = mat;
     this.mapa.marks[i] = mark;
   }
+  /** Muros de verdad (parte 1): un muro levantado por la colonia en el nivel 0 (`Mapa3.muro`, estilo 0). */
+  muro(x: number, y: number, mat = 7, estilo = 0): void {
+    this.casilla(x, y, Tile.Rock, mat);
+    (this.mapa.muro ??= new Uint8Array(this.mapa.tiles.length))[y * this.w + x] = 1 + estilo;
+  }
   colono(x: number, y: number, o: Partial<ColonoVista>): void {
     this.colonos.push({ id: this.colonos.length, person: 7 + this.colonos.length * 13, x, y, z: 0, yaw: 0.5, act: 0, flags: 0, gear: 0, mood: 0, hunger: 0, ...o });
   }
@@ -353,6 +358,17 @@ pieza("Hongo de ladera", "", "comestible", Tile.Fungus, 40);
 pieza("Peñasco", "granito", "penasco", Tile.Rock, 7);
 pieza("Escalera", "", "escalera", Tile.Stair, 7);
 pieza("Ruina: muro de mampuesto", "mat 41", "mampuesto", Tile.Rock, 41);
+// Muros de verdad (parte 1, 2026-12-26): lo que la colonia levanta arriba (`Mapa3.muro`), leído de su forma (muros.ts).
+const MU = (estado: string, poner: (e: Escena, x: number, y: number) => void) => add(TE, "Muro levantado", estado, "pieza:muro", "muro", poner);
+MU("recto de piedra seca (muralla)", (e, x, y) => { for (let k = -2; k <= 2; k++) e.muro(x + k, y); });
+MU("esquina", (e, x, y) => { e.muro(x + 1, y); e.muro(x + 2, y); e.muro(x, y + 1); e.muro(x, y + 2); e.muro(x, y); });
+MU("cruce", (e, x, y) => { for (let k = -1; k <= 1; k++) { e.muro(x + k, y); e.muro(x, y + k); } });
+MU("punta con el paso de madera", (e, x, y) => { for (let k = -3; k <= 0; k++) e.muro(x + k, y); e.muro(x + 3, y); e.muro(x + 4, y); });
+MU("casa de 5 × 5 (pared con la puerta en otro lado)", (e, x, y) => {
+  for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x; xx <= x + 4; xx++) if ((xx === x || xx === x + 4 || yy === y - 2 || yy === y + 2) && !(xx === x + 2 && yy === y + 2)) e.muro(xx, yy, 4);
+});
+MU("torre de 2 × 2 (su esquina)", (e, x, y) => { e.muro(x, y, 8); e.muro(x + 1, y, 8); e.muro(x, y + 1, 8); e.muro(x + 1, y + 1, 8); });
+MU("monumento: piedra parada", (e, x, y) => e.muro(x, y, 4));
 const RESTO = ["tiestos", "escoria", "pesas de telar", "tabla de muescas", "huesos", "tumba", "ceniza"];
 RESTO.forEach((n, j) => pieza(`Ruina: ${n}`, `mat ${42 + j}`, "restos", Tile.Open, 42 + j));
 pieza("Ruina: marcas de garras", "mat 49 (8e: la bestia que la hizo caer)", "restos", Tile.Open, 49);

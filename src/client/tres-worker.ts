@@ -12,7 +12,7 @@
  *
  * Solo lee: no toca la partida (guardar y seguir, stateHash). El estado de aquí es de la pantalla y no se guarda.
  */
-import { TILE_LOG_SIZE, VISTA_LOG_SIZE, type GameMap } from "../core/map";
+import { Tile, TILE_LOG_SIZE, VISTA_LOG_SIZE, type GameMap } from "../core/map";
 import { TRES_B, type TresFoto } from "../core/protocol";
 
 /** Bloques como mucho por foto (≈ 0,8 MB con 16×16×3 bytes): el resto va en las fotos siguientes. */
@@ -105,13 +105,38 @@ export function copiarBloques(m: GameMap, bw: number, bh: number, ids: Uint32Arr
   return { tiles, mats, marks };
 }
 
-/** La parte 3D de la foto. `agents`: los colonos de los niveles pedidos (como `Snapshot.agents`). */
+/** Estilo de un muro levantado (1 + estilo en `TresFoto.muros`): hoy todos de la Piedra Viva; la parte 5 guarda la era. */
+export const MURO_PIEDRA_VIVA = 1;
+
+/**
+ * Muros de verdad, parte 1: el arreglo `muros` de los bloques `ids` (TRES_B² por bloque, como `copiarBloques`), o
+ * undefined si ninguno tiene un muro levantado. Recorre los muros (cientos), no el mapa. Un muro nuevo o quitado
+ * cambia su casilla por `setTile`, así que su bloque ya viene en `ids`.
+ */
+export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Array, muros: ReadonlySet<number> | undefined): Uint8Array | undefined {
+  if (!muros || !muros.size || !ids.length) return undefined;
+  const n = TRES_B * TRES_B;
+  const pos = new Map<number, number>();
+  for (let k = 0; k < ids.length; k++) pos.set(ids[k], k);
+  let out: Uint8Array | undefined;
+  for (const i of muros) {
+    if (m.tiles[i] !== Tile.Rock) continue;
+    const x = m.xOf(i), y = m.yOf(i), z = m.zOf(i);
+    const k = pos.get((z * bh + ((y / TRES_B) | 0)) * bw + ((x / TRES_B) | 0));
+    if (k === undefined) continue;
+    (out ??= new Uint8Array(ids.length * n))[k * n + (y % TRES_B) * TRES_B + (x % TRES_B)] = MURO_PIEDRA_VIVA;
+  }
+  return out;
+}
+
+/** La parte 3D de la foto. `agents`: los colonos de los niveles pedidos (como `Snapshot.agents`). `muros`: los de `Construir`. */
 export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => number, agents: Int16Array, stride: number, idOff: number,
-  faunaAt: (z: number) => Int16Array, hearthsAt: (z: number) => Int16Array): TresFoto {
+  faunaAt: (z: number) => Int16Array, hearthsAt: (z: number) => Int16Array, muros?: ReadonlySet<number>): TresFoto {
   const t0 = performance.now();
   anotarCambios(st, m);
   const ids = elegirBloques(st, m);
   const { tiles, mats, marks } = copiarBloques(m, st.bw, st.bh, ids);
+  const mu = murosDeBloques(m, st.bw, st.bh, ids, muros);
   const na = agents.length / stride;
   const agentZ = new Uint8Array(na);
   for (let k = 0; k < na; k++) agentZ[k] = m.zOf(posOf(agents[k * stride + idOff]));
@@ -126,5 +151,5 @@ export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => n
   let pendientes = 0;
   for (let z = Math.max(0, st.z0); z <= Math.min(m.d - 1, st.z1); z++)
     for (let b = z * st.bw * st.bh, fin = b + st.bw * st.bh; b < fin; b++) if (!st.alDia[b]) pendientes++;
-  return { bloques: ids, tiles, mats, marks, agents, agentZ, fauna, hearths, pendientes, ms: performance.now() - t0 };
+  return { bloques: ids, tiles, mats, marks, ...(mu ? { muros: mu } : {}), agents, agentZ, fauna, hearths, pendientes, ms: performance.now() - t0 };
 }

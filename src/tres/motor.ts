@@ -280,10 +280,15 @@ export class Vista3D {
           M.tiles.set(t.tiles.subarray(o, o + ancho), i);
           M.mats.set(t.mats.subarray(o, o + ancho), i);
           M.marks.set(t.marks.subarray(o, o + ancho), i);
+          // Muros de verdad (parte 1): los muros levantados (sin el arreglo, ninguno en estos bloques).
+          if (t.muros) M.muro!.set(t.muros.subarray(o, o + ancho), i);
+          else M.muro!.fill(0, i, i + ancho);
         }
       }
       // La copia de la pantalla se queda; al worker del mallado van los arreglos de la foto.
-      this.mallaMsg({ t: "bloques", ids: t.bloques, tiles: t.tiles, mats: t.mats, marks: t.marks }, [t.bloques.buffer, t.tiles.buffer, t.mats.buffer, t.marks.buffer]);
+      const tr: Transferable[] = [t.bloques.buffer, t.tiles.buffer, t.mats.buffer, t.marks.buffer];
+      if (t.muros) tr.push(t.muros.buffer);
+      this.mallaMsg({ t: "bloques", ids: t.bloques, tiles: t.tiles, mats: t.mats, marks: t.marks, muros: t.muros }, tr);
     }
     this.alFotoSeres(t, performance.now());
   }
@@ -295,7 +300,7 @@ export class Vista3D {
     this.colonos.clear();
     this.animales.clear();
     const n = s.w * s.h * s.d;
-    this.mapa = { w: s.w, h: s.h, d: s.d, tiles: new Uint8Array(n), mats: new Uint8Array(n), marks: new Uint8Array(n) };
+    this.mapa = { w: s.w, h: s.h, d: s.d, tiles: new Uint8Array(n), mats: new Uint8Array(n), marks: new Uint8Array(n), muro: new Uint8Array(n) };
     this.niveles = Array.from({ length: s.d }, () => { const g = new THREE.Group(); this.scene.add(g); return g; });
     this.corte = Math.max(0, Math.min(s.d - 1, this.corte));
     this.mallaMsg({ t: "mapa", w: s.w, h: s.h, d: s.d, lado: LOTE });
