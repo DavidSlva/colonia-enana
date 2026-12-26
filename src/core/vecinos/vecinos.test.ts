@@ -17,6 +17,7 @@ import { historiaDe, conRuinas } from "../historia";
 import { erasOf } from "../eras";
 import { revisarVoz } from "../testing/voz";
 import { REAL_SITE } from "../testing/estrategia";
+import { perfLimit } from "../testing/perf";
 import { Clase } from "../../content/exterior";
 import {
   Hito,
@@ -369,5 +370,23 @@ describe("Ciudades vecinas, parte 1: guardado, partidas viejas, guerra y textos"
     expect(v.vista(0)!.hitos.length).toBe(0); // la noticia todavía no llegó
     sim.tick += (w.distance(w.world.clans[0]) * 2 + 2) * TICKS_PER_DAY;
     expect(v.vista(0)!.hitos[0]).toContain("muralla");
+  });
+
+  it("cuesta menos de un milisegundo por estación (catorce clanes)", () => {
+    const sim = partida(15, "caotico");
+    const v = vecinosOf(sim)!;
+    const w = worldOf(sim)!;
+    while (
+      v.vivos() < 14 &&
+      v.hija(w.world.clans.find((c) => !w.gone[c.id])!.id) >= 0
+    );
+    estaciones(sim, 8); // calentar
+    let peor = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const t0 = performance.now();
+      for (let q = 0; q < 20; q++) v.estacion();
+      peor = Math.min(peor, (performance.now() - t0) / 20);
+    }
+    expect(peor).toBeLessThan(perfLimit(1));
   });
 });
