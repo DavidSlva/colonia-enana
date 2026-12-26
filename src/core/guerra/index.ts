@@ -465,7 +465,8 @@ export class Relaciones {
       if (cat === Cat.Piedra && sim.stock.stone >= 300) leFalta = CATS[cat].nombre;
       if (cat === Cat.Mena && sim.stock.ore >= 60) leFalta = CATS[cat].nombre;
     }
-    const crowd = idiv(w.total(c) * 100, Math.max(1, cl.capacity));
+    // Ciudades vecinas, parte 2: el hacinamiento con la capacidad de hoy (era y tierra cansada de `vecinos/`), no la base.
+    const crowd = idiv(w.total(c) * 100, Math.max(1, w.capacidad(c)));
     const otra = this.guerras.find((g) => g.hasta < 0 && g.c !== c);
     const ajena = this.ex.hechos.find((h) => h.k === Clase.Guerra && h.fin < 0 && (h.a === c || h.b === c));
     const tr = this.enTregua(c);

@@ -61,6 +61,7 @@ import {
   DEUDA,
 } from "../../content/caravanas";
 import { listaNombres } from "../../content/ciudades";
+import { MIRAR } from "../../content/visita";
 import { MATERIALES } from "../../content/formas";
 
 export const RUTAS_BLOB = "comercio-rutas";
@@ -119,7 +120,16 @@ export interface Viaje {
   cuentan: string[];
   /** Lo que devolvieron por un tabú (vuelve a casa). */
   devuelto: Linea[];
+  /** Ciudades vecinas, parte 2: fueron solo a mirar (no había nada que llevar). Se escribe solo si es 1. */
+  mi?: 1;
+  /** Ciudades vecinas, parte 2: días de más que se quedan allá ("Que se queden un día más", hasta `QUEDAR_MAX`). */
+  q?: number;
 }
+
+/** Ciudades vecinas, parte 2: días de más que se pueden quedar en la ciudad de un clan. */
+export const QUEDAR_MAX = 3;
+/** Último día (índice) del viaje: ida, los días allá y la vuelta. */
+export const finDe = (v: Viaje): number => 2 * v.dias + (v.q ?? 0);
 
 interface Pedido {
   card: number;
@@ -140,6 +150,8 @@ export interface Plan {
   /** Riesgo sumado de ida y vuelta (ppm) y la causa de la celda más peligrosa. */
   ppm?: number;
   peor?: CausaCamino;
+  /** Ciudades vecinas, parte 2: van solo a mirar. */
+  mirar?: boolean;
 }
 
 const estDe = (tick: number) => Math.floor((tick % TICKS_PER_YEAR) / TICKS_PER_SEASON);
@@ -166,6 +178,10 @@ export class Caravanas {
   cuentanHook: ((v: Viaje) => string[]) | null = null;
   /** Enfermería E4: volvieron a casa (`vivos`: las personas que llegaron). Sin guardar. */
   vueltaHook: ((v: Viaje, vivos: number[]) => void) | null = null;
+  /** Ciudades vecinas, parte 2 (vecinos/): ¿se puede ir a mirar al clan `c` sin llevar nada? Sin guardar. */
+  mirarHook: ((c: number) => boolean) | null = null;
+  /** Ciudades vecinas, parte 2: llegaron a un clan (la ficha anota que la vimos). Sin guardar. */
+  llegaHook: ((v: Viaje) => void) | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -288,7 +304,9 @@ export class Caravanas {
       lleva = co.damosPara(d, 1_000_000, co.fuente.existencias(), (cat) => tiene(bioma, cat)).damos; // C5e: con la materia de bestia, a su precio de lo raro
     } else lleva = this.llevaCiudad(d);
     lleva = lleva.slice(0, VAN_MAX * CARGAS_POR_PERSONA);
-    if (!lleva.length) return no(VAN.nada(this.destino(k, d)));
+    // Ciudades vecinas, parte 2: sin nada que llevar, a un clan se puede ir solo a mirar (van dos).
+    const mirar = !lleva.length && k === 0 && !!this.mirarHook?.(d);
+    if (!lleva.length && !mirar) return no(VAN.nada(this.destino(k, d)));
     const { aptos, adultos, portadores } = this.aptos();
     const pe = sim.people as People;
     if (!aptos.length) return no(VAN.sinVoz);
@@ -329,7 +347,7 @@ export class Caravanas {
     const hay = Math.floor(sim.stock.food) - llevaComida;
     const pide = comida + quedan * QUEDA_COMIDA_DIAS;
     if (hay < pide) return no(VAN.comida(Math.max(0, hay), pide));
-    return { ok: true, causa: "", gente, guia, nivel: pe.skillLevel(guia, SOCIAL), lleva, comida, dias, ppm, peor };
+    return { ok: true, causa: "", gente, guia, nivel: pe.skillLevel(guia, SOCIAL), lleva, comida, dias, ppm, peor, ...(mirar ? { mirar } : {}) };
   }
 
   /** Lo que pagan bien allá (la línea que más rinde sobre lo que es), para la causa de la carta. */
@@ -349,11 +367,11 @@ export class Caravanas {
     const quienes = `${nombres[0]} (habla por la colonia)${nombres.length > 1 ? ` con ${nombres.slice(1).join(" y ")}` : ""}`;
     const destino = this.destino(k, d);
     const card = sim.addCard({
-      title: VAN.titulo(destino),
-      text: corto(VAN.texto(quienes, lista(p.lleva!), p.comida!, p.dias!), TEXTO_MAX),
+      title: p.mirar ? MIRAR.titulo(destino) : VAN.titulo(destino),
+      text: corto(p.mirar ? MIRAR.texto(quienes, p.comida!, 2 * p.dias! + 1) : VAN.texto(quienes, lista(p.lleva!), p.comida!, p.dias!), TEXTO_MAX),
       options: [...VAN.opciones],
       gravity: "neutra",
-      cause: corto(VAN.causa(this.pagan(k, d, p.lleva!), riesgoPalabra(p.ppm!), causaCamino(p.peor!)), CAUSA_MAX),
+      cause: corto(p.mirar ? MIRAR.causa(riesgoPalabra(p.ppm!), causaCamino(p.peor!)) : VAN.causa(this.pagan(k, d, p.lleva!), riesgoPalabra(p.ppm!), causaCamino(p.peor!)), CAUSA_MAX),
       personId: p.guia,
       source: "comercio:caravana",
     });
@@ -408,6 +426,7 @@ export class Caravanas {
       id: this.sig++, o: o.id, ox: o.x, oy: o.y, k, d, x: cel.x, y: cel.y, dias: p.dias!, sale: sim.tick, hecho: 0,
       gente: [...p.gente!], nombres, guia: p.guia!, nivel: p.nivel!, lleva: p.lleva!, dado: [], trae: [], comida: p.comida!,
       muertos: [], percances: [], cuentan: [], devuelto: [],
+      ...(p.mirar ? { mi: 1 as const } : {}),
     };
     this.viajes.push(v);
     if (!this.ruta(o.id, k, d)) this.rutas.push({ o: o.id, k, d, viajes: 0, mala: 0, nombre: "" });
@@ -432,12 +451,12 @@ export class Caravanas {
     const sim = this.sim;
     for (const v of this.viajes.slice()) {
       const dia = Math.floor((sim.tick - v.sale) / TICKS_PER_DAY);
-      while (v.hecho < dia && v.hecho <= 2 * v.dias) {
+      while (v.hecho < dia && v.hecho <= finDe(v)) {
         this.paso(v, v.hecho);
         v.hecho++;
         this.version++;
       }
-      if (v.hecho > 2 * v.dias) this.volver(v);
+      if (v.hecho > finDe(v)) this.volver(v);
     }
     this.deudas();
   }
@@ -445,8 +464,8 @@ export class Caravanas {
   /** Celda del día `j` del viaje (ida, allá o vuelta). */
   celdaDia(v: Viaje, j: number): { x: number; y: number } {
     if (j < v.dias) return celdaDelDia(v.ox, v.oy, v.x, v.y, j, v.dias);
-    if (j === v.dias) return { x: v.x, y: v.y };
-    return celdaDelDia(v.x, v.y, v.ox, v.oy, j - v.dias - 1, v.dias);
+    if (j <= v.dias + (v.q ?? 0)) return { x: v.x, y: v.y };
+    return celdaDelDia(v.x, v.y, v.ox, v.oy, j - v.dias - 1 - (v.q ?? 0), v.dias);
   }
 
   vivos(v: Viaje): number[] {
@@ -458,6 +477,7 @@ export class Caravanas {
       if (this.vivos(v).length) this.alla(v);
       return;
     }
+    if (j > v.dias && j <= v.dias + (v.q ?? 0)) return; // ciudades vecinas, parte 2: los días de más, allá
     if (!this.vivos(v).length) return;
     const c = this.celdaDia(v, j);
     const q = this.riesgo(c.x, c.y, this.ruta(v.o, v.k, v.d));
@@ -499,6 +519,7 @@ export class Caravanas {
     const c = v.d;
     const clan = w.world.clans[c];
     if (!clan || w.gone[c]) return;
+    this.llegaHook?.(v); // ciudades vecinas, parte 2: la ficha anota que la vimos
     // Un tabú que no sabíamos se rompe allá: devuelven lo ofendido y queda el agravio (desde ahí se sabe).
     const j = co.tabuRoto(c, v.lleva);
     if (j >= 0) {
@@ -691,7 +712,7 @@ export class Caravanas {
     const trajeron = v.trae.length ? lista(v.trae) : VUELTA.nadaTrajeron;
     // Si no cabe en la carta, se dejan afuera las últimas cosas que cuentan (la crónica anota el viaje igual).
     const cuentan = [...v.cuentan];
-    const armar = () => VUELTA.texto(dimos, trajeron) + VUELTA.camino(v.percances) + VUELTA.cuentan(cuentan);
+    const armar = () => (v.mi ? MIRAR.vuelta : VUELTA.texto(dimos, trajeron)) + VUELTA.camino(v.percances) + VUELTA.cuentan(cuentan);
     let text = armar();
     while (text.length > TEXTO_MAX && cuentan.length) {
       cuentan.pop();
@@ -813,6 +834,42 @@ export class Caravanas {
     return f > 0 && h ? DEUDA.pide(this.nombre(f - 1)) : "";
   }
 
+  // ------------------------------------------------------------------ ciudades vecinas, parte 2
+
+  /** La caravana nuestra que está hoy en la ciudad del clan `c` (con alguien vivo), o null. Sin efectos. */
+  enCiudad(c: number): Viaje | null {
+    for (const v of this.viajes) {
+      if (v.k !== 0 || v.d !== c || this.co.world.gone[c] || !this.vivos(v).length) continue;
+      const dia = Math.floor((this.sim.tick - v.sale) / TICKS_PER_DAY);
+      if (dia >= v.dias && dia <= v.dias + (v.q ?? 0)) return v;
+    }
+    return null;
+  }
+
+  /** Días que les quedan allá contando hoy (1 = se vuelven mañana). */
+  diasAlla(v: Viaje): number {
+    return v.dias + (v.q ?? 0) - Math.floor((this.sim.tick - v.sale) / TICKS_PER_DAY) + 1;
+  }
+
+  /** ¿Pueden quedarse otro día? (no pasaron del tope y hay comida para ellos). */
+  puedeQuedar(v: Viaje): boolean {
+    return (v.q ?? 0) < QUEDAR_MAX && Math.floor(this.sim.stock.food) >= this.vivos(v).length;
+  }
+
+  /** "Que se queden un día más": una ración por persona sale de la despensa (la llevan los que van). */
+  quedar(c: number): void {
+    const v = this.enCiudad(c);
+    if (!v) return;
+    if ((v.q ?? 0) >= QUEDAR_MAX) return this.sim.say(MIRAR.noQuedan);
+    const n = this.vivos(v).length;
+    if (Math.floor(this.sim.stock.food) < n) return this.sim.say(MIRAR.sinComida);
+    this.sim.stock.food -= n;
+    v.q = (v.q ?? 0) + 1;
+    v.comida += n;
+    this.version++;
+    this.sim.say(MIRAR.quedan(v.q));
+  }
+
   // ------------------------------------------------------------------ vistas
 
   /** Rutas y caravanas para el mapa del mundo. */
@@ -832,10 +889,10 @@ export class Caravanas {
       return [{ x0: a.x, y0: a.y, x1: b.x, y1: b.y, viajes: r.viajes, camino, peligrosa, linea: RUTA.linea(r.nombre || `A ${this.destino(r.k, r.d)}`, r.viajes, estado) }];
     });
     const caravanas = this.viajes.map((v) => {
-      const j = Math.min(2 * v.dias, Math.max(0, Math.floor((sim.tick - v.sale) / TICKS_PER_DAY)));
+      const j = Math.min(finDe(v), Math.max(0, Math.floor((sim.tick - v.sale) / TICKS_PER_DAY)));
       const c = this.celdaDia(v, j);
-      const fase = j < v.dias ? VAN.faseIda : j === v.dias ? VAN.faseAlla : VAN.faseVuelta;
-      const quedan = Math.max(1, Math.ceil((v.sale + (2 * v.dias + 1) * TICKS_PER_DAY - sim.tick) / TICKS_PER_DAY));
+      const fase = j < v.dias ? VAN.faseIda : j <= v.dias + (v.q ?? 0) ? VAN.faseAlla : VAN.faseVuelta;
+      const quedan = Math.max(1, Math.ceil((v.sale + (finDe(v) + 1) * TICKS_PER_DAY - sim.tick) / TICKS_PER_DAY));
       return { x: c.x, y: c.y, linea: VAN.fila(listaNombres(v.nombres, 4), this.destino(v.k, v.d), fase, quedan) };
     });
     return { rutas, caravanas };
@@ -951,6 +1008,7 @@ export function installCaravanas(sim: Sim, st: SystemsState): Caravanas | null {
     };
   sim.onCommand("trato", (_s, c: Command) => {
     if (c.type === "trato" && c.act === "ir" && Number.isInteger(c.clan)) mod.pedir(0, c.clan as number);
+    if (c.type === "trato" && c.act === "quedar" && Number.isInteger(c.clan)) mod.quedar(c.clan as number);
   });
   sim.onCommand("choose", (_s, c: Command) => {
     if (c.type === "choose") mod.choose(c.card, c.option);

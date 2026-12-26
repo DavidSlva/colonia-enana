@@ -126,7 +126,9 @@ import {
   TALLERES,
   TALLER,
   CUARTO_Z1,
+  CASA,
 } from "../../content/obras";
+import type { CasaSim } from "./construir";
 import { CUARTO_CURAR } from "../../content/enfermeria";
 import { CUARTO_COMEDOR } from "../../content/salas";
 import { huertosOf } from "./huertos";
@@ -134,7 +136,13 @@ import { sitioCama, mejorSitioHoguera, porqueHoguera, evaluarSitio, salidaParaHo
 import type { Destino } from "../zonas/api";
 
 export const OBRAS_BLOB = "obras";
+/**
+ * 4 (Muros de verdad, parte 6, 2026-12-26): las camas de las casas (`Motivo.Casa`), su piel de abrigo (`cp`, claves de
+ * lugar), sus camas de madera (`cm`, [casilla, escalón]) y los arreglos pendientes (`cj`). Solo si hay algo de eso: una
+ * partida sin casas sigue guardando el 3, igual que antes (mismo `stateHash`). El 1 al 3 cargan igual (sin casas).
+ */
 const OBRAS_FORMAT = 3;
+const OBRAS_FORMAT_CASAS = 4;
 
 // ------------------------------------------------------------------ números (los de ajuste, en tuning.ts)
 
@@ -175,6 +183,8 @@ const OB_T0 = (T_REPARTO - S_REPARTO * OB_PERIOD + TICKS_PER_DAY) % TICKS_PER_DA
 export const LLEGADA_TICK = 200;
 /** Hasta cuántos N0 corre la vuelta de la llegada de una vez (la expedición; una partida de prueba grande no). */
 const LLEGADA_MAX_N0 = 40;
+/** Muros, parte 6: pieles que se guardan (además de una por mayor) antes de llevar una a una casa. */
+const CASA_PIELES_RESERVA = 3;
 
 export function obSliceAt(tick: number): number {
   const d = (((tick - OB_T0) % TICKS_PER_DAY) + TICKS_PER_DAY) % TICKS_PER_DAY;
@@ -199,6 +209,8 @@ export const enum Motivo {
   Pareja = 1,
   /** REV6A-07: los fundadores llegaron sin lugar (los primeros LLEGADA.dias días). */
   Llegada = 2,
+  /** Muros, parte 6: una familia sin casa y una casa vacía (una familia en cada casa). */
+  Casa = 3,
 }
 
 /** Marcas por persona del censo (Obras.marcar). */
@@ -409,6 +421,10 @@ interface SavedBlock {
   hogNoches?: number[];
   hogDia?: number;
   primera?: number;
+  /** Formato 4 (Muros, parte 6): pieles de las casas, camas de madera [casilla, escalón] y arreglos pendientes. */
+  cp?: number[];
+  cm?: number[];
+  cj?: number[];
 }
 
 /** Lo que la tarjeta de una casilla dice de su obra (lo arma el worker). */
@@ -880,6 +896,8 @@ export class Obras {
           const tr = this.calidadDe(g, false).tramo;
           if (tr === Tramo.Digno) sim.people?.addThought(pid, "lugar_hermoso");
           else if (tr === Tramo.Pelado) sim.people?.addThought(pid, "lugar_feo");
+          // Muros, parte 6: la casa cuidada también se agradece al despertar (como el dormitorio cuidado de las salas).
+          else if (tr === Tramo.Cuidado && g.z === 0 && this.esCasa(o)) sim.people?.addThought(pid, "desperto_en_su_casa");
         }
       }
       if (fn === CuartoFn.Corro || fn === CuartoFn.Comun || fn === CuartoFn.Revuelto) {
@@ -1014,7 +1032,16 @@ export class Obras {
     const px = pos % W,
       py = Math.floor((pos % plane) / W);
     const g: Geo = { seq: m.tileSeq, ver: m.version, cseq: m.changeSeq, cerrado: false, tiles: SIN_CASILLAS, bocas: 0, fuego: false, z, x0: px, y0: py, x1: px, y1: py };
-    if (z === 0 || !m.walkable(pos)) return g;
+    // Muros, parte 6: arriba, solo el adentro de una casa (techo y puerta) es un cuarto. Lo demás no, y su caja se agranda
+    // dos casillas: así el muro que cierra una casa alrededor invalida la caché (los muros quedan a 3 o menos).
+    if (z === 0 && !this.casaHook?.(pos)) {
+      g.x0 -= 2;
+      g.y0 -= 2;
+      g.x1 += 2;
+      g.y1 += 2;
+      return g;
+    }
+    if (!m.walkable(pos)) return g;
     const cap = CQ.length;
     let tot = 1,
       head = 0,
@@ -1167,9 +1194,12 @@ export class Obras {
       return mas({ fn, nombre: g.fuego ? CUARTO.comunFuego : CUARTO.comun, porque: g.fuego ? CUARTO.porComunFuego : CUARTO.porComun(hs.length), efecto: CUARTO.efComun });
     const o = hs[0];
     let nombre: string;
-    if (o.vacia > sim.tick) nombre = o.difunto >= 0 ? CUARTO.aquiDormia(firstName(sim, o.difunto)) : CUARTO.vacio;
-    else if (o.dueno < 0) nombre = CUARTO.vacio;
-    else nombre = CUARTO.familia(this.hogarDe(o));
+    // Muros, parte 6: el cuarto de una casa es la casa de su familia.
+    const casa = g.z === 0 && this.esCasa(o);
+    if (o.vacia > sim.tick) nombre = o.difunto >= 0 ? CUARTO.aquiDormia(firstName(sim, o.difunto)) : casa ? CASA.vacia : CUARTO.vacio;
+    else if (o.dueno < 0) nombre = casa ? CASA.vacia : CUARTO.vacio;
+    else nombre = casa ? CASA.cuarto(this.hogarDe(o)) : CUARTO.familia(this.hogarDe(o));
+    if (casa) return mas({ fn, nombre, porque: CASA.porque, efecto: CASA.efecto });
     return mas({ fn, nombre, porque: CUARTO.porFamilia(g.tiles.length, g.bocas), efecto: CUARTO.efFamilia });
   }
 
@@ -1359,6 +1389,15 @@ export class Obras {
     // Fase 6g, tramo 3: muebles de madera y mantas en las camas (la elaboración los cuenta y los nombra).
     const mu = this.mueblesHook?.(t, camas);
     if (mu) for (const [v, txt] of mu) pts += sig(v, txt);
+    // Muros, parte 6: en una casa, su piel de abrigo y sus camas de madera suman uno cada una.
+    const cs = g.z === 0 && n > 0 ? this.casaHook?.(t[0]) : null;
+    const lc = cs ? this.lugarDeCasa(cs) : undefined;
+    if (lc && lc.estado === ObraEstado.Hecha) {
+      if (this.casaPiel.has(lc.pos)) pts += sig(1, CASA.calidadPiel);
+      let mad = 0;
+      for (const c of lc.camas) if (this.casaMadera.has(c)) mad++;
+      if (mad > 0 && mad >= lc.camas.length) pts += sig(1, CASA.calidadMadera);
+    }
     const tramo = pts >= TRAMO_DESDE[2] ? Tramo.Digno : pts >= TRAMO_DESDE[1] ? Tramo.Cuidado : pts >= TRAMO_DESDE[0] ? Tramo.Sencillo : Tramo.Pelado;
     let sube = "";
     if (texto && tramo !== Tramo.Digno) {
@@ -1422,6 +1461,44 @@ export class Obras {
    */
   rangoHook: ((p: number) => number) | null = null;
   avisosHook: (() => ObrasPendiente[]) | null = null;
+  /**
+   * Muros de verdad, parte 6 (construir.ts): la casa de arriba cuyo adentro tiene la casilla (null si ninguna) y todas
+   * las casas, en orden de casilla. Sin ellos no hay casas: todo como antes.
+   */
+  casaHook: ((i: number) => CasaSim | null) | null = null;
+  casasHook: (() => readonly CasaSim[]) | null = null;
+  /** Muros, parte 6 (salas.ts): la cama de madera que se puede armar hoy con la leña que sobra (escalón y leña), o null. */
+  camaCasaHook: (() => { esc: number; lena: number } | null) | null = null;
+  /** Muros, parte 6: las casas con su piel de abrigo (clave de su lugar), las camas de madera de las casas (casilla →
+   * escalón) y los lugares de casa que esperan su arreglo (piel o camas). Se guardan (`cp`, `cm`, `cj`). */
+  casaPiel = new Set<number>();
+  casaMadera = new Map<number, number>();
+  casaMejora = new Set<number>();
+
+  /** Muros, parte 6: ¿el lugar `o` son las camas de una casa (un jergón con sus camas dentro del 3 × 3 de una casa)? */
+  esCasa(o: Obra): boolean {
+    return o.tipo === ObraTipo.Jergon && o !== this.tall && o !== this.hog && this.casaHook !== null && this.casaHook(o.pos) !== null;
+  }
+
+  /** Muros, parte 6: el lugar (las camas) de la casa `c`, o undefined. */
+  lugarDeCasa(c: CasaSim): Obra | undefined {
+    for (const t of c.adentro) {
+      const o = this.byPos.get(t);
+      if (o && o !== this.tall && o !== this.hog && o.camas.includes(t)) return o;
+    }
+    return undefined;
+  }
+
+  /**
+   * Muros, parte 6, el frío (stoneage.ts): 0 si la casilla no está adentro de una casa; 1 bajo techo (no pasa el frío de
+   * la intemperie); 2 bajo techo y con la piel de abrigo de la casa (abriga como una piel suelta, sin gastarla).
+   */
+  abrigoEn(i: number): number {
+    const c = this.casaHook?.(i);
+    if (!c) return 0;
+    const o = this.lugarDeCasa(c);
+    return o && o.estado === ObraEstado.Hecha && this.casaPiel.has(o.pos) ? 2 : 1;
+  }
 
   /** ¿Hay piedra (o piedra y hueso) para tallar una herramienta? */
   private piedraAMano(): boolean {
@@ -1781,7 +1858,7 @@ export class Obras {
       const d = o.dueno;
       if (d < 0) continue;
       this.marcas(d);
-      if (this.pos[d] !== st || Obras.mejor(o, obras[this.po[d]])) {
+      if (this.pos[d] !== st || this.mejor(o, obras[this.po[d]])) {
         this.pos[d] = st;
         this.po[d] = k;
       }
@@ -1790,8 +1867,9 @@ export class Obras {
   }
 
   /** ¿`o` es mejor lugar que `p` para el mismo hogar? Hecho antes que por hacer; un nicho antes que el corro. */
-  private static mejor(o: Obra, p: Obra): boolean {
-    const r = (x: Obra) => (x.estado === ObraEstado.Hecha ? 2 : 0) + (x.tipo === ObraTipo.Nicho ? 1 : 0);
+  private mejor(o: Obra, p: Obra): boolean {
+    // Muros, parte 6: las camas de una casa, hechas, antes que cualquier otro lugar (una familia en cada casa).
+    const r = (x: Obra) => (x.estado === ObraEstado.Hecha ? 2 : 0) + (x.tipo === ObraTipo.Nicho ? 1 : 0) + (x.estado === ObraEstado.Hecha && this.esCasa(x) ? 2 : 0);
     return r(o) > r(p);
   }
 
@@ -1886,10 +1964,12 @@ export class Obras {
       if (o.dueno < 0) continue;
       const p = owned(o.dueno)!;
       if (o === p || (o.tipo === ObraTipo.Nicho && o.estado !== ObraEstado.Hecha && p.tipo !== ObraTipo.Nicho)) continue; // upgrade en curso
+      if (o.estado !== ObraEstado.Hecha && o.motivo === Motivo.Casa && this.esCasa(o)) continue; // la casa que tienden para ellos
       o.dueno = -1;
     }
     // 3. Hogares sin lugar: los mayores primero (el libre más cerca del fuego), luego por id.
-    const free = this.obras.filter((o) => o.dueno < 0 && !(o.vacia > sim.tick));
+    // Muros, parte 6: las camas de una casa libre no se reparten aquí: van a una familia (paso 4).
+    const free = this.obras.filter((o) => o.dueno < 0 && !(o.vacia > sim.tick) && !this.esCasa(o));
     if (free.length) {
       const order: number[] = [];
       for (const h of heads) if (!owned(h)) order.push(h);
@@ -1908,7 +1988,154 @@ export class Obras {
       }
     }
     if (msgs.length) sim.say(msgs[0] + (msgs.length > 1 ? TEXTOS.yMas(msgs.length - 1) : ""));
+    this.casas(v);
     this.version++;
+  }
+
+  /**
+   * Muros de verdad, parte 6 (decisión 3 de David: una familia duerme en cada casa). Al alba, cada casa entera sin
+   * camas recibe las de una familia (pareja, o alguien con sus hijos) que no vive en casa: primero la que duerme peor
+   * (sin lugar, en el corro o al raso, antes que en un nicho o una sala), después la más grande, el rango, los mayores y
+   * el id. Las camas nacen como fantasma (un día antes, con su causa) y la familia se muda cuando están hechas: su lugar
+   * de antes queda libre (la mudanza se dice en la barra). Las camas de una casa que quedaron libres van igual a la
+   * familia que sigue. Y la casa hecha pide su arreglo: la piel de abrigo si sobran pieles, las camas de madera si saben
+   * hacerlas y sobra leña. Sin azar, en orden de casilla; nada recorre el mapa.
+   */
+  private casas(v: Vuelta, demo = false): void {
+    const lista = this.casasHook?.();
+    if (!lista || !lista.length || this.paradoHook?.()) return;
+    const sim = this.sim;
+    const m = sim.map;
+    const owned = this.principales();
+    const enCasa = (h: number) => {
+      for (const o of this.obras) if (o.dueno === h && this.esCasa(o)) return true;
+      return false;
+    };
+    // Las familias sin casa, con lo mal que duermen (0 sin lugar, 1 corro o al raso, 2 un cuarto) y su tamaño.
+    const fams: { h: number; hi: number; peor: number; size: number; kids: number; adults: number }[] = [];
+    let pedidas = -1;
+    const familias = () => {
+      if (pedidas >= 0) return;
+      pedidas = 0;
+      for (let i = 0; i < v.nh; i++) {
+        const h = v.hh[i];
+        const nm = this.vivos(v, i);
+        let adults = 0,
+          kids = 0;
+        for (let j = 0; j < nm; j++) if (v.stg[this.tmp[j]] === 0) kids++;
+        else adults++;
+        if (!adults || (adults < 2 && !kids && !demo) || enCasa(h)) continue;
+        const o = owned(h);
+        const fn = o && o.estado === ObraEstado.Hecha ? this.funcion(o.camas[0] ?? o.pos) : CuartoFn.Ninguno;
+        const peor = !o || o.estado !== ObraEstado.Hecha ? 0 : fn === CuartoFn.Corro || fn === CuartoFn.Comun || fn === CuartoFn.Revuelto || fn === CuartoFn.Ninguno ? 1 : 2;
+        // (En la demo, siempre tres camas: que se vea la casa de una familia aunque la partida recién empiece.)
+        fams.push({ h, hi: i, peor, size: demo ? 3 : Math.min(3, Math.min(2, adults) + (kids > 0 ? 1 : 0)), kids, adults });
+      }
+      const rk = this.rangoHook;
+      const eld = (h: number) => (this.flag(h, MAYOR) ? 1 : 0);
+      fams.sort((x, y) => x.peor - y.peor || y.size - x.size || (rk ? rk(y.h) - rk(x.h) : 0) || eld(y.h) - eld(x.h) || x.h - y.h);
+    };
+    let dicho = "";
+    let dichoPos = -1;
+    for (const c of lista) {
+      if (!this.casaHook?.(c.adentro[4])) continue; // ya no está entera
+      const o = this.lugarDeCasa(c);
+      if (o && o.dueno >= 0) continue;
+      if (o && o.vacia > sim.tick) continue; // "Aquí dormía": la casa queda unos días vacía
+      familias();
+      const f = fams.shift();
+      if (!f) break;
+      if (o) {
+        // Las camas de una casa libre: a la familia que sigue (la mudanza se dice al alba siguiente, en `camas`).
+        o.dueno = f.h;
+        o.motivo = Motivo.Casa;
+        continue;
+      }
+      // Las camas nuevas: dos al fondo (lejos de la puerta) y la chica en el medio, pegada a la de la madre.
+      const camas = this.camasDeCasa(c, f.size);
+      let ok = camas.length > 0;
+      for (const t of camas) if (!this.libre(t) || m.tiles[t] !== Tile.Open || this.byPos.has(t) || this.vedaDestino(ObraTipo.Jergon, t)) ok = false;
+      if (!ok) {
+        fams.unshift(f);
+        continue;
+      }
+      const obra: Obra = {
+        pos: camas[0], tipo: ObraTipo.Jergon, estado: ObraEstado.Fantasma, dueno: f.h, autor: -1, dia: sim.tick, inicio: sim.tick + FANTASMA_TICKS,
+        r1: -1, r2: -1, quien: f.h, noches: 0, motivo: Motivo.Casa, tallos: 0, celdas: [], camas, vacia: 0, difunto: -1, pide: false, rollo: [], ocup: [],
+      };
+      obra.pide = this.autonomia === Autonomia.Preguntan || this.asiNo.has(obra.tipo);
+      this.obras.push(obra);
+      this.index(obra);
+      if (!dicho) {
+        const nm = this.vivos(v, f.hi);
+        const pids: number[] = [];
+        for (let j = 0; j < nm; j++) pids.push(sim.agents.nameId[this.tmp[j]]);
+        dicho = this.paraQuien(f.h, pids);
+        dichoPos = obra.pos;
+      }
+    }
+    if (dicho) this.anunciar(CASA.manana(dicho), dichoPos);
+    // El arreglo de las casas hechas: la piel de abrigo y las camas de madera (un trabajo por casa, en `validar`).
+    const sa = stoneAgeOf(sim);
+    for (const c of lista) {
+      const o = this.lugarDeCasa(c);
+      if (!o || o.estado !== ObraEstado.Hecha || o.dueno < 0 || this.casaMejora.has(o.pos)) continue;
+      if ((!this.casaPiel.has(o.pos) && this.pielSobra(sa)) || (this.faltaMadera(o) && this.camaCasaHook?.())) this.casaMejora.add(o.pos);
+    }
+  }
+
+  /** Muros, parte 6: las casillas de las camas de una casa para `size` (1 a 3): al fondo, lejos de la puerta. */
+  private camasDeCasa(c: CasaSim, size: number): number[] {
+    // `adentro` va por filas (3 × 3). El fondo es la fila (o columna) opuesta a la puerta.
+    const a = c.adentro;
+    const fondo = c.lado === 0 ? [a[6], a[8], a[7]] : c.lado === 1 ? [a[0], a[2], a[1]] : c.lado === 2 ? [a[2], a[8], a[5]] : [a[0], a[6], a[3]];
+    return fondo.slice(0, Math.max(1, Math.min(3, size)));
+  }
+
+  /** Muros, parte 6: ¿sobra una piel para la casa? (pasada la reserva: una por mayor y tres más, como la elaboración). */
+  private pielSobra(sa: ReturnType<typeof stoneAgeOf>): boolean {
+    if (!sa) return false;
+    let mayores = 0;
+    const ag = this.sim.agents;
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && this.stage(ag.nameId[a]) === 2) mayores++;
+    return sa.hide > mayores + CASA_PIELES_RESERVA;
+  }
+
+  /** Muros, parte 6: ¿a alguna cama de la casa le falta su cama de madera (o una mejor que la que se sabe hacer)? */
+  private faltaMadera(o: Obra): boolean {
+    const h = this.camaCasaHook?.();
+    if (!h) return false;
+    for (const t of o.camas) if ((this.casaMadera.get(t) ?? 0) < h.esc) return true;
+    return false;
+  }
+
+  /** Muros, parte 6: el arreglo de la casa, hecho por `a`: la piel y las camas de madera que alcancen ahora. */
+  private mejorarCasa(o: Obra, a: number): void {
+    const sim = this.sim;
+    this.casaMejora.delete(o.pos);
+    const sa = stoneAgeOf(sim);
+    const quien = o.dueno >= 0 ? this.paraQuien(o.dueno, [o.dueno]) : "la colonia";
+    const dichos: string[] = [];
+    if (!this.casaPiel.has(o.pos) && sa && this.pielSobra(sa)) {
+      sa.hide--;
+      this.casaPiel.add(o.pos);
+      dichos.push(CASA.piel(quien));
+    }
+    if (sa) {
+      let hechas = 0;
+      for (const t of o.camas) {
+        const h = this.camaCasaHook?.();
+        if (!h || (this.casaMadera.get(t) ?? 0) >= h.esc) continue;
+        sa.fuel -= h.lena;
+        this.casaMadera.set(t, h.esc);
+        hechas++;
+      }
+      if (hechas) dichos.push(CASA.madera(quien));
+    }
+    if (!dichos.length) return;
+    this.version++;
+    sim.say(dichos[0]);
+    if (a >= 0) sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
   }
 
   /** El lugar de cada colono N0 y las mudanzas, con su motivo (cimiento 13d: nadie se muda sin motivo). */
@@ -1920,6 +2147,8 @@ export class Obras {
     const partner = (p: number) => people?.livingPartner?.(p) ?? -1;
     const owned = this.principales();
     const msgs: string[] = [];
+    let casaPos = 0,
+      casaN = 0;
     for (let i = 0; i < v.nh; i++) {
       const head = v.hh[i];
       const nm = this.vivos(v, i);
@@ -1927,10 +2156,20 @@ export class Obras {
       const o = owned(head);
       const nw = o ? o.pos : -1;
       let dicho = false;
+      // Muros, parte 6: la familia que se muda a sus camas hechas de una casa lo dice una vez, con su causa.
+      const casa = !!o && o.estado === ObraEstado.Hecha && this.esCasa(o);
       for (let j = 0; j < nm; j++) {
         const a = ms[j];
         const prev = this.cama[a];
         this.cama[a] = nw;
+        if (casa && prev !== nw && !dicho) {
+          const pids: number[] = [];
+          for (let x = 0; x < nm; x++) pids.push(ag.nameId[ms[x]]);
+          msgs.splice(casaN++, 0, CASA.seMudan(this.paraQuien(head, pids), nm === 1));
+          if (!casaPos) casaPos = o!.pos + 1;
+          dicho = true;
+          continue;
+        }
         if (prev === nw || prev < 0 || dicho) continue;
         const pid = ag.nameId[a];
         const po = this.byPos.get(prev);
@@ -1952,7 +2191,8 @@ export class Obras {
         else if (o && !adult) msgs.push(TEXTOS.duermeCon(firstName(sim, pid), firstName(sim, head)));
       }
     }
-    if (msgs.length) sim.say(msgs[0] + (msgs.length > 1 ? TEXTOS.yMas(msgs.length - 1) : ""));
+    if (casaPos) this.anunciar(msgs[0] + (msgs.length > 1 ? TEXTOS.yMas(msgs.length - 1) : ""), casaPos - 1);
+    else if (msgs.length) sim.say(msgs[0] + (msgs.length > 1 ? TEXTOS.yMas(msgs.length - 1) : ""));
     this.version++;
     this.contarFrio(v);
   }
@@ -2345,7 +2585,8 @@ export class Obras {
         // Jergón: suelo libre, fuera de un paso de una casilla, no pegado a la hoguera, a una escalera ni al agua.
         if (d >= 2) {
           if (this.delJugador(i)) rz[SinSitio.Prohibido]++;
-          else if (this.libre(i)) {
+          else if (this.libre(i) && !(z === 0 && this.casaHook !== null && this.casaHook(i))) {
+            // (Muros, parte 6: el adentro de una casa es para las camas de su familia, no para el corro.)
             const n = solidAt(x, y - 1),
               s = solidAt(x, y + 1),
               wv = solidAt(x - 1, y),
@@ -2647,6 +2888,34 @@ export class Obras {
     this.camas(v);
   }
 
+  /**
+   * Muros, parte 6, solo para la demo (`?demo=casas&familias=1`): cada casa recibe sus camas hechas (si faltan familias,
+   * un hogar cualquiera), todas con su piel de abrigo y una sí y otra no con camas de madera, y los hogares se mudan.
+   * Devuelve las casas habitadas. No es parte del juego.
+   */
+  amueblarCasasDemo(): number {
+    const v = new Vuelta();
+    this.ensure();
+    v.start(this.sim.agents.count);
+    this.censo(v, 0, v.n);
+    this.armarHogares(v);
+    this.repartir(v);
+    this.casas(v, true);
+    let n = 0;
+    for (const c of this.casasHook?.() ?? []) {
+      const o = this.lugarDeCasa(c);
+      if (!o || o.dueno < 0) continue;
+      o.estado = ObraEstado.Hecha;
+      o.pide = false;
+      this.casaPiel.add(o.pos);
+      if (n % 2 === 0) for (const t of o.camas) this.casaMadera.set(t, n % 4 === 0 ? 1 : 2);
+      n++;
+    }
+    this.repartir(v);
+    this.camas(v);
+    return n;
+  }
+
   /** El planificador de una vez (censo, deseos, búsqueda y crear), sin tocar la vuelta en curso. */
   planificar(): void {
     const v = new Vuelta();
@@ -2749,6 +3018,13 @@ export class Obras {
     }
     const k = this.obras.indexOf(o);
     if (k >= 0) this.obras.splice(k, 1);
+    // Muros, parte 6: la piel de la casa vuelve al almacén; las camas de madera quedan como leña perdida.
+    if (this.casaPiel.delete(o.pos)) {
+      const sa = stoneAgeOf(this.sim);
+      if (sa) sa.hide++;
+    }
+    this.casaMejora.delete(o.pos);
+    for (const c of o.camas) this.casaMadera.delete(c);
     if (o.tallos) {
       const sa = stoneAgeOf(this.sim);
       if (sa) sa.fuel += o.tallos;
@@ -2806,6 +3082,11 @@ export class Obras {
         this.quitarObra(o);
         continue;
       }
+      if (o.estado === ObraEstado.Hecha && !parado && this.casaMejora.size && this.casaMejora.has(o.pos) && jobs.jobAt[o.pos] < 0) {
+        // Muros, parte 6: el arreglo de la casa (la piel, las camas de madera), un trabajo sobre su primera cama.
+        jobs.create(o.pos, JOB_JERGON);
+        continue;
+      }
       if (o.estado === ObraEstado.Hecha || o.pide) continue;
       if (o.estado === ObraEstado.Fantasma && sim.tick < o.inicio) continue;
       if (parado) continue; // tramo 4: Dormir parada (sus trabajos ya se cancelaron al pararla)
@@ -2849,6 +3130,10 @@ export class Obras {
     const sim = this.sim;
     const o = this.byPos.get(t);
     if (!o) return;
+    if (o.estado === ObraEstado.Hecha) {
+      if (this.casaMejora.has(o.pos)) this.mejorarCasa(o, a);
+      return;
+    }
     const m = sim.map;
     if (o.tipo === ObraTipo.Nicho && TILE_INFO[m.tiles[t]].solid) {
       const tile = m.tiles[t];
@@ -3105,7 +3390,7 @@ export class Obras {
     if (!o && Number.isInteger(to) && to >= 0 && to < sim.map.size) return void this.cavaHook?.mover(pos, to); // CAVA-02: una sala
     if (!o || !Number.isInteger(to) || to < 0 || to >= sim.map.size) return;
     if (o === this.tall || o === this.hog) return this.moverPropuesta(o, pos, to);
-    if (o.vacia > sim.tick) return;
+    if (o.vacia > sim.tick || this.esCasa(o)) return; // las camas de una casa no se mueven (son de la casa)
     if (o.tipo === ObraTipo.Jergon) {
       const why = this.sitioJergon(to, o);
       if (why) return sim.say(why);
@@ -3713,7 +3998,11 @@ export class Obras {
         const k = o.camas.indexOf(t);
         const f = k < 0 ? 0 : o.tipo === ObraTipo.Jergon ? 1 : k === 2 ? 3 : 2;
         const roll = all || (k >= 0 && o.rollo.length && this.enrollada(o, k)) ? 4 : 0;
-        const madera = f === 1 && this.camaMaderaHook?.(t) ? (16 + ((this.camaEscHook?.(t) ?? 0) >= 2 ? 32 : 0)) : 0;
+        let madera = f === 1 && this.camaMaderaHook?.(t) ? (16 + ((this.camaEscHook?.(t) ?? 0) >= 2 ? 32 : 0)) : 0;
+        // Muros, parte 6: las camas de una casa, con su madera (+16, torneada +32) y su piel de abrigo (+64).
+        const cm = f === 1 && z === 0 && this.casaMadera.size ? this.casaMadera.get(t) : undefined;
+        if (cm !== undefined) madera = 16 + (cm >= 2 ? 32 : 0);
+        if (f === 1 && z === 0 && this.casaPiel.has(o.pos) && o.estado === ObraEstado.Hecha) madera += 64;
         out.push(m.xOf(t), m.yOf(t), f === 0 ? 0 : f + roll + madera, o.estado);
       }
     }
@@ -3782,6 +4071,7 @@ export class Obras {
       const q = (sim.people as PeopleExtra | null)?.livingPartner?.(o.quien) ?? -1;
       causa = TEXTOS.causaPareja(quien, q >= 0 ? firstName(sim, q) : "su pareja");
     } else if (o.motivo === Motivo.Llegada) causa = LLEGADA.causa(o.noches);
+    else if (o.motivo === Motivo.Casa) causa = CASA.causa(o.dueno >= 0 ? this.paraQuien(o.dueno, pids.length ? pids : [o.dueno]) : quien);
     else causa = TEXTOS.causaSuelo(quien, o.noches, sim.map.zOf(o.pos) > 0);
     let cuando: string;
     // REV6C-09: lo que espera tu sí no promete un día (la tarjeta ya dice "no lo empiezan sin tu sí").
@@ -3816,12 +4106,14 @@ export class Obras {
           break;
         }
     }
+    const casa = this.esCasa(o);
+    if (casa && o.estado === ObraEstado.Hecha && !vacia) nota = this.casaPiel.has(o.pos) ? CASA.notaPiel : CASA.notaSinPiel;
     const asi = ASI_NO.plural[o.tipo] ?? "";
     if (o.pide) nota = this.asiNo.has(o.tipo) ? ASI_NO.tarjeta(asi) : PIDEN.tarjeta;
     const cuarto = o.estado === ObraEstado.Hecha ? this.cuarto(pos) : null;
     // Salas equipadas, parte 2: la cama dentro de un dormitorio (o de un cuarto de curar) cavado muestra su sala.
     const salaEq = o.estado === ObraEstado.Hecha ? (this.salaTarjetaHook?.(pos) ?? null) : null;
-    const movible = !vacia && (o.tipo === ObraTipo.Jergon || (o.estado !== ObraEstado.Hecha && !this.empezado(o)));
+    const movible = !vacia && !casa && (o.tipo === ObraTipo.Jergon || (o.estado !== ObraEstado.Hecha && !this.empezado(o)));
     return {
       ...(o.pide ? { pide: true } : {}),
       ...(cuarto ? { cuarto } : {}),
@@ -3829,10 +4121,10 @@ export class Obras {
       ...(movible ? { moverTxt: o.tipo === ObraTipo.Jergon ? MOVER.ayudaJergon : MOVER.ayudaNicho } : {}),
       asiNo: this.asiNo.has(o.tipo) ? "quitar" : "poner",
       tipo: o.tipo,
-      nombre: this.nombre(o),
+      nombre: casa ? CASA.nombre : this.nombre(o),
       estado: o.estado === ObraEstado.Fantasma ? "fantasma" : o.estado === ObraEstado.EnObra ? "en obra" : "hecha",
       para,
-      texto: o.tipo === ObraTipo.Nicho && sizeOf(o) > 1 ? "Un hueco de dos jergones picado en la roca, con una sola boca: abrigado y fuera del paso." : def.texto,
+      texto: casa ? CASA.texto : o.tipo === ObraTipo.Nicho && sizeOf(o) > 1 ? "Un hueco de dos jergones picado en la roca, con una sola boca: abrigado y fuera del paso." : def.texto,
       porque,
       causa,
       cuando,
@@ -4029,8 +4321,9 @@ export class Obras {
     const fila = (o: Obra) => [
       o.pos, o.tipo, o.estado, o.dueno, o.autor, o.dia, o.inicio, o.r1, o.r2, o.quien, o.noches, o.tallos, o.motivo, o.vacia, o.difunto, o.celdas, o.camas, o.pide ? 1 : 0, o.rollo, o.ocup,
     ];
+    const casas = this.casaPiel.size > 0 || this.casaMadera.size > 0 || this.casaMejora.size > 0 || this.obras.some((o) => o.motivo === Motivo.Casa);
     const block: SavedBlock = {
-      v: OBRAS_FORMAT,
+      v: casas ? OBRAS_FORMAT_CASAS : OBRAS_FORMAT,
       obras: this.obras.map(fila),
       au: this.autonomia,
       tall: this.tall ? fila(this.tall) : null,
@@ -4071,6 +4364,13 @@ export class Obras {
       hogDia: this.hogDia,
       primera: this.primera,
     };
+    if (casas) {
+      block.cp = Array.from(this.casaPiel).sort((x, y) => x - y);
+      block.cm = Array.from(this.casaMadera.entries())
+        .sort((x, y) => x[0] - y[0])
+        .flat();
+      block.cj = Array.from(this.casaMejora).sort((x, y) => x - y);
+    }
     const u8 = new TextEncoder().encode(JSON.stringify(block));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
   }
@@ -4103,7 +4403,7 @@ export class Obras {
           quien: int(r[9]),
           noches: int(r[10]),
           tallos: int(r[11]),
-          motivo: (int(r[12]) === Motivo.Pareja ? Motivo.Pareja : int(r[12]) === Motivo.Llegada ? Motivo.Llegada : Motivo.Suelo) as Motivo,
+          motivo: (int(r[12]) === Motivo.Pareja ? Motivo.Pareja : int(r[12]) === Motivo.Llegada ? Motivo.Llegada : int(r[12]) === Motivo.Casa ? Motivo.Casa : Motivo.Suelo) as Motivo,
           vacia: Math.max(0, int(r[13])),
           difunto: r[14] === undefined ? -1 : int(r[14]),
           celdas,
@@ -4181,6 +4481,12 @@ export class Obras {
     for (let k = 0; k + 1 < hn.length; k += 2) if (Number.isInteger(hn[k])) this.hogNoches.set(hn[k], Math.max(0, int(hn[k + 1])));
     this.hogDia = o.hogDia === undefined ? -1 : int(o.hogDia);
     this.primera = ok(o.primera) ? o.primera : -1;
+    // Formato 4 (Muros, parte 6): las casas; los de antes no tienen.
+    this.casaPiel = new Set((o.cp ?? []).filter(ok));
+    this.casaMadera = new Map();
+    const cm = o.cm ?? [];
+    for (let k = 0; k + 1 < cm.length; k += 2) if (ok(cm[k])) this.casaMadera.set(cm[k], Math.max(1, int(cm[k + 1])));
+    this.casaMejora = new Set((o.cj ?? []).filter(ok));
     this.geo.clear();
     this.reindex();
   }
@@ -4227,7 +4533,7 @@ export class Obras {
 
   mudarJergon(pos: number, to: number): boolean {
     const o = this.byPos.get(pos);
-    if (!o || o.tipo !== ObraTipo.Jergon || o.estado !== ObraEstado.Hecha || o.vacia > this.sim.tick || o === this.tall || o === this.hog) return false;
+    if (!o || o.tipo !== ObraTipo.Jergon || o.estado !== ObraEstado.Hecha || o.vacia > this.sim.tick || o === this.tall || o === this.hog || this.esCasa(o)) return false;
     if (this.sitioJergon(to, o)) return false;
     this.unindex(o);
     if (o.tallos) {
@@ -4396,7 +4702,7 @@ function dist(m: GameMap, a: number, b: number): number {
 /** Valida un bloque "obras" (formato 1 o 2; lanza si está dañado). */
 export function parseObrasBlob(buf: ArrayBuffer): SavedBlock {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Partial<SavedBlock>;
-  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2 && o.v !== OBRAS_FORMAT)) throw new Error("bloque de obras inválido");
+  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2 && o.v !== OBRAS_FORMAT && o.v !== OBRAS_FORMAT_CASAS)) throw new Error("bloque de obras inválido");
   const arr = (v: unknown) => (Array.isArray(v) ? (v as number[]) : []);
   const num = (v: unknown, d: number) => (typeof v === "number" ? v : d);
   return {
@@ -4434,6 +4740,9 @@ export function parseObrasBlob(buf: ArrayBuffer): SavedBlock {
     hogNoches: arr(o.hogNoches),
     hogDia: num(o.hogDia, -1),
     primera: num(o.primera, -1),
+    cp: arr(o.cp),
+    cm: arr(o.cm),
+    cj: arr(o.cj),
   };
 }
 
@@ -4486,6 +4795,7 @@ export function installObras(sim: Sim, st: SystemsState, pf: PathFinder): Obras 
   if (sys) {
     sys.carveSpot = () => ob.carveSpot();
     sys.emberLight = (hp) => ob.luzBrasa(hp);
+    sys.casaAbrigo = (i) => ob.abrigoEn(i);
   }
   sim.onCommand("choose", (_s, c: Command) => {
     if (c.type === "choose") ob.responder(c.card, c.option);

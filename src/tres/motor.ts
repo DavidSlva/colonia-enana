@@ -132,6 +132,9 @@ export class Vista3D {
   private pedido = "";
   private verKey = "";
   private ultCam2D = { cx: NaN, cy: NaN };
+  /** Ciudades vecinas, parte 2: el mapa que se dibuja ("" la colonia) y el centro y corte de cada uno. */
+  private mapaId = "";
+  private camPorMapa = new Map<string, { cx: number; cy: number; corte: number }>();
   private readonly rect: THREE.Mesh;
   private readonly anillo: THREE.Mesh;
   private elegido: number | null = null;
@@ -260,6 +263,9 @@ export class Vista3D {
 
   /** Una foto del worker del juego (con `tres`). */
   foto(s: Snapshot): void {
+    // Ciudades vecinas, parte 2 (la escena, src/core/escena): otra ciudad trae solo su mapa y su gente; lo que la
+    // pantalla guarda de la colonia entre fotos (eras, criaturas, zonas) no se dibuja encima.
+    if (s.mapa) s = { ...s, edades: undefined, industria: undefined, criaturas: undefined, zonas: undefined };
     this.ultimaFoto = s;
     this.tick = s.tick;
     const t = s.tres;
@@ -270,7 +276,8 @@ export class Vista3D {
     this.medidas.msFotoWorkerMax = Math.max(this.medidas.msFotoWorkerMax, t.ms);
     // Sin las fotos de arranque (las que mandan niveles enteros): el costo de seguir la partida.
     if (t.bloques.length < 64) { this.medidas.fotosResto++; this.medidas.msFotoResto += t.ms; this.medidas.msFotoRestoMax = Math.max(this.medidas.msFotoRestoMax, t.ms); }
-    if (!this.mapa || this.mapa.w !== s.w || this.mapa.h !== s.h || this.mapa.d !== s.d) this.nuevoMapa(s);
+    if ((s.mapa ?? "") !== this.mapaId) this.cambiarMapa(s);
+    else if (!this.mapa || this.mapa.w !== s.w || this.mapa.h !== s.h || this.mapa.d !== s.d) this.nuevoMapa(s);
     const M = this.mapa!;
     if (t.bloques.length) {
       this.medidas.bloques += t.bloques.length;
@@ -299,6 +306,21 @@ export class Vista3D {
       this.mallaMsg({ t: "bloques", ids: t.bloques, tiles: t.tiles, mats: t.mats, marks: t.marks, muros: t.muros }, tr);
     }
     this.alFotoSeres(t, performance.now());
+  }
+
+  /**
+   * Ciudades vecinas, parte 2: la foto trae otro mapa (`Snapshot.mapa`: la colonia o una ciudad mirada). Cada mapa
+   * recuerda su centro y su corte; uno que nunca se vio abre en su centro, en el nivel de la foto. El ángulo queda.
+   * La cámara no se mueve sola: solo cambia de mapa porque el jugador entró o volvió.
+   */
+  private cambiarMapa(s: Snapshot): void {
+    const t = this.controls.target;
+    if (this.mapa) this.camPorMapa.set(this.mapaId, { cx: t.x, cy: t.z, corte: this.corte });
+    this.mapaId = s.mapa ?? "";
+    const c = this.camPorMapa.get(this.mapaId) ?? { cx: s.w / 2, cy: s.h / 2, corte: s.z };
+    this.o.camara2D?.set(c.cx, c.cy);
+    this.corte = c.corte;
+    this.nuevoMapa(s);
   }
 
   private nuevoMapa(s: Snapshot): void {

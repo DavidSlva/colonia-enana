@@ -100,7 +100,7 @@ export type ToSim =
    * caso "muros", un pueblo arriba con casas, muralla, torre y monumento (muros de verdad, parte 1); caso "casas", cinco
    * casas con techo y puerta (parte 2; `era`: la del dibujo, solo vista).
    */
-  | { type: "demo_construir"; caso?: string; era?: number; pisos?: boolean; renovar?: boolean; muralla?: boolean }
+  | { type: "demo_construir"; caso?: string; era?: number; pisos?: boolean; renovar?: boolean; muralla?: boolean; familias?: boolean }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   /**
@@ -170,6 +170,12 @@ export type ToSim =
    * se puede mandar otra vez con on para cambiarlos sin volver a empezar.
    */
   | { type: "tres"; on: boolean; z0?: number; z1?: number; cx?: number; cy?: number }
+  /**
+   * Ciudades vecinas, parte 2 (src/core/escena, src/client/escena-foto.ts): entrar a mirar la ciudad del clan donde está
+   * nuestra caravana, volver, "que se queden un día más" y tocar una casilla de la ciudad mirada. `max`: gente a la vista
+   * (40 en calidad baja). Nada de esto se guarda ni toca la partida salvo `quedar` (orden del trato).
+   */
+  | { type: "visita"; act: "entrar" | "salir" | "quedar" | "tocar"; clan?: number; x?: number; y?: number; max?: number }
   /** Fase 9a, `?demo=guerra`: la escalada con el clan más cercano ("afilan", "enviado" o "paz"; src/client/guerra-demo.ts). */
   | { type: "demo_guerra"; caso?: string }
   /**
@@ -186,6 +192,8 @@ export type ToSim =
   /** `caso` (por enlace, `?demo=sequia&caso=…`): "sequia" o "irse"; la partida de la demo no se autoguarda. */
   | { type: "demo_sequia"; dias?: number; lluvia?: boolean; caso?: string }
   | { type: "demo_vecinos" }
+  /** Ciudades vecinas, parte 2 (`?demo=ciudad`): la ciudad del clan más cercano, de la era y el estado pedidos. */
+  | { type: "demo_ciudad"; era?: number; estado?: string }
   | { type: "demo_batalla"; caso: string }
   /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
   | { type: "demo_enfermeria"; caso?: string }
@@ -687,9 +695,29 @@ export type GameEvent =
   /** Una carta con opciones venció sin respuesta y se eligió la opción por defecto (sin lugar: x, y, z en 0). */
   | { type: "default_choice"; x: number; y: number; z: number; title: string; option: string; until: number };
 
+/** Ciudades vecinas, parte 2: la ciudad que se mira (o la caravana que llegó y se puede entrar), en cada foto. */
+export interface VisitaView {
+  clan: number;
+  nombre: string;
+  era: string;
+  /** true: la foto es de esa ciudad (no de la colonia). */
+  mirando: boolean;
+  /** Días que les quedan allá contando hoy (0 en la demo: sin caravana). */
+  quedan: number;
+  puedeQuedar: boolean;
+  /** Lo que dice el último toque en la ciudad mirada (una sola foto). */
+  toque?: string;
+}
+
 export interface Snapshot {
   type: "snapshot";
   tick: number;
+  /**
+   * Ciudades vecinas, parte 2 (la escena, src/core/escena): el mapa que trae esta foto, si no es el de la colonia
+   * ("ciudad:3"). La pantalla cambia de mapa (y de cámara, una por mapa) cuando cambia.
+   */
+  mapa?: string;
+  visita?: VisitaView;
   w: number;
   h: number;
   d: number;
@@ -1118,6 +1146,7 @@ export interface DiagLine {
 export type FromSim =
   | Snapshot
   | { type: "diag"; lines: DiagLine[] }
+  /** Ciudades vecinas, parte 2: lo que dice el toque en la ciudad mirada (una línea). */
   | PersonMsg
   | { type: "saved"; data: ArrayBuffer; tag?: string }
   | { type: "loaded"; tag?: string }

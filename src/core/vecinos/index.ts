@@ -50,6 +50,8 @@ import { comercioOf, crecerClanesComercio } from "../comercio";
 import { caravanasOf, crecerClanesCaravanas } from "../comercio/caravana";
 import { peligroExtra } from "../ciudades/caravanas";
 import { BLOQUES_DEL_PUEBLO } from "../ciudades";
+import { VISITA } from "../../content/visita";
+import { gentePorCasa } from "./levantar";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { Clase, Portador } from "../../content/exterior";
 import type { DificultadId } from "../../content/dificultad";
@@ -181,6 +183,8 @@ export interface CiudadView {
   adelante: number;
   hitos: string[];
   muralla: boolean;
+  /** Ciudades vecinas, parte 2: una caravana nuestra está allá hoy ("Entrar a mirar"). */
+  mirar?: boolean;
 }
 
 const idiv = (a: number, b: number) => Math.trunc(a / b);
@@ -661,6 +665,16 @@ export class Vecinos {
     return `${cl.name}${this.w.world.clans.length}`;
   }
 
+  /** Ciudades vecinas, parte 2: una caravana nuestra llegó a su ciudad: se anota cómo estaba (gente y casas). */
+  vimos(c: number): void {
+    const f = this.fichas[c];
+    if (!f || this.w.gone[c]) return;
+    const gente = this.w.total(c);
+    const casas = Math.min(CASAS_MAX, Math.floor(gente / gentePorCasa(f.e)));
+    f.v = [this.sim.tick, gente, casas];
+    this.version++;
+  }
+
   // ------------------------------------------------------------------ vista
 
   vista(c: number): CiudadView | null {
@@ -707,7 +721,9 @@ export class Vecinos {
       eraNombre: eraCiudad(f.e),
       estado,
       linea,
-      segun: VECINOS_TXT.segun,
+      // Parte 2: desde que una caravana llegó, lo que vimos (gente y casas de ese día) en vez de "según cuentan".
+      segun: f.v ? VISITA.vista(anioDe(f.v[0]), f.v[1], f.v[2]) : VECINOS_TXT.segun,
+      ...(caravanasOf(this.sim)?.enCiudad(c) ? { mirar: true } : {}),
       adelante: w.gone[c] ? 0 : Math.max(0, f.e - col),
       hitos: lineas.reverse(),
       muralla: !!f.m,
@@ -822,6 +838,12 @@ export function installVecinos(sim: Sim): Vecinos | null {
   modules.set(sim, v);
   w.capacidadHook = (c) => v.capacidad(c);
   w.ciudadHook = (c) => v.vista(c);
+  // Ciudades vecinas, parte 2: la caravana puede ir solo a mirar, y al llegar la ficha anota lo que vieron.
+  const car = caravanasOf(sim);
+  if (car) {
+    car.mirarHook = (c) => !!v.fichas[c] && !w.gone[c];
+    car.llegaHook = (viaje) => v.vimos(viaje.d);
+  }
   sim.addSystem({
     name: "vecinos",
     period: PERIOD,

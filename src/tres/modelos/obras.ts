@@ -1,7 +1,8 @@
 /**
  * Vista 3D, modelos: las obras solas (`Snapshot.obras`, de a cuatro: x, y, forma, estado; systems/obras.ts) y las
  * casillas "No aquí" (`Snapshot.noObras`). Formas: 0 hueco cavado, 1 jergón del corro, 2 jergón de rincón o nicho,
- * 3 jergón chico; +4 enrollado ("Aquí dormía"); +16 sobre su cama de madera (salas, parte 3); 8 rincón de tallado; 9 hoguera propuesta; 10 columna que la cava va a
+ * 3 jergón chico; +4 enrollado ("Aquí dormía"); +16 sobre su cama de madera (salas, parte 3); +64 con la piel de abrigo
+ * de la casa encima (muros, parte 6); 8 rincón de tallado; 9 hoguera propuesta; 10 columna que la cava va a
  * levantar (el fuste fantasma). Estado 0 fantasma, 1 en
  * obra, 2 hecha. Lo que todavía no está va al 40 % (material fantasma) con un contorno de puntos color hueso, más
  * tupido si ya trabajan, y la chispa de "obra sola" que flota en la esquina; el hueco por cavar es la sombra del hueco.
@@ -12,7 +13,7 @@ import { Capas, cadaUno, juego, ruidoCasilla } from "./comun";
 import type { Forja } from "./geo";
 
 const PI = Math.PI;
-const PAJA = 0xc9a55a, PAJA_CLARA = 0xead08c, CUERDA = 0x6b4a1e;
+const PAJA = 0xc9a55a, PAJA_CLARA = 0xead08c, CUERDA = 0x6b4a1e, PIEL = 0x7a5232, PIEL_CLARA = 0xa47a52;
 
 const jergon = (k: Forja, chico: boolean) => {
   const w = chico ? 0.52 : 0.78, d = chico ? 0.34 : 0.5;
@@ -86,6 +87,13 @@ const J = juego(6, 512, {
     k.losa(0.98, 0.98, 0xc49646, { y: 0.01, ao: false, vari: 0 });
     for (let j = -2; j <= 2; j++) k.caja(1.3 - Math.abs(j) * 0.4, 0.004, 0.04, 0x7a5a24, { x: j * 0.18, z: -j * 0.18, ry: PI / 4, y: 0.012, ao: false, vari: 0 });
   }, { mat: "tenue", sombra: false, max: 4096 }],
+  // Muros, parte 6: la piel de abrigo de la casa, tendida sobre el jergón (al final: no corre las semillas de las otras).
+  // En bajo, una lámina; en alto, el borde de pelo más claro y una punta doblada.
+  piel: [(k) => {
+    k.caja(0.5, 0.03, 0.46, PIEL, { vari: 0.12 });
+    k.caja(0.52, 0.012, 0.05, PIEL_CLARA, { y: 0.03, z: 0.22, ao: false, soloAlto: true });
+    k.caja(0.14, 0.02, 0.2, PIEL_CLARA, { y: 0.03, x: 0.2, z: -0.1, ry: 0.4, ao: false, soloAlto: true });
+  }, { max: 256 }],
 });
 const I = J.I;
 export const PARTES_OBRAS = J.nombres;
@@ -112,6 +120,7 @@ export function emitirObra(emitir: Emitir, x: number, y: number, Y: number, form
     if (cama) emitir(I.marcoCama, X, Y, Z + 0.1, g);
     if (cama && (forma & 32) !== 0) emitir(I.postesCama, X, Y, Z + 0.1, g);
     emitir(ghost ? (chico ? I.jergonChicoF : I.jergonF) : chico ? I.jergonChico : I.jergon, X, Y + (cama ? 0.16 : 0), Z + 0.1, g);
+    if ((forma & 64) !== 0 && !ghost) emitir(I.piel, X + 0.1, Y + (cama ? 0.16 : 0) + 0.1, Z + 0.1, g);
   }
   if (ghost) {
     emitir(estado === 1 ? I.puntosObra : I.puntos, X, Y, Z, 0, 1 + 0.02 * Math.sin(t * 2.4 + x * 0.7 + y * 0.3));

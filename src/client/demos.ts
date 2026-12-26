@@ -181,10 +181,11 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     // hora de noche fija: ventanas encendidas; la lee el motor) `&renovar=1` (casas viejas que se renuevan al darle ▶) y `&muralla=1` (muralla con su paso, torre y monumento).
     case "casas": {
       const q = new URLSearchParams(location.search);
-      const era = Number(q.get("era") ?? 0) || 0, pisos = q.get("pisos") === "1", renovar = q.get("renovar") === "1", muralla = q.get("muralla") === "1";
-      w.demoCasas = (e = era, p = pisos) => send({ type: "demo_construir", caso: "casas", era: e, pisos: p, renovar, muralla });
+      // Parte 6: `&familias=1`, cada casa con las camas de su familia (piel y camas de madera) y cada uno en la suya.
+      const era = Number(q.get("era") ?? 0) || 0, pisos = q.get("pisos") === "1", renovar = q.get("renovar") === "1", muralla = q.get("muralla") === "1", familias = q.get("familias") === "1";
+      w.demoCasas = (e = era, p = pisos) => send({ type: "demo_construir", caso: "casas", era: e, pisos: p, renovar, muralla, familias });
       const t0 = Date.now();
-      const esperar = () => (c.snap() ? send({ type: "demo_construir", caso: "casas", era, pisos, renovar, muralla }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
+      const esperar = () => (c.snap() ? send({ type: "demo_construir", caso: "casas", era, pisos, renovar, muralla, familias }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
       esperar();
       break;
     }
@@ -227,6 +228,17 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       const t0 = Date.now();
       const esperar = () =>
         c.snap() ? (send({ type: "demo_vecinos" }), setTimeout(() => c.verMundo?.(), 1500)) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500);
+      esperar();
+      break;
+    }
+    // Ciudades vecinas, parte 2: `?demo=ciudad&era=0..2&estado=viva|crisis|ruina`, sin consola: apenas hay partida (con
+    // mundo; si no, una de demo que no se autoguarda) se entra a mirar la ciudad del clan más cercano, sin caravana.
+    case "ciudad": {
+      const q = new URLSearchParams(location.search);
+      const era = Number(q.get("era") ?? 1);
+      const estado = q.get("estado") ?? "viva";
+      const t0 = Date.now();
+      const esperar = () => (c.snap() ? send({ type: "demo_ciudad", era, estado }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
       esperar();
       break;
     }
