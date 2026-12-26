@@ -8,8 +8,12 @@ import { join } from "node:path";
 
 const dir = "dist/assets";
 const TOPE_KB = 260;
-// Textos que solo existen en src/core (etiquetas de trabajos del agua y de los huertos).
-const DEL_NUCLEO = ["Cavando el pozo", "Rehaciendo la cama del bancal"];
+// Textos que solo existen en src/core (etiquetas de trabajos del agua y de los huertos; bundle-1: la tabla de especies
+// de core/systems/fauna.ts, que entraba por las tarjetas de stone-ui.ts y ahora va con los paneles).
+const DEL_NUCLEO = ["Cavando el pozo", "Rehaciendo la cama del bancal", "Rumiante de patas finas"];
+// bundle-1 (2026-12-26): textos de módulos grandes que no dibujan el primer cuadro y entraban por un import estático
+// (content/formas.ts por content/comercio.ts). Si vuelven, la parte que usa main.ts va a un *-hud.ts.
+const DE_PANELES = ["obsidiana escogida"];
 // Textos que solo existen en las demos (src/client/demos.ts, cargado con import() solo con `?demo=`).
 const DE_DEMOS = ["demoConstruir", "demoSociedad"];
 // Vista 3D (2026-12-23): three va solo en el motor (src/tres/motor.ts), que src/client/vista3d.ts carga con import();
@@ -33,6 +37,11 @@ for (const f of mains) {
   for (const t of DE_DEMOS)
     if (txt.includes(t)) {
       console.error(`revisar-bundle: ${f} lleva código de las demos ("${t}"): van en src/client/demos.ts, cargado con import().`);
+      mal = true;
+    }
+  for (const t of DE_PANELES)
+    if (txt.includes(t)) {
+      console.error(`revisar-bundle: ${f} lleva un módulo de los paneles ("${t}"): lo que usa main.ts va a un *-hud.ts.`);
       mal = true;
     }
   for (const t of DE_TRES)

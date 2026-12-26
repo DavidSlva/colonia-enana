@@ -11,6 +11,7 @@ export { Sheet, renderColonistList, renderPriorities, renderCard } from "./peopl
 export { renderTradition, renderPantheon, lifeStoreHtml } from "./lore-ui";
 export { renderGrave, graveRows, chapterSummary } from "./grave-ui";
 export { placeStoreHtml } from "./world-ui";
+export { renderAnimalCard, renderHearthCard, renderStore } from "./stone-ui"; // bundle-1: las tarjetas de la fase 3
 export { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./place-ui";
 export { renderTrato, tratoStoreHtml, bindTratoStore, piedraCardHtml } from "./trato-ui";
 export { autonomiaHtml, tallerHtml, cuartoHtml } from "./obras-ui";

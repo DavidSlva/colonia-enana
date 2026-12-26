@@ -35,9 +35,8 @@ import {
 import { caidasDe, guardarCaida } from "./client/storage";
 import type { Caida } from "./core/historia/caida";
 import { feedback, SnapshotWatcher, settings, type FeedbackType } from "./feel";
-import {
-  StoneWatcher, animalNear, animalsOf, hearthAt, hearthRisk, renderAnimalCard, renderHearthCard, renderStore, HEARTH_STONE, farmCostLabel, type AnimalAt,
-} from "./client/stone-ui";
+// Las tarjetas de animal, hoguera y almacén (stone-ui.ts, con la tabla de especies) van con los paneles.
+import { StoneWatcher, animalNear, animalsOf, hearthAt, hearthRisk, HEARTH_STONE, farmCostLabel, type AnimalAt } from "./client/stone-hud";
 import { FA_DANGEROUS } from "./core/protocol";
 import { winterChip } from "./client/lore-hud";
 import type { GraveSummary, VisitorCamp, TierraVista } from "./core/protocol";
@@ -61,7 +60,7 @@ import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
 import { cargarElabUi } from "./client/elab-lazy"; // fase 6g, tramo 2 (pantalla cargada aparte)
 void cargarElabUi(); // se pide al arrancar para que la repisa y las piezas estén al abrir la primera tarjeta
-import { NUNCA, PIEDRA } from "./content/comercio";
+import { NUNCA, PIEDRA } from "./content/comercio-hud"; // comercio.ts trae formas.ts: va con los paneles
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
 import { autonomiaIcon } from "./client/obras-hud";
 import { pausaHtml } from "./client/pausa-ui";
@@ -2818,6 +2817,7 @@ dlgThing.addEventListener("close", () => {
 });
 
 function openAnimal(a: AnimalAt): void {
+  if (!paneles.m) return conModulo(paneles, () => openAnimal(a));
   closeDialogs();
   if (selected !== null) select(null);
   thing = { kind: "animal", id: a.id, species: a.species };
@@ -2827,6 +2827,7 @@ function openAnimal(a: AnimalAt): void {
   needsDraw = true;
 }
 function openHearth(x: number, y: number): void {
+  if (!paneles.m) return conModulo(paneles, () => openHearth(x, y));
   closeDialogs();
   thing = { kind: "hearth", x, y, z: viewZ };
   thingKey = "";
@@ -2840,7 +2841,7 @@ function openHearth(x: number, y: number): void {
 }
 /** Redibuja la tarjeta solo si cambió lo que muestra (para no pisar un toque en curso). */
 function refreshThing(): void {
-  if (!thing || !snap) return;
+  if (!thing || !snap || !paneles.m) return;
   const st = slow?.stone ?? null;
   if (thing.kind === "tile" || thing.kind === "cavern") return; // tarjetas fijas: se arman al abrirlas
   if (thing.kind === "animal") {
@@ -2851,7 +2852,7 @@ function refreshThing(): void {
     const key = `a${th.id}|${a ? a.flags : "x"}|${pol}|${cria ? JSON.stringify(cria) : ""}|${crianzaClave(th.id)}`;
     if (key === thingKey) return;
     thingKey = key;
-    renderAnimalCard(thingBody, a, th.species, pol, {
+    P().renderAnimalCard(thingBody, a, th.species, pol, {
       hunt: (on) => {
         send({ type: "hunt", animal: th.id, on });
         feedback.emit(on ? "designate" : "designate.cancel", a ? { x: a.x, y: a.y, z: viewZ } : {});
@@ -2874,7 +2875,7 @@ function refreshThing(): void {
     const key = `h${th.x},${th.y}|${h.lit}|${h.dozing}|${h.vela}|${sabe}|${st?.fuel ?? "-"}`;
     if (key === thingKey) return;
     thingKey = key;
-    renderHearthCard(thingBody, h.lit, st ? st.fuel : null, () => {
+    P().renderHearthCard(thingBody, h.lit, st ? st.fuel : null, () => {
       // Menú 🔨: la hoguera se demuele (la desarma un colono y vuelve la mitad de su piedra).
       dlgThing.close();
       pedirConstruir("demoler", { x0: th.x, y0: th.y, x1: th.x, y1: th.y, z: th.z });
@@ -2925,7 +2926,7 @@ function drawStore(): void {
   const cuenta = slow?.saberVe?.cuenta ?? true;
   const eat = w ? w.mouths - w.farmsNow : 0;
   const foodDays = w && w.mouths > 0 ? { days: eat > 0 ? snap.stock.food / eat : Infinity, cuenta } : null;
-  renderStore(storeBody, { food: snap.stock.food, stone: snap.stock.stone, ore: snap.stock.ore, alive: snap.alive, stone2: slow?.stone, foodDays }, setPolicy);
+  P().renderStore(storeBody, { food: snap.stock.food, stone: snap.stock.stone, ore: snap.stock.ore, alive: snap.alive, stone2: slow?.stone, foodDays }, setPolicy);
   // Invierno y familias (F3-VIDA-03 y la cuenta del invierno) van justo después de las reservas.
   const helada = slow?.saberVe?.lunas && slow.cold ? heladaEnDias(snap.tick, slow.cold, TICKS_PER_DAY, DAYS_PER_SEASON) : undefined;
   const life = P().lifeStoreHtml(slow?.winter, slow?.growth, dateOf(snap.tick).season, slow?.cold?.[3] ?? true, cuenta, helada);
