@@ -235,3 +235,56 @@ export const CUARTO_COMEDOR = {
   porque: "La sala que cavaron para comer juntos.",
   efecto: "Comer aquí alegra; con su mesa y su luz, más.",
 };
+
+/**
+ * Salas equipadas, parte 4 ("Perder y recordar", 2026-12-26; decisión 4 del diseño: lo que puede dañarse por modo).
+ * Calmo: nada. Clásico: el fuego quema la madera (el fuego de caos/index.ts) y el agua se la lleva. Desquiciado: además
+ * el fuego puede empezar en una lámpara, el agua apaga las lámparas, los que entran roban la mejor pieza y en una pelea
+ * uno rompe el arcón del otro.
+ */
+export interface DanosSalas {
+  aguaLleva: boolean;
+  aguaApaga: boolean;
+  /** La tirada por lámpara y hora junto a algo que arde, en diez milésimas (2: una vez cada unos 200 días por lámpara). */
+  lamparaPorDiezMil: number;
+  roban: boolean;
+  pelea: boolean;
+}
+export const DANOS_SALAS: Readonly<Record<"calmo" | "clasico" | "caotico", DanosSalas>> = {
+  calmo: { aguaLleva: false, aguaApaga: false, lamparaPorDiezMil: 0, roban: false, pelea: false },
+  clasico: { aguaLleva: true, aguaApaga: false, lamparaPorDiezMil: 0, roban: false, pelea: false },
+  caotico: { aguaLleva: true, aguaApaga: true, lamparaPorDiezMil: 2, roban: true, pelea: true },
+};
+/** Una lámpara que apagó el agua vuelve a arder cuando se seca (ticks: un día). */
+export const LAMPARA_SECA_TICKS = 1200;
+
+/** Los textos de la parte 4 (una sola voz: en pasado, sin cifras; ≤ 120 letras en la barra). */
+export const PERDER = {
+  quemada: (que: string, sala: string) => `El fuego quemó ${que} de ${sala}.`,
+  anegada: (que: string, sala: string) => `El agua se llevó ${que} de ${sala}.`,
+  apagada: (sala: string) => `El agua apagó la lámpara de ${sala}.`,
+  robada: (quienes: string, que: string, sala: string) => `${quienes} se llevaron ${que} de ${sala}.`,
+  rota: (quien: string, de: string, que: string) => `Después de la pelea, ${quien} rompió ${que} de ${de}.`,
+  /** El fuego en una lámpara (la primera línea del "¿Por qué?" de caos). */
+  lamparaCausa: (sala: string) => `La lámpara de ${sala} volcó su sebo encendido sobre lo que tenía al lado.`,
+  /** Lo que el incendio quemó de las salas (la carta del fin del fuego). */
+  quemadas: (n: number) => (n === 1 ? "una pieza de sala" : `${n === 2 ? "dos" : n === 3 ? "tres" : "varias"} piezas de sala`),
+  hereda: (que: string, muerto: string, quien: string) => `${que} de ${muerto} pasó a ${quien}.`,
+  heredaLleva: (que: string, muerto: string, quien: string) => `${que} de ${muerto} pasó a ${quien}, que lo llevó a su dormitorio.`,
+  memoria: (que: string, muerto: string) => `${que} de ${muerto} quedó en la Gran Sala, en su memoria.`,
+  guardada: (que: string, sala: string) => `${que} no se desarma: tiene su historia. La llevaron a ${sala}.`,
+  envejece: (sala: string) => `${sala[0].toUpperCase()}${sala.slice(1)} ya no es ${sala.startsWith("la ") ? "digna" : "digno"} de los ancestros: saben hacer algo mejor que lo que tiene.`,
+  /** La tarjeta de una pieza con historia. */
+  heredada: (de: string) => `heredada de ${de}`,
+  historia: "tiene su historia: no se desarma",
+  // La crónica (en pasado, sin cifras).
+  cronicaMesa: (quien: string) => `${quien} talló la primera mesa y la dejó en el comedor: desde entonces comieron sentados.`,
+  cronicaDigna: (sala: string) => `${sala[0].toUpperCase()}${sala.slice(1)} quedó ${sala.startsWith("la ") ? "digna" : "digno"} de los ancestros: fue la primera sala así de la colonia.`,
+  cronicaPerdida: (que: string, como: string) => `Se perdió ${que}: ${como}`,
+  como: {
+    fuego: "la quemó el fuego.",
+    agua: "se la llevó el agua.",
+    robo: "se la llevaron los de fuera.",
+    pelea: "la rompieron en una pelea.",
+  } as const,
+};

@@ -32,7 +32,9 @@ import type { PathFinder } from "../path";
 import { eventsOf } from "../events";
 import { injure } from "../events/effects";
 import { stoneAgeOf, stoneAgeSystemOf } from "../systems/stoneage";
-import { vistaOf, OBJ_LENA, OBJ_MUEBLE, OBJ_REPISA, OBJ_ESTANTES, OBJ_VASIJAS } from "../systems/vista";
+import { vistaOf, OBJ_LENA, OBJ_MUEBLE, OBJ_REPISA, OBJ_ESTANTES, OBJ_VASIJAS, OBJ_SALA } from "../systems/vista";
+import { salasOf } from "../systems/salas";
+import { DANOS_SALAS, PERDER } from "../../content/salas";
 import { obrasOf } from "../systems/obras";
 import { aireOf, HUMO_TOS } from "../systems/aire";
 import { huertosOf, Etapa } from "../systems/huertos";
@@ -70,7 +72,7 @@ const BESTIAS_MAX = 4;
 const D8: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 
 /** Lo que arde (las claves de `CAOS_TEXTO.fuego.que`). */
-type Arde = "huerto" | "hongos" | "lena" | "cama" | "mueble" | "repisa" | "despensa";
+type Arde = "huerto" | "hongos" | "lena" | "cama" | "mueble" | "repisa" | "despensa" | "sala";
 
 export interface Incendio {
   /** Tick en que empezó, qué prendió primero y dónde. */
@@ -304,9 +306,13 @@ export class Caos {
     const out = new Map<number, Arde>();
     const vi = vistaOf(this.sim);
     const sa = stoneAgeOf(this.sim);
+    // Salas equipadas, parte 4: las piezas de madera de las salas arden (la piedra y el barro cocido, no).
+    const salas = salasOf(this.sim);
     if (vi)
       for (const o of vi.objs) {
-        if (o.t === OBJ_LENA && (sa?.fuel ?? 0) > 0) out.set(o.pos, "lena");
+        if (o.t === OBJ_SALA) {
+          if (salas?.ardeEn(o.pos)) out.set(o.pos, "sala");
+        } else if (o.t === OBJ_LENA && (sa?.fuel ?? 0) > 0) out.set(o.pos, "lena");
         else if (o.t === OBJ_MUEBLE) out.set(o.pos, "mueble");
         else if (o.t === OBJ_REPISA) out.set(o.pos, "repisa");
         else if (o.t === OBJ_ESTANTES || o.t === OBJ_VASIJAS) out.set(o.pos, "despensa");
@@ -359,8 +365,13 @@ export class Caos {
             sim.people?.addThought(d, "fuego_su_cama");
           }
         }
+        // Salas equipadas, parte 4: la cama de madera debajo del jergón arde con él.
+        add("sala", salasOf(sim)?.quemar(j) ?? 0);
         break;
       }
+      case "sala":
+        add("sala", salasOf(sim)?.quemar(j) ?? 0);
+        break;
       case "mueble": {
         const el = elaboracionOf(sim);
         if (el)
@@ -465,8 +476,32 @@ export class Caos {
           break; // una tirada por hoguera y hora
         }
       }
+    this.lamparas();
     if (this.ar.length === 0 || !cosas) return;
     this.avanzar(d, cosas);
+  }
+
+  /**
+   * Salas equipadas, parte 4 (solo Desquiciado, `DANOS_SALAS`): una lámpara de sala pegada a algo que arde puede volcar
+   * su sebo encendido. Una tirada por lámpara y hora; sin lámparas junto a nada que arda, no se tira (ni se pide el flujo).
+   */
+  private lamparas(): void {
+    const pdm = DANOS_SALAS[this.difId()]?.lamparaPorDiezMil ?? 0;
+    const sa = pdm > 0 ? salasOf(this.sim) : undefined;
+    if (!sa) return;
+    const ls = sa.lamparas();
+    if (!ls.length) return;
+    const cosas = this.lasCosas();
+    for (const l of ls) {
+      const x = this.x(l.pos), y = this.y(l.pos), z = this.z(l.pos);
+      for (const [dx, dy] of D8) {
+        const j = this.en(x + dx, y + dy, z);
+        const que = j >= 0 ? cosas.get(j) : undefined;
+        if (!que || this.ardiendo(j) || this.esCeniza(j)) continue;
+        if (this.rng("caos-fuego").int(10000) < pdm) this.encender(j, que, PERDER.lamparaCausa(l.sala));
+        break; // una tirada por lámpara y hora
+      }
+    }
   }
 
   private avanzar(d: CaosDif, cosas: Map<number, Arde>): void {
@@ -609,6 +644,7 @@ export class Caos {
     if (q.cama) partes.push(T.fuego.camas(q.cama) + (inc.cd.length ? ` (de ${T.lista(inc.cd.map((p) => primer(sim, p)))})` : ""));
     if (q.mueble) partes.push(T.fuego.muebles(q.mueble));
     if (q.repisa) partes.push(T.fuego.piezas(q.repisa));
+    if (q.sala) partes.push(PERDER.quemadas(q.sala));
     if (q.comida) partes.push(T.fuego.comida(q.comida));
     if (q.huerto) partes.push(T.fuego.huerto(q.huerto));
     if (q.hongos) partes.push(T.fuego.hongos(q.hongos));
@@ -729,6 +765,8 @@ export class Caos {
     this.people?.adjustOpinion(q, p, -50);
     if (mata) ctx!.hooks.kill!(b, "sus heridas", T.crisis.furiaMataPorque(n));
     else if (ctx) injure(ctx, q, true, T.crisis.furiaOrigen(n), "golpe");
+    // Salas equipadas, parte 4 (Desquiciado): después del golpe le rompe el arcón.
+    if (!mata) salasOf(sim)?.pelea(p, q);
     if (!mata)
       sim.addCard({ title: T.crisis.graveTitulo(o), text: T.crisis.furiaGolpe(n, o), options: [], gravity: "mala", cause: T.crisis.furiaOrigen(n), porque: [T.crisis.furiaOrigen(n)], ...conCita(sim, p, q, T.crisis.furiaOrigen(n), [T.crisis.furiaOrigen(n)], false), personId: q, source: "caos:furia" });
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: p, b: q, s: "caos:furia", x: T.crisis.cronicaFuria(n, o, mata) });
@@ -778,6 +816,7 @@ export class Caos {
       if (grave)
         sim.addCard({ title: T.crisis.graveTitulo(primer(sim, q)), text: T.crisis.graveTexto(n, primer(sim, q)), options: [], gravity: "mala", cause: T.crisis.rabietaCausa(n, ""), porque: [T.crisis.rabietaCausa(n, ""), T.crisis.estaba(primer(sim, q))], ...conCita(sim, p, q, T.crisis.rabietaCausa(n, ""), [T.crisis.rabietaCausa(n, ""), T.crisis.estaba(primer(sim, q))], false), personId: q, source: "caos:rabieta" });
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: grave ? 2 : 1, a: p, b: q, s: "caos:rabieta", x: T.crisis.pega(n, primer(sim, q)) });
+      salasOf(sim)?.pelea(p, q);
     } else if (que === "pisa") {
       const h = huertosOf(sim)!;
       const b = h.bancales[bancal];
