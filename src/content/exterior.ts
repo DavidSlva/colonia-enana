@@ -22,7 +22,7 @@ export const CLASE_ID = ["guerra", "peste", "hambruna", "hueste", "bestia", "dio
 export const CLASE_ICONO = ["⚔", "☠", "∅", "⚑", "Ѡ", "✶"] as const;
 
 /** Por qué pasó (se guarda como texto corto: agregar al final). */
-export type Causa = "codicia" | "rencor" | "agravio" | "hacinamiento" | "contagio" | "invierno" | "guerra" | "bestia" | "fe";
+export type Causa = "codicia" | "rencor" | "agravio" | "hacinamiento" | "contagio" | "invierno" | "guerra" | "bestia" | "fe" | "sequia";
 
 /** Quién trae la noticia (se guarda: agregar al final). */
 export const enum Portador {

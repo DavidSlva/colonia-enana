@@ -577,7 +577,7 @@ export class Caravanas {
     const n = new Map<Cat, number>();
     const linea = (cat: Cat, k: number): Linea => {
       const pz = co.piezaDeAfuera(c, cat);
-      return pz ? lineaPiezaRecibimos(pz, k, 0) : lineaRecibimos(cat, k * CATS[cat].lote, 0, est);
+      return pz ? lineaPiezaRecibimos(pz, k, 0) : co.comidaSeca(c, lineaRecibimos(cat, k * CATS[cat].lote, 0, est), false);
     };
     const total = () => [...n].reduce((s, [cat, k]) => s + (k > 0 ? linea(cat, k).v : 0), 0);
     let usadas = 0;

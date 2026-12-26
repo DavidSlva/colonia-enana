@@ -95,6 +95,7 @@ import {
 import {
   lineaDamos,
   lineaRecibimos,
+  conSequia,
   lineaPieza,
   lineaPiezaRecibimos,
   pideDe,
@@ -661,6 +662,13 @@ export class Comercio {
   /** Suma un agravio (como mucho 4: se olvida el más liviano), baja la confianza y lo anota en la crónica. */
   /** D6 (caos/sorpresas.ts): una pieza nuestra salió en un trato hacia el clan `c` (para que pueda volver). Null: nadie la recuerda. */
   piezaDadaHook: ((c: number, pz: PiezaBien) => void) | null = null;
+  /** Sequías, parte 3: ¿el clan está seco? (la comida la cambia cara). Sin guardar; lo pone `enlazarSequia`. */
+  secoHook: ((c: number) => boolean) | null = null;
+
+  /** Sequías, parte 3: la línea de comida con la cláusula de la sequía si el clan está seco (si no, igual). */
+  comidaSeca(c: number, l: Linea, damos: boolean): Linea {
+    return l.cat === Cat.Comida && !l.pz && this.secoHook?.(c) ? conSequia(l, damos) : l;
+  }
 
   agraviar(c: number, k: AgravioK, x = ""): void {
     const l = this.agr[c];
@@ -823,7 +831,7 @@ export class Comercio {
         .map((cat) => {
           const n = (recv.get(cat) ?? 0) * CATS[cat].lote;
           const pz = piezasR.get(cat);
-          return pz ? lineaPiezaRecibimos(pz, n, dias) : lineaRecibimos(cat, n, dias, season);
+          return pz ? lineaPiezaRecibimos(pz, n, dias) : this.comidaSeca(c, lineaRecibimos(cat, n, dias, season), false);
         });
       if (!recibimos.length) return null;
       const R = recibimos.reduce((s, l) => s + l.v, 0);
@@ -890,7 +898,7 @@ export class Comercio {
       for (const [cat, n] of libres) {
         const u = usados.get(cat) ?? 0;
         if (u >= n) continue;
-        mira(lineaDamos(cat, CATS[cat].lote, bioma, clan.values, this.hz[c * NUM_CATS + cat], u, cul, est), cat * 1000, -1, -1);
+        mira(this.comidaSeca(c, lineaDamos(cat, CATS[cat].lote, bioma, clan.values, this.hz[c * NUM_CATS + cat], u, cul, est), true), cat * 1000, -1, -1);
       }
       piezas.forEach(({ cat, pd }, q) => {
         const u = usados.get(cat) ?? 0;

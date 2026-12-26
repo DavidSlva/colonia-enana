@@ -405,6 +405,8 @@ export class Director {
     const last = st.lastFired.get(t.id);
     if (last !== undefined && now - last < t.enfriamiento * TICKS_PER_DAY) return false;
     const bad = t.gravedad === "mala" || t.gravedad === "amenaza";
+    // Sequías, parte 3 (decisión 4): a la tierra seca no llega gente a quedarse por gusto, en ningún modo.
+    if (BRINGS_PEOPLE.has(t.id) && t.id !== REZAGADOS_EVENT && ctx.sinLlegadas()) return false;
     if (!ignoreGlobal) {
       // C3: en clásico y Desquiciado llegan aunque haya hambre (los que llegan en la peor estación).
       if (BRINGS_PEOPLE.has(t.id) && ctx.frenos.hambreFrena && (this.famine() || ctx.hooks.winterShort?.(true))) return false;

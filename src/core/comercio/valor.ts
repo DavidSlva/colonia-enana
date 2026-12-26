@@ -154,6 +154,16 @@ export function lineaPiezaRecibimos(pz: PiezaBien, n: number, dias: number): Lin
   return { cat: pz.cat, n, v: aplicar(cl), cl, pz };
 }
 
+/** Sequías, parte 3: la comida que trae un clan seco vale el doble; la que le damos, la mitad más. */
+export const SEQUIA_TRAEN_PCT = 200;
+export const SEQUIA_DAMOS_PCT = 150;
+
+/** Sequías, parte 3: suma a una línea de comida la cláusula de la sequía del clan (n = 1 si se la damos). */
+export function conSequia(l: Linea, damos: boolean): Linea {
+  const cl: Clausula[] = [...l.cl, { k: "sequia", p: damos ? SEQUIA_DAMOS_PCT : SEQUIA_TRAEN_PCT, n: damos ? 1 : 0 }];
+  return { ...l, v: aplicar(cl), cl };
+}
+
 /** Aplica las cláusulas en orden (la primera es la base). */
 export function aplicar(cl: readonly Clausula[]): number {
   let v = cl[0]?.k === "base" ? cl[0].p : 0;
