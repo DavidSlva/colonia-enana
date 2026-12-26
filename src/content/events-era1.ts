@@ -838,7 +838,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     ],
     condiciones: [
       { m: "dia", op: ">=", v: 20 },
-      { m: "faltan_familias", op: ">=", v: 1 },
+      { m: "faltan_manos", op: ">=", v: 1 },
       { m: "lugar_libre", op: ">=", v: 2 },
       { m: "comida", op: ">=", v: 5, porColono: true },
       { m: "dias_sin_hambre", op: ">=", v: 10 },
@@ -848,7 +848,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     costo: 0,
     titulo: "Gente de otro clan",
     texto: "Por el camino del valle sube un grupo de un clan vecino: su veta se agotó. Vieron el humo, saben que aquí sobra comida y preguntan si hay lugar para ellos.",
-    causa: "La colonia prospera, tiene lugar libre y le faltan familias jóvenes que la hagan crecer.",
+    causa: "La colonia prospera, tiene lugar libre y todavía es chica o le faltan familias jóvenes que la hagan crecer.",
     sinFuego: {
       texto: "Por el camino del valle sube un grupo de un clan vecino: su veta se agotó. Oyeron que aquí sobra comida y preguntan si hay lugar para ellos.",
       opciones: {

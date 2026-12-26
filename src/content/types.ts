@@ -45,6 +45,7 @@ export type Metrica =
   | "sin_pareja" // adultos jóvenes sin pareja que no tienen en la colonia con quién formar familia
   | "familias_posibles" // parejas en edad fértil + parejas que podrían formarse entre solteros en edad fértil
   | "faltan_familias" // sin_pareja + lo que le falta a familias_posibles para llegar a 2 (gente que haría crecer la colonia)
+  | "faltan_manos" // faltan_familias, y al menos 2 mientras la colonia tiene menos de 36 habitantes (el empujón de las llegadas)
   | "vano_mayor"; // casillas del mayor vano sin apoyo bajo tierra: suelo a más de 2 pasos de roca, muro o columna (derrumbes)
 
 export type Op = "<" | "<=" | ">" | ">=" | "==";
@@ -164,7 +165,7 @@ export type Efecto =
   | { tipo: "mapa"; cambio: "derrumbe" | "inundacion" | "veta" | "hueco" | "setas"; radio: number }
   | { tipo: "llegaColono"; cantidad: number }
   /**
-   * Llegan migrantes de un clan vecino: tantos como familias le falten a la colonia (faltan_familias), al menos 1,
+   * Llegan migrantes de un clan vecino: tantos como manos le falten a la colonia (faltan_manos), al menos 1,
    * como mucho `max` y nunca más que el lugar libre. Cada uno equilibra el sexo y es adulto joven. {cantidad}.
    */
   | { tipo: "llegaMigrantes"; max: number }

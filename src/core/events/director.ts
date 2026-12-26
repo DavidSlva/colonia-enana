@@ -31,6 +31,7 @@ import { MAX_CHRONICLE, NEVER } from "./state";
 import { conCita } from "../people/citas";
 import { HechoTipo } from "../cronica/api";
 import { isNightTick } from "../systems/tuning";
+import { ARRIVALS_SMALL_POP } from "./metrics";
 
 /**
  * Plantillas que salen por sorteo, de todas las eras: cada una dice en cuáles (`eras`) y el director compara con la
@@ -78,7 +79,7 @@ export const REZAGADOS_EVENT = "social_rezagados";
 export const REZAGADOS_DESDE_DIA = 16;
 const REZAGADOS_TIRADA = 6;
 /** Hasta esta población, las plantillas que traen gente pesan al menos lo normal (sin el sabor bajo de la semilla). */
-export const ARRIVALS_SMALL_POP = 12;
+export { ARRIVALS_SMALL_POP };
 /**
  * Comida que gasta una lista de efectos: los efectos "recurso" de comida con cantidad negativa, y cada boca que
  * llega cuenta como lo que come en un invierno (DAYS_PER_SEASON raciones). En una hambruna, recibir a alguien

@@ -41,8 +41,13 @@ export const enum Sex {
 export const GESTATION_TICKS = TICKS_PER_SEASON;
 /** Tras un parto, un año de crianza sin nuevo embarazo. */
 export const BIRTH_SPACING_TICKS = TICKS_PER_YEAR;
-/** Probabilidad base de concebir por pareja y día, en partes por millón (≈ un hijo cada 3 años en lo mejor de la vida, más el año de crianza). */
-export const CONCEIVE_PPM_PER_DAY = 6000;
+/**
+ * Probabilidad base de concebir por pareja y día, en partes por millón. Con 13 300 la espera media es de 75 días
+ * (1,25 años): sumados la estación de embarazo y el año de crianza, una pareja joven con comida y lugar tiene un hijo
+ * cada ~2,5 años de juego. Antes 6000 (~4 años); David pidió hijos más seguidos (decisión "La población crece
+ * despacio", 2026-12-26). La comida guardada y el lugar excavado siguen frenando igual (foodFactor, spaceFactor).
+ */
+export const CONCEIVE_PPM_PER_DAY = 13300;
 /** Fertilidad (%) según edad y sexo. */
 export function fertility(age: number, sex: number): number {
   if (age < 16) return 0;

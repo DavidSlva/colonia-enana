@@ -5854,3 +5854,36 @@ Con el tope de 48, contando salas, bajadas y canteras, cada adulto termina con u
 - En 120 días aparecen lámparas de barro cocido en cinco semillas; madera y camas todavía no (la carpintería pide el Asentamiento y 14 de población): lo de esta parte se nota más tarde en la partida. Siguen bajas la 5 y la 9, por lo de siempre.
 
 **Por qué.** Lo que funciona en los dos juegos (muebles de mejor material que se notan, el material que vuelve al desmontar) sin lo que frustra (pedir cada cambio a mano, llenar la fortaleza de muebles malos): cambian solos, pocos por estación, con la comida primero, y lo viejo no se tira mientras otra sala lo necesite.
+
+## 2026-12-26 · La población crece despacio: hijos más seguidos y llegadas hasta 36 (decisión de David)
+
+**Duda.** David siente que la población crece muy despacio. Aprobó: (1) hijos más seguidos, alrededor de uno cada 2,5 años de juego por pareja joven en vez de ~4, contando embarazo y crianza; (2) el empujón de las llegadas (cartas que traen gente) hasta los 36 habitantes en vez de 12. La comida guardada y el lugar excavado siguen siendo el freno, sin cambios.
+
+**Lo que hacen los dos juegos.** *RimWorld:* el narrador tiene una "intención de población" que baja con la gente que hay (empuja fuerte con 3 a 10 colonos y se apaga hacia 15 a 20 según el narrador); los embarazos van de 18 días de embarazo sobre un año de 60 y la fertilidad cae con la edad. *Dwarf Fortress:* las olas de migrantes llegan hasta un tope de población que fija el jugador (200 por defecto) y dependen de la riqueza; los hijos frenan solos con la edad y con un tope de bebés. En los dos, la gente de fuera hace crecer más que los nacimientos los primeros años.
+
+**Qué decidimos.**
+1. **Hijos:** `CONCEIVE_PPM_PER_DAY` de 6000 a **13 300** (`people/life.ts`). Con un año de 60 días, la espera media para concebir baja de 167 a 75 días; con la estación de embarazo (15) y el año de crianza (60) que siguen igual, una pareja joven con comida y lugar tiene un hijo cada **~150 días = 2,5 años** (antes ~240 días = 4). `foodFactor` y `spaceFactor` frenan igual que antes.
+2. **Llegadas:** lo medido confirmó la sospecha: `ARRIVALS_SMALL_POP` solo impedía que el sabor de la semilla bajara el peso; "Pasos en la ladera" pide población < 14 y "Gente de otro clan" pedía `faltan_familias >= 1`, que con dos familias posibles ya da 0. Subir el número solo no se habría notado. Por eso: `ARRIVALS_SMALL_POP = 36` pasa a `events/metrics.ts` (el director lo reexporta) y una métrica nueva, **`faltan_manos`** = `faltan_familias`, y al menos 2 (`MANOS_COLONIA_CHICA`, una familia nueva) mientras la colonia tiene menos de 36. "Gente de otro clan" pide `faltan_manos >= 1` y trae tantos como diga (tope 3 y el lugar libre, como antes). Sus otras condiciones no cambian: 5 raciones por colono guardadas, 10 días sin hambre, lugar libre ≥ 2, primavera o verano, 40 días de enfriamiento; en calmo, ni en hambruna ni con la cuenta del invierno en contra. "Pasos en la ladera" se queda en < 14 (un forastero cada 12 días hasta 36 sería demasiado). La causa de la carta dice ahora "todavía es chica o le faltan familias jóvenes" (cimiento 16: la causa no miente).
+
+**Medido** (sin órdenes, lugar sugerido, `partidaNueva`, semillas 1 a 10, años de juego de 60 días; mediana y rango; nacimientos y llegadas acumulados; script de medición fuera del repo, como `scripts/medir-caos.ts`):
+
+| | Clásico antes | Clásico después | Calmo antes | Calmo después |
+| --- | --- | --- | --- | --- |
+| Año 1: vivos | 11 (0–12) | 11 (0–15) | 9,5 (5–11) | 10,5 (5–13) |
+| Año 1: nacidos / llegados | 0 (0–1) / 4 (0–4) | 0 (0–2) / 4 (0–6) | 0 (0–1) / 3 (1–4) | 0 (0–1) / 3,5 (1–6) |
+| Año 2: vivos | 11 (0–13) | 13,5 (0–19) | 11 (7–13) | 12 (9–18) |
+| Año 2: nacidos / llegados | 1 (0–2) / 4,5 (0–6) | 1 (0–4) / 7 (0–8) | 1 (0–1) / 4 (2–6) | 1 (0–3) / 6 (3–8) |
+| Año 3: vivos | 12 (0–13) | 14,5 (0–21) | 12 (9–13) | 15 (13–21) |
+| Año 3: nacidos / llegados | 1 (0–2) / 6 (0–10) | 1 (0–4) / 8,5 (0–13) | 1 (0–2) / 5,5 (3–10) | 2 (1–4) / 8,5 (6–12) |
+| Año 6: vivos | 14 (0–16) | 22 (0–30) | 14 (11–16) | 22 (0–33) |
+| Año 6: nacidos / llegados | 2,5 / 7,5 | 4,5 / 13,5 | 2 / 8 | 5 / 13,5 |
+| Llegadas con 12 a 35 vivos (suma) | 25 | 82 | 27 | 90 |
+| Colonias que caen en 6 años | 1 (s2) | 2 (s2, s5) | 0 | 1 (s5) |
+
+- Antes, casi todas se quedaban en 13 a 16; ahora siguen creciendo. Los nacimientos siguen siendo pocos los primeros 3 años: hay pocas parejas jóvenes (la expedición es mayor) y el lugar excavado frena; se notan desde el año 4.
+- **Las caídas, por causa.** Clásico 2: sequía el primer verano, bancales al 25 % sin agua, todos de hambre el día 25 (igual que antes: caos). Clásico 5 y calmo 5 (los dos en lugares secos, "Pastizales Bravos" el clásico): con 17 a 20 vivos, en el verano del año 4 o 5 la comida baja de ~160 a 0 en 20 días (sequía anunciada con "Se acerca la sequía", bancales al 75 %) y casi todos mueren de hambre en tres días (en clásico sobreviven 8 en una variante de la medición). Antes esas dos colonias se quedaban en 13 a 16 y aguantaban. No es un error del código: es el caos de la sequía con más bocas; el freno de los migrantes es la comida *guardada* (5 raciones por cabeza), no la que el lugar puede dar. En calmo 5 ya morían 5 de 7 de hambre y sed el día 26 antes de este cambio. **Queda para David:** si el empujón debe callarse mientras una sequía está anunciada (sería otro freno además de comida y lugar, por eso no lo agregué).
+- **Los 743 contra 1084 hijos del tramo 5 (entrada del tramo 8):** en 6 años no se ve ningún mecanismo nuevo; no lo busqué en un siglo.
+
+**Pruebas que cambian.** `people/crecimiento.test.ts` › "los rezagados llegan una sola vez": comparaba con `ARRIVALS_SMALL_POP + 3` (= 15 cuando valía 12); con 36 el tope quedaba en 39, así que se escribe el 15 de antes (no afloja). `eras/eras-jugables.test.ts` › "antes del Bronce el stateHash…": huella nueva con su comentario (más concepciones y más migrantes cambian la partida a propósito). `elaboracion/elaboracion.test.ts` › "9 de cada 10 llevan la herramienta": en la semilla 3, con más gente, alguien con artesanía 8 pide la piedra buena ("elab:material", la carta de la regla 13 y del cimiento 21, que no es de la reserva); la prueba la deja pasar y sigue fallando con cualquier otra carta de elaboración; misma semilla y mismo 90 % (da 97,9 %). Suite rápida completa (`REGISTRO=0 nice npm test`): 1992 pruebas, fallaban solo esas dos, arregladas y vueltas a correr sueltas.
+
+**Por qué.** Lo que pidió David, con el empujón donde de verdad estaba la traba (la condición de familias de "Gente de otro clan") y sin tocar los frenos de comida y lugar.

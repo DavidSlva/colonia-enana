@@ -14,7 +14,7 @@ import { installPeople } from "./index";
 import { Sex, FOUNDER_AGE_MIN, FOUNDER_AGE_DRAW, fertility } from "./life";
 import { RelKind } from "./data";
 import { eventsOf, colonyMetrics, cumpleTodas, TEMPLATES } from "../events";
-import { ARRIVALS_SMALL_POP, REZAGADOS_EVENT, seedFlavor } from "../events/director";
+import { REZAGADOS_EVENT, seedFlavor } from "../events/director";
 import { newStrategy, strategyDay, REAL_SITE } from "../testing/estrategia";
 import { newWorldChoice, siteAt } from "../world";
 import { buildPending } from "../../client/pending";
@@ -76,7 +76,9 @@ describe("la colonia crece en el primer año", () => {
     const rez = eventsOf(r.sim)!.state.chronicle.filter((c) => c.e === REZAGADOS_EVENT);
     expect(rez.length).toBe(1);
     expect(rez[0].t).toBeGreaterThanOrEqual(15 * TICKS_PER_DAY);
-    expect(r.sim.agents.alive).toBeLessThan(ARRIVALS_SMALL_POP + 3);
+    // Sin explotar: menos de 15 vivos al año (era ARRIVALS_SMALL_POP + 3 cuando el umbral valía 12; con 36 el tope
+    // quedaba flojo, así que se deja el número de antes; decisión "La población crece despacio", 2026-12-26).
+    expect(r.sim.agents.alive).toBeLessThan(15);
   }, 30_000);
 });
 

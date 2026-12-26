@@ -313,8 +313,11 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // viejo que pasa a otra sala). "Lo básico solos" no cambia piezas (mejorar es desde "Hacen mucho") y estas partidas no
     // saben aún la madera ni el barro cocido, así que la partida es la misma: con FORMAT 3 la huella da los valores de
     // antes; cambia solo ese byte (decisión "Salas equipadas, parte 3" en docs/decisiones.md).
+    // La población crece despacio (2026-12-26, rama poblacion): las parejas conciben más seguido (CONCEIVE_PPM_PER_DAY
+    // 13 300) y "Gente de otro clan" viene hasta los 36 vivos aunque no falten familias (faltan_manos), así que el azar
+    // de los embarazos y las llegadas cambia la partida a propósito (decisión de David; entrada en docs/decisiones.md).
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [697022087, 313071935, 2920733458];
+const HASHES_DE_HOY = [3956237697, 2408914993, 1761059162];

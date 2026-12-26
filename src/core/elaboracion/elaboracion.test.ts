@@ -149,8 +149,11 @@ describe("Listo cuando (tramo 1)", () => {
         }
         for (const c of sim.cards) cartas0.add(c.source ?? "");
       }
-      // La elaboración no pide nada al jugador (ni cartas ni órdenes): la reserva va sola.
-      expect([...cartas0].some((x) => /elab|herram|vasija/.test(x))).toBe(false);
+      // La elaboración no pide nada al jugador (ni cartas ni órdenes): la reserva va sola. La carta de la piedra buena
+      // ("elab:material", regla 13: quien tiene oficio pide el material raro; lo trascendental lo decide el jugador,
+      // cimiento 21) no es de la reserva: con el empujón de las llegadas hasta 36 (2026-12-26) la semilla 3 tiene otra
+      // gente y alguien con artesanía 8 la pide al ver piedra escogida. Toda otra carta de elaboración sigue fallando.
+      expect([...cartas0].some((x) => x !== "elab:material" && /elab|herram|vasija/.test(x))).toBe(false);
       console.log(`semilla ${seed}: ${ok}/${tot}; por forma ${okF.join(",")} de ${byF.join(",")}; piezas ${e.vivas()} [${Array.from(e.cuenta()).join(",")}] reserva [${Array.from(e.reserva()).join(",")}] piedra ${sim.stock.stone} fibra ${stoneAgeOf(sim)!.fuel}`);
     }
     console.log(`herramienta de su oficio desde el día 30: ${ok}/${tot} = ${(ok / tot).toFixed(3)}`);

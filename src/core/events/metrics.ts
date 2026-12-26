@@ -32,7 +32,9 @@
  *  - lugar_libre: cupo de lugar del módulo de personas (people/life.ts, housingFor) menos la población.
  *  - sin_pareja: adultos de 18 a 45 sin pareja que no tienen con quién formar familia (People.lonelyAdults).
  *  - familias_posibles: parejas en edad fértil + pares posibles entre solteros fértiles (People.familyOutlook).
- *  - faltan_familias: sin_pareja + max(0, FAMILIAS_META − familias_posibles). Los migrantes llegan si es ≥ 1.
+ *  - faltan_familias: sin_pareja + max(0, FAMILIAS_META − familias_posibles).
+ *  - faltan_manos: faltan_familias, y al menos MANOS_COLONIA_CHICA con menos de ARRIVALS_SMALL_POP habitantes. Los
+ *    migrantes llegan si es ≥ 1 y vienen tantos como diga (con el tope del efecto y del lugar libre).
  */
 import type { Sim } from "../sim";
 import { Activity } from "../agents";
@@ -75,6 +77,7 @@ export const METRICAS: readonly Metrica[] = [
   "familias_posibles",
   "faltan_familias",
   "vano_mayor",
+  "faltan_manos",
 ];
 const METRIC_INDEX: Readonly<Record<Metrica, number>> = Object.fromEntries(METRICAS.map((m, i) => [m, i])) as Record<Metrica, number>;
 
@@ -83,6 +86,14 @@ const METRIC_INDEX: Readonly<Record<Metrica, number>> = Object.fromEntries(METRI
  * deja venir migrantes aunque todos tengan con quién emparejarse en teoría.
  */
 export const FAMILIAS_META = 2;
+/**
+ * Hasta esta población la colonia es chica y las llegadas la empujan (como la "intención de población" del narrador de
+ * RimWorld): las plantillas que traen gente pesan al menos lo normal (director.ts) y "Gente de otro clan" viene aunque
+ * no falten familias (faltan_manos). Era 12 y solo tocaba el peso; 36 desde "La población crece despacio" (2026-12-26).
+ */
+export const ARRIVALS_SMALL_POP = 36;
+/** Con la colonia chica, cuántos migrantes pide como mínimo faltan_manos: una familia nueva. */
+export const MANOS_COLONIA_CHICA = 2;
 /** Mínimo de ticks entre dos recorridos del mapa. */
 const MAP_SCAN_MIN_TICKS = 20;
 /** Hambre (0..255) desde la que un colono "pasa hambre" (la ficha dice "Tiene hambre"). */
@@ -259,6 +270,7 @@ export class ColonyMetrics {
       v[M.familias_posibles] = f.fertileCouples + f.possible;
     } else v[M.familias_posibles] = 0;
     v[M.faltan_familias] = pop > 0 ? v[M.sin_pareja] + Math.max(0, FAMILIAS_META - v[M.familias_posibles]) : 0;
+    v[M.faltan_manos] = pop > 0 && pop < ARRIVALS_SMALL_POP ? Math.max(v[M.faltan_familias], MANOS_COLONIA_CHICA) : v[M.faltan_familias];
   }
 
   /** Colonos: población, ánimo, crisis, hambre, sueño, muertes nuevas y profundidad. */
