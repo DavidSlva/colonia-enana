@@ -357,6 +357,15 @@ export const WINTER_WARN_COVER_PCT = 100;
  * cuántos días alcanza la comida con la ladera seca. Antes del día 12, con margen para plantar un huerto.
  */
 export const DROUGHT_WARN_SPRING_DAY = 6;
+/**
+ * Sequías, parte 1 (src/core/sequia; diseño "Sequías con historia", aprobado por David el 2026-12-26): en una sequía el
+ * agua de un bancal (huertos.ts `waterPct`, arriba y abajo) no pasa de TOPE_SEQUIA_PCT: casi no crece, y el riego a mano
+ * o la barba no lo levantan. Con un río o un acuífero a mano (agua.ts `fuenteDurable`) aprieta menos: TOPE_SEQUIA_RIO_PCT,
+ * o TOPE_SEQUIA_RIO_SECO_PCT en un lugar seco (lluvia < 25), donde un año así golpea más.
+ */
+export const TOPE_SEQUIA_PCT = 10;
+export const TOPE_SEQUIA_RIO_PCT = 50;
+export const TOPE_SEQUIA_RIO_SECO_PCT = 25;
 
 // --- Obras solas (fase 6a, systems/obras.ts; los textos y los datos de cada obra en src/content/obras.ts) ---
 /** Noches seguidas fuera de un lugar propio (de alguien del hogar) que disparan la obra. "2 de las últimas 3". */

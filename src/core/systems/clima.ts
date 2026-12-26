@@ -49,6 +49,12 @@ export interface Climate {
   rocaHiela: boolean;
   /** Verano seco (lluvia < 25): la ladera no da nada ni rebrota y los huertos de arriba dan la mitad. */
   drought: boolean;
+  /**
+   * Sequías, parte 1 (src/core/sequia): hay una sequía en la región. No llueve en las charcas (agua.ts `lluviaDia`), el
+   * verano es seco como en un lugar seco, la ladera rebrota a la mitad y los bancales casi no crecen (huertos.ts
+   * `waterPct`). Ausente o false: el clima de siempre del lugar.
+   */
+  sequia?: boolean;
   /** Nombre del clima para la interfaz. */
   label: string;
 }
@@ -119,15 +125,45 @@ export function pctOfPermille(pm: number): string {
   return `${pm % 10 === 0 ? pm / 10 : (pm / 10).toFixed(1).replace(".", ",")} %`;
 }
 
-const cache = new WeakMap<Sim, Climate>();
-const DEFAULT_CLIMATE = climateFor(DEFAULT_SITE);
+/**
+ * Sequías, parte 1: el clima de un año de sequía sobre el del lugar. El verano es seco en todas partes (la ladera no da
+ * ni rebrota y los huertos de arriba dan la mitad, como en un lugar seco), en las otras estaciones la ladera da como
+ * mucho 1 y rebrota a la mitad. Los lugares secos conservan su verano seco: ahí la sequía suma a lo que ya apretaba.
+ */
+export function climaDeSequia(c: Climate): Climate {
+  const fy = c.forageYield.map((y, s) => (s === 1 ? 0 : Math.min(y, 1)));
+  const rg = c.regrowPct.map((p, s) => (s === 1 || p <= 0 ? 0 : Math.max(1, p >> 1)));
+  const fe = c.farmSurfaceEvery.map((e, s) => (s === 1 && e === 1 ? 2 : e));
+  const n1 = fy.map((y) => (y >= 2 ? N1_GATHER_MILLI[0] : y === 1 ? N1_GATHER_MILLI[2] : 0));
+  return { ...c, forageYield: fy, regrowPct: rg, farmSurfaceEvery: fe, n1GatherMilli: n1, sequia: true, label: `${c.label}; año de sequía` };
+}
 
-/** Clima de la partida (lugar por defecto si la Sim no tiene lugar). */
+const cache = new WeakMap<Sim, Climate>();
+const cacheSeco = new WeakMap<Sim, Climate>();
+const DEFAULT_CLIMATE = climateFor(DEFAULT_SITE);
+/** Sequías, parte 1: ¿hay una sequía en la región de la partida? (lo pone src/core/sequia; sin él, nunca). */
+const sequiaDe = new WeakMap<Sim, () => boolean>();
+
+/** Sequías, parte 1: src/core/sequia dice aquí si la región está en sequía. */
+export function ponerSequiaClima(sim: Sim, activa: () => boolean): void {
+  sequiaDe.set(sim, activa);
+}
+
+/** Clima de la partida (lugar por defecto si la Sim no tiene lugar); en un año de sequía, `climaDeSequia`. */
 export function climateOf(sim: Sim): Climate {
   let c = cache.get(sim);
   if (!c) {
     c = sim.site ? climateFor(sim.site) : DEFAULT_CLIMATE;
     cache.set(sim, c);
+  }
+  const seca = sequiaDe.get(sim);
+  if (seca && seca()) {
+    let s = cacheSeco.get(sim);
+    if (!s) {
+      s = climaDeSequia(c);
+      cacheSeco.set(sim, s);
+    }
+    return s;
   }
   return c;
 }

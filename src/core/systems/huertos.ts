@@ -39,7 +39,7 @@ import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { climateOf } from "./clima";
 import { aguaOf } from "./agua";
 import { waterNear } from "./farms";
-import { aguaCerca, pctHuerto } from "./sitio-huerto";
+import { aguaCerca, pctHuerto, topeSequia } from "./sitio-huerto";
 import { LIMO_NUM, LIMO_DEN } from "./agua-obras";
 import { cancelJob } from "./jobs";
 import { JOB_SEMBRAR, JOB_COSECHAR, JOB_ESCARDAR, JOB_CAMA, JOB_REGAR, isFarmJob, SKILL_AGRICULTURA } from "./worktypes";
@@ -47,6 +47,7 @@ import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { vistaOf } from "./vista";
 import { HechoTipo } from "../cronica/api";
 import { CULTIVOS, PESTES, CAUSAS_PESTE, TEXTOS, ORDEN_EMPATE, nombreBancal, lineaCrece, FALTAS } from "../../content/huertos";
+import { HUERTOS_SEQUIA as TEXTOS_SEQUIA } from "../../content/sequia";
 import {
   BANCAL_MAX,
   TANDA,
@@ -485,14 +486,23 @@ export class Huertos {
   /** Lo que mejor crece aquí (cuando la colonia elige): la barba si falta el agua; el bollo si no. */
   private bestCrop(b: Bancal): number {
     // Solo entre los que tienen semilla: una barba sin semilla deja el bancal vacío para siempre.
-    if (this.seeds[BARBA] > 0 && this.waterPct(b, BOLLO) < CULTIVOS[BARBA].aguaMin) return BARBA;
+    // Con el agua del lugar (sin el tope de una sequía: lo que se siembra no cambia por un año seco).
+    if (this.seeds[BARBA] > 0 && this.waterPctLugar(b, BOLLO, false, false) < CULTIVOS[BARBA].aguaMin) return BARBA;
     return this.seeds[BOLLO] > 0 || this.seeds[BARBA] === 0 ? BOLLO : BARBA;
   }
 
   // ------------------------------------------------------------------ condiciones (ley del mínimo)
 
-  /** Agua del bancal (%): con agua no seca cerca de la mitad de sus casillas, 100; si no, la humedad del lugar. */
+  /**
+   * Agua del bancal (%): con agua no seca cerca de la mitad de sus casillas, 100; si no, la humedad del lugar. Sequías,
+   * parte 1: en una sequía, como mucho `topeSequia` (el freno va aquí, después del riego a mano y la barba: no lo anulan).
+   */
   private waterPct(b: Bancal, crop: number, ignoreWatering = false, cared: Cuidado = false): number {
+    const v = this.waterPctLugar(b, crop, ignoreWatering, cared);
+    return climateOf(this.sim).sequia ? Math.min(v, topeSequia(this.sim, b.tiles)) : v;
+  }
+
+  private waterPctLugar(b: Bancal, crop: number, ignoreWatering: boolean, cared: Cuidado): number {
     const sim = this.sim;
     const c = CULTIVOS[crop];
     if (cared === "agua" && !c.orilla) return 100;
@@ -532,7 +542,7 @@ export class Huertos {
    */
   private waterTrip(b: Bancal): number {
     const sim = this.sim;
-    if (CULTIVOS[b.crop].orilla || this.waterPct(b, b.crop, true) >= 75) return 0;
+    if (CULTIVOS[b.crop].orilla || this.waterPctLugar(b, b.crop, true, false) >= 75) return 0;
     const m = sim.map;
     const aq = aguaOf(sim);
     const t0 = b.tiles[0];
@@ -557,7 +567,8 @@ export class Huertos {
   /** ¿Necesita riego a mano? (seco, sin acequia que lo arregle y sin riego reciente) */
   private needsWater(b: Bancal): boolean {
     if (b.watered < RIEGO_DURA - 1 || CULTIVOS[b.crop].orilla || b.fetch === NO_AGUA) return false;
-    return this.waterPct(b, b.crop, true) < 75;
+    // El riego a mano sigue en una sequía (sin el tope: el freno de la sequía va después y el riego no lo anula).
+    return this.waterPctLugar(b, b.crop, true, false) < 75;
   }
 
   /** Las cinco condiciones del bancal con un cultivo y en una estación: [agua, luz, frío y calor, cama, cuidado]. */
@@ -1268,6 +1279,7 @@ export class Huertos {
    * regado a mano o con barba de roca)". "" si aquí lo seco no importa.
    */
   lejosTexto(): string {
+    if (climateOf(this.sim).sequia) return ""; // en una sequía no crecen ni junto al agua: lo dice TEXTOS_SEQUIA
     const { solo, cuidado } = this.secoPct();
     if (solo >= 100) return "";
     return cuidado > solo ? `lejos, al ${solo} % (al ${cuidado} % regado a mano o con barba de roca)` : `lejos, al ${solo} %`;
@@ -1276,6 +1288,7 @@ export class Huertos {
   /** CIE6-03: la fila 🌱 del almacén del lugar: lo que más les falta hoy a los bancales y lo que crecen lejos del agua. */
   lineaLugar(): string {
     const f = this.porQueFalta();
+    if (climateOf(this.sim).sequia) return `${f.texto} ${TEXTOS_SEQUIA.lugar}`;
     const l = this.lejosTexto();
     return l ? `${f.texto} Junto al agua crecen enteros; ${l}.` : f.texto;
   }
@@ -1370,7 +1383,9 @@ export class Huertos {
     if (worst.n === best) {
       const frase =
         worstLack === Falta.Agua
-          ? `${v("les falta", "les faltaba")} agua (sin agua viva a ${FARM_WATER_RADIUS} casillas; ${this.lejosTexto() || "con riego a mano, más"})`
+          ? climateOf(this.sim).sequia
+            ? `${v("les falta", "les faltaba")} agua: ${TEXTOS_SEQUIA.bancal(v("hay", "había"))}`
+            : `${v("les falta", "les faltaba")} agua (sin agua viva a ${FARM_WATER_RADIUS} casillas; ${this.lejosTexto() || "con riego a mano, más"})`
           : worstLack === Falta.Cama
             ? `la cama ${v("está", "estaba")} gastada`
             : worstLack === Falta.Maleza
@@ -1504,7 +1519,8 @@ export class Huertos {
       if (x.f === Falta.Cama) extra = b.bed > 0 ? ` Ya dio ${b.bed} ${b.bed === 1 ? "cosecha" : "cosechas"}.` : " Es nueva.";
       // REV6C-05: "Escardado hoy" solo si alguien lo escardó (un bancal que nadie cuidó todavía no tiene maleza).
       if (x.f === Falta.Maleza) extra = b.weed === 0 ? (b.carer >= 0 ? " Escardado hoy." : " Todavía sin maleza.") : ` ${b.weed} ${b.weed === 1 ? "día" : "días"} sin escardar.`;
-      if (x.f === Falta.Agua && x.v < 100) {
+      if (x.f === Falta.Agua && x.v < 100 && climateOf(sim).sequia) extra = ` ${TEXTOS_SEQUIA.porque}`;
+      else if (x.f === Falta.Agua && x.v < 100) {
         extra = " Sin agua viva a 3 casillas: aquí la roca da lo suyo.";
         // DREV-05: lo que la Acequia de piedra (saber) le devuelve a lo seco se dice, con sus números.
         const base = climateOf(sim).dryFarmPct;

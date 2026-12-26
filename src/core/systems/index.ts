@@ -82,6 +82,7 @@ import { installCommands, syncAgents, readPriorities, taskLabel, serialize, rest
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
 import { installComercio } from "../comercio";
+import { installSequia } from "../sequia";
 import { People } from "../people";
 import { Activity } from "../agents";
 import { friendlyLoadError } from "../save";
@@ -296,6 +297,8 @@ export interface RegisterOptions {
   barrios?: false;
   /** Fase 11, tramo 11i (src/core/industria/rarezas.ts): false apaga los sucesos raros y las cadenas de las eras 7 a 9. */
   industriaRarezas?: false;
+  /** Sequías, parte 1 (src/core/sequia): false sin sequías (las pruebas que no tratan de ellas y miden años). */
+  sequia?: false;
   /** Autonomía, tramo 8 (systems/ocurrencias.ts): false no instala las ocurrencias (la partida es la de antes). */
   ocurrencias?: false;
 }
@@ -497,6 +500,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
       throw friendlyLoadError(err);
     }
   }
+  // Sequías, parte 1 (src/core/sequia): por región del mundo; sin mundo no se instala. Bloque "sequia" desde la primera.
+  if (opts.sequia !== false) installSequia(sim);
+  else if (sim.restoreBlobs?.["sequia"]) delete sim.restoreBlobs["sequia"];
   // El saber (fase 5, src/core/saber): portadores, enseñanza, pérdida y líneas de indagación. Después de personas y eventos.
   installSaber(sim, st);
   // Eras (fase 5, src/core/eras): medidores, transición con crisis y retroceso. Después del saber (sim.saber) y de

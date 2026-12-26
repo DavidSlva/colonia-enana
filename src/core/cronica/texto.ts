@@ -20,6 +20,7 @@ import { edadEnAnios } from "../../content/voz";
 import { ERAS_DEF } from "../../content/eras";
 import * as C from "../../content/cronica";
 import * as H from "../../content/cronica-hilos";
+import { H_SEQUIA_SIGUE } from "../../content/sequia";
 import { CAUSA_TEXTO } from "../../content/historia";
 import { ANIO_ESCRITO } from "../../content/escrito";
 import {
@@ -2158,6 +2159,7 @@ export class Lector {
         : h.k === "desgracia" ? (abierto ? H.H_DESGRACIA_SIGUE : H.H_DESGRACIA_FIN)
         : h.k === "sociedad" ? (abierto ? H.H_SOCIEDAD_SIGUE : H.H_SOCIEDAD_FIN)
         : h.k === "caos" ? (abierto ? H.H_DESGRACIA_SIGUE : null)
+        : h.k === "sequia" ? (abierto ? H_SEQUIA_SIGUE : null)
         : abierto ? H.H_PERSONA_SIGUE : H.H_PERSONA_FIN;
       if (L) out.push(fill(pick(L), v));
     }
