@@ -43,15 +43,14 @@ export const BATALLA = {
   respiraDist: 4,
   /** Ayudar al vecino: una escuadra libre a 9 o menos de otra suya que pelea va a ayudar (regla que no se salta). */
   ayudaDist: 9,
-  /** A cuántas casillas va por un enemigo: quieta, ayudando o empujando. */
+  /** A cuántas casillas va por un enemigo la escuadra que aguanta. */
   alcanceQuieta: 3,
-  alcanceVa: 8,
-  /** Cada cuántos ticks la escuadra que empuja vuelve a mirar a quién va. */
-  mirar: 25,
   /** Tope de una batalla (desde que empieza) y del asalto a una puerta en pie, en ticks. */
   topeTicks: 900,
   puertaTicks: 100,
-  puertaMuroTicks: 400,
+  /** Sin un golpe en tanto rato (o sin llegar a tocarse), se apartan: el choque queda parejo, como el lance sin golpes de antes. */
+  calmaTicks: 150,
+  sinContactoTicks: 400,
   /** Daño a la puerta por pulso: fuerza de los de ellos a 2 casillas de la puerta / este número (= fuerza / 20 por hora). */
   puertaDiv: 100,
   /** Unidades por lado como mucho; el resto de ellos espera en el campamento y entra cuando cae uno. */
