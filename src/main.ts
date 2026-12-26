@@ -202,6 +202,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     } else if (industriaUltima) m.industria = industriaUltima;
     pcUi.m?.foto(m); // Vista 3D, tramo 3: lo de PC (la línea del ratón lee la foto)
     lluviaFoto(m); // sequías, parte 1: la lluvia que termina una sequía
+    visitaFoto(m); // ciudades vecinas, parte 2: el cartel de la llegada y la barra de la ciudad mirada
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
     onGuerraFoto(m); // fase 9, tramo 9f: el aviso del choque y el panel ⚔
@@ -230,6 +231,8 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.autoPause) onAutoPause(m.autoPause, speedBefore);
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
     needsDraw = true;
+  } else if (m.type === "visita_toque") {
+    void vUi().then((u) => u.toque(m.texto));
   } else if (m.type === "pueblo") {
     puebloView = m.view;
     tierraView = m.tierra;
@@ -1111,6 +1114,7 @@ function onMapTapEn(t: { x: number; y: number }, colono: () => number | null, r:
   mapTapAt = performance.now();
   const x = Math.floor(t.x), y = Math.floor(t.y);
   const inside = x >= 0 && y >= 0 && x < snap.w && y < snap.h;
+  if (mirando()) return send({ type: "visita", act: "tocar", x, y }); // otra ciudad: el toque solo pregunta
   const i = y * snap.w + x;
   const pos = (viewZ * snap.h + y) * snap.w + x;
   // Fase 6a: "Mover" de la carta del rincón de tallado: el próximo toque dice dónde (la barra dice si no sirve).
@@ -3360,6 +3364,12 @@ worldCard.addEventListener("click", (e) => {
     return;
   }
   // Fase 7c, tramo 2: "Ir a tratar" manda la carta de la caravana propia; se cierra el mundo para verla.
+  const mi = t.closest<HTMLElement>("[data-mirar]"); // ciudades vecinas, parte 2: entrar a mirar
+  if (mi) {
+    send({ type: "visita", act: "entrar", clan: Number(mi.dataset.mirar), max: vista3d.modo === "alta" ? 60 : 40 });
+    closeWorld();
+    return;
+  }
   const ir = t.closest<HTMLButtonElement>("[data-tratar]");
   if (ir) {
     if (!ir.disabled) send({ type: "trato", act: "ir", clan: Number(ir.dataset.tratar) });
@@ -4461,6 +4471,7 @@ function onResumen(facts: HechoView[]): void {
 /** Un toque en el 3D: en el nivel visible hace lo mismo que el del 2D; en un nivel de abajo abre la casilla de ese nivel. */
 function tocar3D(t: Toque): void {
   if (!snap) return;
+  if (mirando()) return send({ type: "visita", act: "tocar", x: t.x, y: t.y });
   if (tool === "zona") return void (mapTapAt = performance.now(), zonasUi.m?.toque(t.x, t.y, viewZ)); // Z2
   if (t.z === viewZ) return onMapTapEn({ x: t.x + 0.5, y: t.y + 0.5 }, () => t.agente, 0.6);
   mapTapAt = performance.now();
@@ -4539,6 +4550,13 @@ function zonasInstalar(m: typeof import("./client/zonas-ui")): typeof import("./
 let zonasUltima: Snapshot["zonas"];
 /** Sequías, parte 1: la lluvia que termina una sequía, dibujada encima de la vista (con import(): casi nunca hace falta). */
 let lluviaUi: Promise<typeof import("./client/lluvia-ui")> | null = null;
+/** Ciudades vecinas, parte 2 (src/client/visita-ui.ts, con import() la primera vez que la foto trae `visita`). */
+let visitaUi: Promise<typeof import("./client/visita-ui")> | null = null;
+const vUi = () => (visitaUi ??= import("./client/visita-ui"));
+function visitaFoto(m: Snapshot): void {
+  if (m.visita || visitaUi) void vUi().then((u) => u.visitaFoto(m, send, vista3d.modo !== "alta"));
+}
+const mirando = () => document.body.classList.contains("mirando");
 function lluviaFoto(m: Snapshot): void {
   if (!m.lluvia && !lluviaUi) return;
   void (lluviaUi ??= import("./client/lluvia-ui")).then((u) => u.lluvia(!!m.lluvia));

@@ -144,6 +144,12 @@ let tps = BASE_TPS;
 let viewZ = 0;
 /** Prototipo 3D (tres.html): bloques ya enviados a la pantalla 3D, o null si no la hay. */
 let tres: TresEstado | null = null;
+/**
+ * Ciudades vecinas, parte 2: la escena que se mira (src/core/escena; la ciudad de un clan donde está nuestra caravana),
+ * o null. No es estado de la partida: no se guarda y la colonia corre igual. `visitaMax`: gente a la vista.
+ */
+let mirada: Mirada | null = null;
+let visitaMax = GENTE_MAX;
 /** Muros, parte 4: las bocas de las salas hechas (para su marco en la vista 3D), rehechas cuando cambia la cava. */
 let puertasCache: number[] = [];
 let puertasVer = -1;
@@ -209,6 +215,7 @@ function start(s: Sim, registered?: PathFinder, dificultad?: DificultadId): void
     cuando(),
   );
   cavernReps = null;
+  mirada = null; // ciudades vecinas, parte 2: otra partida, nada que mirar
   farmWaterKey = "";
   waterStateKey = "";
   aguaObjKey = "";
@@ -312,6 +319,7 @@ function agentesEntre(lo: number, hi: number): Int16Array {
 
 function snapshot(): void {
   if (!sim) return;
+  if (mirada) return snapshotEscena();
   const m = sim.map;
   const a = sim.agents;
   const z = viewZ;
@@ -359,6 +367,8 @@ function snapshot(): void {
   // Fase 6e: objetos que muestran un saber (la tabla de muescas) y el momento de primera vez, si cambió.
   // Fase 6d: las señales de los sucesos raros del nivel visible (marca en el mapa antes del daño).
   if (sequiaOf(sim)?.llueve()) snap.lluvia = true; // sequías, parte 1: la lluvia que la termina se ve
+  const vv = visitaView(sim); // ciudades vecinas, parte 2: la caravana llegó y se puede entrar a mirar
+  if (vv) snap.visita = vv;
   const rz = rarezasOf(sim)?.marcas(z);
   if (rz) snap.rarezas = rz;
   const vi = vistaOf(sim);
@@ -582,6 +592,7 @@ function loopBody(): void {
         done++;
         diag.antesDelTick();
         const stop = stepAndCheck(); // pausa automática: se detiene justo en este tick
+        mirada?.escena.paso(sim.tick); // ciudades vecinas, parte 2: la ciudad mirada sigue el reloj de la colonia
         const a1 = performance.now();
         diag.despuesDelTick(sim, a1 - a0, cuando);
         a0 = a1;
@@ -803,7 +814,38 @@ function drainEvents(): GameEvent[] {
 
 scope.onmessage = (e: MessageEvent<ToSim>) => {
   const msg = e.data;
+  // Ciudades vecinas, parte 2: mirando otra ciudad, lo que señala casillas no va a la colonia (son de otro mapa).
+  if (mirada) {
+    if (msg.type === "query" && msg.what === "tile") return tocarVisita(msg.x, msg.y);
+    if (SIN_MIRAR.has(msg.type)) return;
+  }
   switch (msg.type) {
+    case "visita":
+      if (!sim) break;
+      if (Number.isInteger(msg.max)) visitaMax = Math.max(8, Math.min(GENTE_MAX, msg.max!));
+      if (msg.act === "entrar" && Number.isInteger(msg.clan)) entrarVisita(msg.clan!, false);
+      else if (msg.act === "salir") salirVisita();
+      else if (msg.act === "tocar" && Number.isInteger(msg.x) && Number.isInteger(msg.y)) tocarVisita(msg.x!, msg.y!);
+      else if (msg.act === "quedar") {
+        const c = mirada?.clan ?? (Number.isInteger(msg.clan) ? msg.clan! : -1);
+        if (c >= 0) {
+          sim.apply({ type: "trato", act: "quedar", clan: c });
+          afterCommand();
+        }
+      }
+      break;
+    case "demo_ciudad":
+      // Ciudades vecinas, parte 2 (`?demo=ciudad&era=&estado=`): sin mundo, una partida de demo en un lugar del mapa; no
+      // se autoguarda. Arma la ciudad del clan más cercano y entra a mirarla sin caravana.
+      if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
+      sinAutoguardar = true;
+      if (sim) {
+        const r = demoCiudad(sim, msg.era, msg.estado);
+        sim.say(r.texto);
+        if (r.clan >= 0) entrarVisita(r.clan, true);
+      }
+      dirty = true;
+      break;
     case "new": {
       viewZ = 0;
       paused = true;
@@ -1256,7 +1298,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "trato":
       // Fase 7c: Otra propuesta, tratar otra vez, lista Nunca y la piedra del trato (lo valida src/core/comercio).
-      if (!sim || !["otra", "nueva", "nunca", "mover", "noaqui", "ir"].includes(msg.act)) break;
+      if (!sim || !["otra", "nueva", "nunca", "mover", "noaqui", "ir", "quedar"].includes(msg.act)) break;
       if (msg.act === "mover" && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < sim.map.size)) break;
       sim.apply({
         type: "trato",
@@ -2605,6 +2647,126 @@ function maldicionesPanel(s: Sim): { maldiciones?: import("../core/dioses/maldic
 // Fase 8e, tramo C5c: las piezas de criatura sobre cada colono en la vista 3D.
 import { piezasCriaturaFoto, trofeosFoto } from "../core/criaturas/piezas";
 import { caosFoto } from "../core/caos";
+
+// --- Ciudades vecinas, parte 2: entrar a mirar la ciudad de un clan (la escena, src/core/escena) ---
+import { GENTE_MAX, visitaDe } from "../core/vecinos/visita";
+import { nuevaMirada, camposEscena, tresEscena, type Mirada } from "./escena-foto";
+import { caravanasOf } from "../core/comercio/caravana";
+import { eraCiudad } from "../content/vecinos";
+import { vecinosOf } from "../core/vecinos";
+import type { VisitaView } from "../core/protocol";
+import { VISITA } from "../content/visita";
+import { demoCiudad } from "./ciudad-demo";
+
+/** Mirando otra ciudad, estas órdenes señalan casillas de otro mapa: no van a la colonia. */
+const SIN_MIRAR = new Set<string>(["designate", "dig", "farm", "view", "order", "move", "construir", "construir_previa", "cava_previa", "zona", "hearth", "fish", "water_path", "canal", "obra", "bancal", "agua", "aire", "plano", "inspect", "brasa"]);
+
+/** Entra a mirar la ciudad del clan `c` (con nuestra caravana allá; `demo`: sin ella). */
+function entrarVisita(c: number, demo: boolean): void {
+  if (!sim) return;
+  if (!demo && !caravanasOf(sim)?.enCiudad(c)) return sim.say(VISITA.noHay);
+  const t0 = performance.now();
+  const e = visitaDe(sim, c, visitaMax);
+  if (!e) return sim.say(VISITA.noHay);
+  // La demo por enlace la muestra a media mañana (solo vista: la colonia sigue con su hora).
+  if (demo) e.desfase = (((10 * TICKS_PER_DAY) / 24 - (sim.tick % TICKS_PER_DAY)) % TICKS_PER_DAY + TICKS_PER_DAY) % TICKS_PER_DAY;
+  e.paso(sim.tick);
+  mirada = nuevaMirada(e, c, demo);
+  diag.anotar("info", "vista", `Mirando la ciudad de los ${e.nombre}: armada en ${Math.round(performance.now() - t0)} ms, ${e.gente.n} personas a la vista`);
+  snapshotSoon();
+}
+
+/** Vuelve a la colonia: la pantalla recibe otra vez todo su mapa (bloques 3D y capas) como al abrir. */
+function salirVisita(): void {
+  if (!mirada) return;
+  mirada = null;
+  farmWaterKey = waterStateKey = aguaObjKey = pulidasKey = sociedadKey = planoKey = plotsKey = zonasKey = zonasJs = "";
+  lastMatsKey = "";
+  lastMats = null;
+  if (tres) tres.mapa = null;
+  snapshotSoon();
+}
+
+function tocarVisita(x: number, y: number): void {
+  const t = mirada?.escena.tocar(Math.floor(x), Math.floor(y));
+  if (t) post({ type: "visita_toque", texto: t });
+}
+
+/** La línea de la visita: la ciudad mirada o la caravana que llegó y se puede entrar. */
+function visitaView(s: Sim): VisitaView | undefined {
+  const car = caravanasOf(s);
+  const w = worldOf(s);
+  if (!w) return undefined;
+  const ver = (c: number, mirando: boolean): VisitaView => {
+    const v = car?.enCiudad(c);
+    const e = vecinosOf(s)?.ficha(c)?.e ?? 0;
+    return { clan: c, nombre: w.world.clans[c]?.name ?? "", era: eraCiudad(e), mirando, quedan: v ? car!.diasAlla(v) : 0, puedeQuedar: !!v && car!.puedeQuedar(v) };
+  };
+  if (mirada) return ver(mirada.clan, true);
+  if (!car) return undefined;
+  for (const v of car.viajes) if (car.enCiudad(v.d) === v) return ver(v.d, false);
+  return undefined;
+}
+
+/** La foto mientras se mira otra ciudad: el mapa es de la escena; el reloj, el almacén y las cartas, de la colonia. */
+function snapshotEscena(): void {
+  const s = sim!;
+  const mi = mirada!;
+  // La caravana se fue (o la ciudad cayó): se vuelve a casa con su causa en la barra.
+  if (!mi.demo && !caravanasOf(s)?.enCiudad(mi.clan)) {
+    salirVisita();
+    return;
+  }
+  const now = performance.now();
+  const withSummary = now - lastSummary >= SUMMARY_MS;
+  if (withSummary) lastSummary = now;
+  const f = camposEscena(mi.escena);
+  const vacio16 = new Int16Array(0);
+  const snap: Snapshot = {
+    type: "snapshot",
+    mapa: mi.escena.id,
+    visita: visitaView(s),
+    tick: s.tick,
+    ...f,
+    alive: s.agents.alive,
+    stock: { ...s.stock },
+    log: s.log.slice(),
+    simMs,
+    paused,
+    ticksPerSecond: tps,
+    colonists: withSummary ? colonists() : undefined,
+    cards: withSummary ? s.cards.map(uiCard) : undefined,
+    events: drainEvents(),
+    seed: s.seed,
+    world: withSummary ? worldPick() : undefined,
+    hungry: countHungry(),
+    autoPause,
+    fastForward: ff !== null,
+    slow: withSummary ? slowInfo() : undefined,
+    goalsDone: goalsDone(),
+    // Las capas de la colonia que la pantalla guarda hasta la próxima: vacías mientras se mira.
+    farmWater: new Uint8Array(0),
+    waterState: new Uint8Array(0),
+    aguaObj: vacio16,
+    pulidas: vacio16,
+    sociedad: vacio16,
+    plano: vacio16,
+    plots: new Int32Array(0),
+    semillero: new Int32Array(0),
+  };
+  if (withSummary) {
+    addSaberEra(snap);
+    diagCambios();
+  }
+  autoPause = undefined;
+  if (tres) snap.tres = tresEscena(mi, tres, f.agents.slice(), AGENT_STRIDE, f.hearths);
+  post(snap, [
+    ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
+    snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.mats!.buffer,
+  ]);
+  dirty = false;
+  lastSnap = performance.now();
+}
 
 // --- Fase 10, tramo 10a: `?demo=metal` ---
 import { demoMetal } from "./metal-demo";

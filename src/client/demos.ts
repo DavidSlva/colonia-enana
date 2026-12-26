@@ -228,6 +228,17 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       esperar();
       break;
     }
+    // Ciudades vecinas, parte 2: `?demo=ciudad&era=0..2&estado=viva|crisis|ruina`, sin consola: apenas hay partida (con
+    // mundo; si no, una de demo que no se autoguarda) se entra a mirar la ciudad del clan más cercano, sin caravana.
+    case "ciudad": {
+      const q = new URLSearchParams(location.search);
+      const era = Number(q.get("era") ?? 1);
+      const estado = q.get("estado") ?? "viva";
+      const t0 = Date.now();
+      const esperar = () => (c.snap() ? send({ type: "demo_ciudad", era, estado }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
+      esperar();
+      break;
+    }
     // La guerra, parte 1 ("Batalla en casa"): `?demo=batalla&caso=campo|boca|puerta`, sin consola: una partida de demo
     // con una hueste que ya acampó y la batalla de verdad empezada (no se autoguarda). demoBatalla(caso) la repite.
     case "batalla": {

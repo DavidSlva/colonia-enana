@@ -565,6 +565,7 @@ export function clanCardHtml(c: ClanView, members: string[], recuerdan?: string[
     `<div class="site-head"><span class="site-tag">${c.warlike ? "🏰 Clan belicoso" : "🏠 Clan"}</span><h2>Clan ${esc(c.name)}</h2></div>` +
     `<ul class="family">${rows.join("")}</ul>` +
     // Fase 7c, tramo 2: la caravana propia (gris con su causa si no se puede).
+    (c.ciudad?.mirar ? `<button type="button" class="w-tratar" data-mirar="${c.id}">👁 Entrar a mirar</button>` : "") +
     (c.ir ? `<button type="button" class="w-tratar" data-tratar="${c.id}"${c.ir.ok ? "" : " disabled"}>🐂 Ir a tratar</button>${c.ir.ok ? "" : `<p class="hint">${esc(c.ir.causa)}</p>`}` : "") +
     (c.values.length ? `<h4>Su cultura</h4><div class="chips">${c.values.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : "") +
     `<p class="site-rock">🗿 ${esc(c.spirit)}</p>`
