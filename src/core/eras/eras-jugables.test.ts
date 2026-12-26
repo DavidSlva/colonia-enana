@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
-import { registerSystems } from "../systems";
+import { registerSystems, type RegisterOptions } from "../systems";
 import { TICKS_PER_DAY } from "../calendar";
 import { Tier, Activity } from "../agents";
 import { saberOf } from "../saber";
@@ -274,10 +274,10 @@ describe("Eras jugables: la potencia en el medidor de energía (regla 12)", () =
 
 describe("Eras jugables: una partida de hoy no cambia", () => {
   it("antes del Bronce el stateHash es el de antes de las eras 4 a 9", () => {
-    const hash = (seed: number) => {
+    const hash = (seed: number, extra: RegisterOptions = {}) => {
       const c = worldCase(seed, 0, []);
       const sim = new Sim(c.sim);
-      registerSystems(sim, c.register);
+      registerSystems(sim, { ...c.register, ...extra });
       const st = c.newState?.();
       for (let t = 0; t < 30 * TICKS_PER_DAY; t++) {
         if (sim.tick % TICKS_PER_DAY === 0) c.daily?.(sim, st);
@@ -330,8 +330,14 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // que cambia reglas): en Clásico, quien tiene poca valentía puede helarse o huir en plena pelea. La semilla 2026 tiene
     // ese choque antes del día 30 (Clásico es el modo por defecto), así que su partida cambia a propósito; las semillas
     // 7 y 31, sin choque, dan lo mismo (y Calmo no cambia: `defensa/miedo.test.ts`).
-    expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
-  }, 300_000);
+    // Ciudades vecinas, parte 1 (2026-12-26, rama ciudades-1): cada clan tiene su era y su tierra se cansa, así que lo
+    // que sostiene su tierra cambia desde la primera estación en toda partida con mundo (por diseño: anexo de ciudades
+    // vecinas). Con `{ vecinos: false }` las tres dan los valores de antes (lo de las eras sigue igual) y con las
+    // ciudades vecinas, los nuevos (decisión "Ciudades vecinas, parte 1" en docs/decisiones.md).
+    expect([2026, 7, 31].map((s) => hash(s, { vecinos: false }))).toEqual(HASHES_SIN_VECINOS);
+    expect([2026, 7, 31].map((s) => hash(s))).toEqual(HASHES_DE_HOY);
+  }, 600_000);
 });
 
-const HASHES_DE_HOY = [2477947494, 2692421729, 596112395];
+const HASHES_SIN_VECINOS = [2477947494, 2692421729, 596112395];
+const HASHES_DE_HOY = [375080193, 3478264163, 1391828348];

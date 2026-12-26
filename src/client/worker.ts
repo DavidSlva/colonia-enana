@@ -4,6 +4,7 @@
  */
 import { demoExterior } from "./exterior-demo";
 import { demoGuerra, lugarDemo } from "./guerra-demo";
+import { demoVecinos } from "./vecinos-demo";
 import { guerraOf } from "../core/guerra";
 import { enfermeriaOf } from "../core/enfermeria";
 import { enfermeriaTres } from "./enfermeria-vista"; // E5
@@ -1035,6 +1036,14 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         if (sim) sim.say(demoSequiaCaso(sim, msg.caso));
       } else if (sim) sim.say(demoSequia(sim, typeof msg.dias === "number" ? msg.dias : undefined, msg.lluvia === true));
       dirty = true;
+      break;
+    case "demo_vecinos":
+      // Ciudades vecinas, parte 1 (`?demo=vecinos`): sin mundo, una partida de demo en un lugar del mapa; no se autoguarda.
+      if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
+      sinAutoguardar = true;
+      if (sim) sim.say(demoVecinos(sim));
+      dirty = true;
+      lastSnap = 0;
       break;
     case "demo_caida":
       if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);

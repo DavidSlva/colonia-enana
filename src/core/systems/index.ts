@@ -32,6 +32,7 @@ import { installCaos } from "../caos";
 import { installSorpresas } from "../caos/sorpresas";
 import { installCarros } from "../carros";
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
+import { installVecinos, VECINOS_BLOB, parseVecinosBlob } from "../vecinos";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
 import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
 import { ENFERMERIA_BLOB } from "../enfermeria/api";
@@ -307,6 +308,8 @@ export interface RegisterOptions {
   ocurrencias?: false;
   /** Peleas, parte 7 (src/core/defensa/huellas.ts): false no anota dónde hubo choque (la prueba de "todo lo demás igual"). */
   huellas?: false;
+  /** Ciudades vecinas, parte 1 (src/core/vecinos): false = los clanes sin era ni ciudad (como antes; para medir). */
+  vecinos?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -345,6 +348,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[HISTORIA_BLOB]) parseHistoriaBlob(blobs[HISTORIA_BLOB]);
     if (blobs?.[HISTORIA_SABE_BLOB]) parseSabeBlob(blobs[HISTORIA_SABE_BLOB]);
     if (blobs?.[EXTERIOR_BLOB]) parseExteriorBlob(blobs[EXTERIOR_BLOB]);
+    if (blobs?.[VECINOS_BLOB]) parseVecinosBlob(blobs[VECINOS_BLOB]);
     if (blobs?.[RUINAS_BLOB]) parseRuinasBlob(blobs[RUINAS_BLOB]);
     if (blobs?.[GUERRA_BLOB]) parseGuerraBlob(blobs[GUERRA_BLOB]);
     if (blobs?.[ENFERMERIA_BLOB] && opts.enfermeria !== false) parseEnfermeriaBlob(blobs[ENFERMERIA_BLOB]);
@@ -539,6 +543,10 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Sequías, parte 3: la región también se seca (los vecinos pierden la cosecha, piden, la cambian cara, y no llegan
   // los que venían por gusto). Después del mundo exterior y del comercio.
   enlazarSequia(sim);
+  // Ciudades vecinas, parte 1 (src/core/vecinos): la era, la tierra cansada, las crisis, las caídas y las hijas de cada
+  // clan (bloque "vecinos", del pueblo). Después del exterior (cuenta sus hechos como rumores), el comercio y las caravanas.
+  if (opts.world !== false && opts.exterior !== false && opts.vecinos !== false) installVecinos(sim);
+  else if (sim.restoreBlobs?.[VECINOS_BLOB]) delete sim.restoreBlobs[VECINOS_BLOB];
   // Enfermería E1 (src/core/enfermeria): atender y llevar, el rincón y la cama de curar, la atención en los dos momentos
   // de las heridas, el triage y la ficha de salud (bloque "enfermeria", solo desde la primera herida). Después de obras,
   // vista, plano y eventos; antes de la guerra (que le pide el desenlace) y del estado vivo (sus trabajos).

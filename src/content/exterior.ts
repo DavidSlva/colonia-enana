@@ -15,14 +15,16 @@ export const enum Clase {
   Bestia = 4,
   /** MD6 (magia y dioses): el dios despierto de un clan grande y viejo obra algo (castigo o bendición). Sin muertos. */
   Dios = 5,
+  /** Ciudades vecinas, parte 1: algo cambió en la ciudad de un clan (pasó de era, se quebró, cayó, la volvieron a poblar). Sin muertos. */
+  Ciudad = 6,
 }
 
-export const CLASE_ID = ["guerra", "peste", "hambruna", "hueste", "bestia", "dios"] as const;
+export const CLASE_ID = ["guerra", "peste", "hambruna", "hueste", "bestia", "dios", "ciudad"] as const;
 /** Signo de cada clase en el mapa y en la lista (se lee sin color). */
-export const CLASE_ICONO = ["⚔", "☠", "∅", "⚑", "Ѡ", "✶"] as const;
+export const CLASE_ICONO = ["⚔", "☠", "∅", "⚑", "Ѡ", "✶", "⌂"] as const;
 
 /** Por qué pasó (se guarda como texto corto: agregar al final). */
-export type Causa = "codicia" | "rencor" | "agravio" | "hacinamiento" | "contagio" | "invierno" | "guerra" | "bestia" | "fe" | "sequia" | "hambre";
+export type Causa = "codicia" | "rencor" | "agravio" | "hacinamiento" | "contagio" | "invierno" | "guerra" | "bestia" | "fe" | "sequia" | "hambre" | "ciudad";
 
 /** Quién trae la noticia (se guarda: agregar al final). */
 export const enum Portador {
@@ -54,6 +56,7 @@ export const CAUSA = {
 /** El hecho dicho como verdad (crónica y "lo que de verdad pasó"). `n` = cuántos. */
 export function hechoTexto(k: Clase, a: string, b: string, n: number, q?: string): string {
   if (k === Clase.Dios) return q ?? `el dios del clan ${a} obró algo`;
+  if (k === Clase.Ciudad) return q ?? `algo cambió en la ciudad de los ${a}`;
   if (k === Clase.Guerra) return `los ${a} y los ${b} pelean (unos ${n} muertos)`;
   if (k === Clase.Peste) return `una peste mata a unos ${n} en el clan ${a}`;
   if (k === Clase.Hambruna) return `hay hambre en el clan ${a} (unos ${n} muertos)`;
