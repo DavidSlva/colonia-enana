@@ -161,6 +161,7 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_DEFENSA) return SKILL_CONSTRUCCION;
   if (mark === JOB_BARRER || mark === JOB_ORDENAR) return SKILL_CONSTRUCCION; // los quehaceres: cuidar lo hecho
   if (mark >= JOB_ASENTAR && mark <= JOB_AFILAR) return SKILL_CONSTRUCCION; // obras sin piedra (cuidados.ts)
+  if (mark === JOB_RENOVAR) return SKILL_CONSTRUCCION; // renovar lo viejo (renovar.ts)
   if (mark === JOB_CARBONERA) return SKILL_CONSTRUCCION; // 10a: cuidar la carbonera
   if (mark === JOB_FUNDIR || mark === JOB_SOPLAR) return SKILL_ARTESANIA; // 10a: fundir y soplar el fuelle
   if (mark === JOB_FUERZA) return SKILL_CONSTRUCCION;
@@ -287,3 +288,9 @@ export const JOB_ASENTAR = 175;
 export const JOB_REPASAR = 176;
 export const JOB_MULLIR = 177;
 export const JOB_AFILAR = 178;
+
+/**
+ * Muros de verdad, parte 5 (systems/renovar.ts, 2026-12-26): renovar un muro o una losa vieja al estilo de la era de
+ * la colonia (obras; un muro desde una vecina, una losa desde una vecina). Lo crea y valida la renovación.
+ */
+export const JOB_RENOVAR = 185;

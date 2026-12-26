@@ -3,7 +3,8 @@ import { Tile } from "../../core/map";
 import { mallarRegion, type Mapa3 } from "../malla";
 import type { Detalle } from "./api";
 import { casasArriba, clasificar, estiloDe, ESTILOS, muroLevantado, puertaDe, TipoMuro, MURO_MIRA } from "./muros";
-import { geometriaTecho } from "./techos";
+import { casasAbiertas, geometriaTecho, geometriaVentanas, PARTE_VENTANAS, PARTE_VENTANAS_ARRIBA, techos } from "./techos";
+import { ventanasEncendidas } from "../aspecto";
 import { trisDe } from "./geo";
 
 /** Un pueblo de prueba como el de `demoConstruir("muros")`: tres casas, la muralla con cuatro pasos, la torre y el monumento. */
@@ -78,13 +79,24 @@ describe("muros de verdad (partes 1 y 2)", () => {
     let estilo = 1;
     const pon = (m: Mapa3, x: number, y: number) => { const i = y * m.w + x; m.tiles[i] = Tile.Rock; m.mats[i] = 7; m.muro![i] = estilo; };
     const casa = (m: Mapa3) => { for (let y = 3; y <= 7; y++) for (let x = 3; x <= 7; x++) if ((x === 3 || x === 7 || y === 3 || y === 7) && !(x === 5 && y === 7)) pon(m, x, y); };
-    const casaAsent = (m: Mapa3) => { estilo = 2; casa(m); estilo = 1; };
+    const deEra = (e: number, f: (m: Mapa3) => void) => (m: Mapa3) => { estilo = 1 + e; f(m); estilo = 1; };
+    const casaAsent = deEra(1, casa);
     const torre = (m: Mapa3) => { pon(m, 5, 5); pon(m, 6, 5); pon(m, 5, 6); pon(m, 6, 6); };
     const mon = (m: Mapa3) => pon(m, 5, 5);
+    // Parte 5: un tramo de muralla de 9 con su paso de dos (el portón del Hierro va en el paso).
+    const muralla = (m: Mapa3) => { for (let x = 1; x <= 10; x++) if (x !== 5 && x !== 6) pon(m, x, 5); };
     const filas: string[] = [];
     // Parte 2: la casa entera lleva su puerta (y desde el Asentamiento, ventanas y postes) dentro del mismo tope; el techo
     // es otra cosa (un modelo instanciado aparte, que se quita al acercarse) y cabe solo en su tope (prueba de abajo).
-    for (const [nombre, f, topeBajo] of [["casa (muros y puerta, Piedra Viva)", casa, 400], ["casa (muros, puerta y ventanas, Asentamiento)", casaAsent, 400], ["torre", torre, 400], ["monumento", mon, 60]] as const) {
+    // Parte 5: lo mismo para el Bronce (vigas, runas, hastiales), el Hierro (sillería, chimenea aparte, portón, torre con
+    // almenas y estela) y los Gremios (planta baja; el segundo piso va en el techo); la Pólvora cae en los Gremios.
+    for (const [nombre, f, topeBajo] of [
+      ["casa (muros y puerta, Piedra Viva)", casa, 400], ["casa (muros, puerta y ventanas, Asentamiento)", casaAsent, 400], ["torre", torre, 400], ["monumento", mon, 60],
+      ["casa (Bronce)", deEra(2, casa), 400], ["casa (Hierro)", deEra(3, casa), 400], ["casa (Gremios)", deEra(4, casa), 400], ["casa (Pólvora)", deEra(5, casa), 400],
+      ["muralla con paso (Bronce)", deEra(2, muralla), 400], ["muralla con portón (Hierro)", deEra(3, muralla), 400],
+      ["torre (Bronce)", deEra(2, torre), 400], ["torre (Hierro)", deEra(3, torre), 400], ["torre (Gremios)", deEra(4, torre), 400],
+      ["monumento (Bronce)", deEra(2, mon), 60], ["estela (Hierro)", deEra(3, mon), 60],
+    ] as const) {
       const a = solo(f, "alto"), b = solo(f, "bajo");
       filas.push(`${nombre}: ${a}/${b}`);
       expect(b, nombre).toBeLessThanOrEqual(a);
@@ -108,8 +120,18 @@ describe("muros de verdad (partes 1 y 2)", () => {
     expect(clasificar(m, 3, 3).tipo).toBe(TipoMuro.Casa);
     expect(puertaDe(m, 3, 2)).toBe(-1);
     expect(casasArriba(m, [])).toEqual([]);
+    // Parte 5: el techo es el del muro más viejo de la casa (a medio renovar, el de antes).
+    m.tiles[2 * w + 4] = Tile.Rock;
+    m.muro![2 * w + 4] = 4;
+    expect(casasArriba(m, [])).toEqual([{ ox: 3, oy: 2, puerta: 3, estilo: 1 }]);
+    for (let y = 2; y <= 6; y++) for (let x = 3; x <= 7; x++) if (m.muro![y * w + x]) m.muro![y * w + x] = 4;
+    expect(casasArriba(m, [])).toEqual([{ ox: 3, oy: 2, puerta: 3, estilo: 3 }]);
+    m.muro![4 * w + 7] = 128 + 1; // la losa de la puerta (de otra era) no cuenta
+    expect(casasArriba(m, [])).toEqual([{ ox: 3, oy: 2, puerta: 3, estilo: 3 }]);
+    m.muro![4 * w + 7] = 0;
     // Era 7 sin dibujo propio: el estilo más cercano de antes.
     expect(estiloDe(8)).toBe(ESTILOS[ESTILOS.length - 1]);
+    expect(estiloDe(6).nombre).toMatch(/Gremios/); // la Pólvora, como los Gremios
     expect(estiloDe(1)).toBe(ESTILOS[0]);
     const filas: string[] = [];
     for (let est = 0; est < ESTILOS.length; est++) {
@@ -120,5 +142,30 @@ describe("muros de verdad (partes 1 y 2)", () => {
       expect(b).toBeLessThanOrEqual(400);
     }
     console.log(`[3D] techos alto/bajo: ${filas.join(" · ")}`);
+  });
+
+  it("parte 5: de noche se encienden las ventanas de la casa con alguien adentro (las de arriba solo en los Gremios con techo)", () => {
+    const w = 12, n = w * w * 2;
+    const m: Mapa3 = { w, h: w, d: 2, tiles: new Uint8Array(n), mats: new Uint8Array(n), marks: new Uint8Array(n), muro: new Uint8Array(n), murosVer: 1 };
+    m.tiles.fill(Tile.Soil, w * w);
+    for (let y = 2; y <= 6; y++) for (let x = 3; x <= 7; x++) if ((x === 3 || x === 7 || y === 2 || y === 6) && !(x === 5 && y === 6)) { const i = y * w + x; m.tiles[i] = Tile.Rock; m.mats[i] = 7; m.muro![i] = 5; }
+    const emitidas = (noche: number, dentro: boolean, dist = 40) => {
+      const out: number[] = [];
+      const f = { mapa: m, corte: 0, noche, colonos: dentro ? [{ id: 1, x: 5.5, y: 4.5, z: 0 }] : [], camara: { x: 5.5, y: 4.5, dist }, elegido: null } as unknown as Parameters<typeof techos.instancias>[0];
+      techos.instancias(f, (parte: number) => { out.push(parte); });
+      return out.sort((a, b) => a - b);
+    };
+    expect(ventanasEncendidas(0)).toBe(false);
+    expect(ventanasEncendidas(1)).toBe(true);
+    expect(emitidas(0, true)).toEqual([4]); // de día, solo el techo de los Gremios
+    expect(emitidas(1, false)).toEqual([4]); // de noche sin nadie, a oscuras
+    expect(emitidas(1, true)).toEqual([4, PARTE_VENTANAS + 4, PARTE_VENTANAS_ARRIBA]);
+    // Con el techo abierto (cámara cerca), el segundo piso se va con él; quedan las de los muros.
+    expect(emitidas(1, true, 10)).toEqual([PARTE_VENTANAS + 4]);
+    casasAbiertas({ colonos: [], elegido: null } as unknown as Parameters<typeof casasAbiertas>[0], [], []); // vuelve a lejos
+    for (const d of ["alto", "bajo"] as const) {
+      for (let est = 1; est < ESTILOS.length; est++) expect(trisDe(geometriaVentanas(est, false, d))).toBeLessThanOrEqual(10);
+      expect(trisDe(geometriaVentanas(4, true, d))).toBeLessThanOrEqual(16);
+    }
   });
 });

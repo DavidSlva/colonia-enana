@@ -257,9 +257,10 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
   },
   construir: {
     // FORMAT 3 (autonomía, tramo 2, "Columnas que sostienen"): `co` las columnas en pie y `cm` las marcadas, listas de
-    // casillas (solo si las hay).
-    claves: ["v", "p", "mm", "mu", "pu", "lo", "gr", "dp", "dm", "ds", "co", "cm"],
+    // casillas (solo si las hay). FORMAT 4 (Muros de verdad, parte 5): `er` la era de cada muro y losa [casilla, era].
+    claves: ["v", "p", "mm", "mu", "pu", "lo", "gr", "dp", "dm", "ds", "co", "cm", "er"],
     f: (r, o) => {
+      r.filas(o.er, [0]);
       r.filas(o.mm, [0]);
       r.lista(o.mu);
       r.lista(o.co);
@@ -351,6 +352,13 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
   },
   // Obras sin piedra (systems/cuidados.ts): el desgaste del suelo [casilla, n] y de las camas [casilla, n]; las piezas
   // van por id de salas.ts, los filos por índice de la elaboración y las salas avisadas por id: no son casillas.
+  // Muros de verdad, parte 5 (systems/renovar.ts): las casillas del grupo que se renueva.
+  renovar: {
+    claves: ["v", "g", "k", "e", "n", "c"],
+    f: (r, o) => {
+      r.lista(o.g);
+    },
+  },
   cuidados: {
     claves: ["v", "s", "p", "c", "f", "a"],
     f: (r, o) => {

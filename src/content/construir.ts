@@ -90,3 +90,23 @@ export const COLUMNA = {
   tarjeta: (mat: string) => `🏛 Columna de ${mat}: sostiene el techo a 2 pasos a la redonda. Sin columnas ni paredes cerca, un techo ancho puede caer.`,
   marcada: "🏛 Marcada para levantar una columna.",
 } as const;
+
+/**
+ * Muros de verdad, parte 5 (2026-12-26; decisión 2 de David en "Muros y casas"): los enanos renuevan solos lo viejo al
+ * cambiar de era (systems/renovar.ts). El estilo con dibujo de cada era: hasta los Gremios, uno por era; de la Pólvora
+ * en adelante, el más cercano de antes. Los suelos cambian de corte solo en el Asentamiento (losas) y el Hierro
+ * (adoquín). Lo leen el núcleo (qué vale renovar) y la vista (con qué se dibuja).
+ */
+export const ERA_DIBUJO_MAX = 4;
+export const dibujoMuro = (era: number): number => Math.max(0, Math.min(ERA_DIBUJO_MAX, era | 0));
+export const dibujoLosa = (era: number): number => (era >= 3 ? 3 : era >= 1 ? 1 : 0);
+
+export const RENOVAR = {
+  /** "al estilo …" de cada dibujo. */
+  estilo: ["de la Piedra Viva", "del Asentamiento", "del Bronce", "del Hierro", "de los Gremios"] as readonly string[],
+  cosa: { casa: "una casa", muro: "un tramo de muro", camino: "un tramo de suelo" } as const,
+  /** La ficha: lo que hace quien renueva. */
+  label: (w: boolean, losa: boolean) => (losa ? (w ? "Renovando las losas" : "Va a renovar las losas") : w ? "Renovando un muro viejo" : "Va a renovar un muro viejo"),
+  /** La barra, al terminar un grupo (en pasado, con la causa). */
+  hecha: (cosa: string, estilo: string) => `Renovaron ${cosa} al estilo ${estilo}: sobraban piedra y manos.`,
+} as const;

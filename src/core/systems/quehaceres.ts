@@ -39,7 +39,7 @@ import { puestosOf } from "./puestos";
 import { obrasGrandesOf } from "./obras-grandes";
 import { zonasOf } from "../zonas";
 import { cancelJob } from "./jobs";
-import { JOB_AFILAR, JOB_ASENTAR, JOB_BARRER, JOB_MULLIR, JOB_ORDENAR, JOB_REPASAR } from "./worktypes";
+import { JOB_AFILAR, JOB_ASENTAR, JOB_BARRER, JOB_MULLIR, JOB_ORDENAR, JOB_RENOVAR, JOB_REPASAR } from "./worktypes";
 import { Autonomia } from "../../content/obras";
 import { SalaTipo } from "../../content/cava";
 import {
@@ -68,11 +68,11 @@ const SE_BARREN: readonly SalaTipo[] = [SalaTipo.Dormir, SalaTipo.Despensa, Sala
 const modules = new WeakMap<Sim, Quehaceres>();
 
 /**
- * ¿Es un quehacer (de quien está libre)? Barrer y ordenar, y los cuidados de `cuidados.ts` (obras sin piedra): todos
- * comparten el cupo de quien está libre.
+ * ¿Es un quehacer (de quien está libre)? Barrer y ordenar, los cuidados de `cuidados.ts` (obras sin piedra) y renovar
+ * lo viejo (`renovar.ts`): todos comparten el cupo de quien está libre.
  */
 export function esQuehacer(k: number): boolean {
-  return k === JOB_BARRER || k === JOB_ORDENAR || k === JOB_ASENTAR || k === JOB_REPASAR || k === JOB_MULLIR || k === JOB_AFILAR;
+  return k === JOB_BARRER || k === JOB_ORDENAR || k === JOB_ASENTAR || k === JOB_REPASAR || k === JOB_MULLIR || k === JOB_AFILAR || k === JOB_RENOVAR;
 }
 
 export function quehaceresOf(sim: Sim): Quehaceres | undefined {
