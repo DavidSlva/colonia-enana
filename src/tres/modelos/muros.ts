@@ -60,29 +60,78 @@ export interface EstiloMuro {
   barro?: C3;
   /** Tapa de madera (Asentamiento) en vez de lajas de piedra. */
   tapaMadera?: boolean;
+  // ---- Muros de verdad, parte 5 (Bronce, Hierro y Gremios)
+  /** Índice del estilo (el de `ESTILOS`). */
+  n: number;
+  /** Bronce: tres fajas de piedra con dos vigas de madera entremedio. */
+  vigas?: boolean;
+  /** Coronación de sillares (una tapa de 0,10 que sobresale) en vez de lajas. */
+  coronacion?: boolean;
+  /** Muralla con almenas (una casilla sí y otra no) y portón de piedra en el paso. */
+  almenas?: boolean;
+  /** La muralla, la torre y el monumento de este estilo se dibujan como los de este otro (Gremios → Hierro). */
+  obrasDe?: number;
+  /** La puerta: hoja, herrajes, jambas de piedra y runas en el dintel. */
+  hoja?: C3;
+  herraje?: C3;
+  jambaPiedra?: boolean;
+  runas?: boolean;
+  /** Ventanas: dos más al frente (a cada lado de la puerta), postigos (alto) y vidrio. */
+  ventanasFrente?: boolean;
+  postigo?: C3;
+  vidrio?: C3;
+  /** Hastial de piedra (sobre los muros de las puntas, bajo el techo): su alto. */
+  hastial?: number;
 }
 
-/** Los estilos por era (índice = `Mapa3.muro` − 1). Solo la Piedra Viva tiene dibujo (parte 1); el resto, parte 5. */
+/** Los estilos por era (índice = `Mapa3.muro` − 1): Piedra Viva y Asentamiento (partes 1 y 2), Bronce, Hierro y Gremios (parte 5). */
 export const ESTILOS: readonly EstiloMuro[] = [
   {
-    nombre: "Piedra Viva: piedra seca",
+    nombre: "Piedra Viva: piedra seca", n: 0,
     grosor: 0.66, altoCasa: 1.4, altoMuralla: 1.3,
     filas: 3, filasBajo: 2, piedra: 0.5, piedraBajo: 1,
     junta: 0.035, salida: 0.04, torcida: 0.035, jit: 0.6, vari: 0.34, oscJunta: 0.42,
     altoTorre: 2.3, filasTorre: 6,
   },
   {
-    nombre: "Asentamiento: pie de piedra y barro",
+    nombre: "Asentamiento: pie de piedra y barro", n: 1, hoja: [150, 104, 62],
     grosor: 0.56, altoCasa: 1.5, altoMuralla: 1.6,
     filas: 1, filasBajo: 1, piedra: 0.44, piedraBajo: 1,
     junta: 0.035, salida: 0.05, torcida: 0.03, jit: 0.5, vari: 0.3, oscJunta: 0.45,
     altoTorre: 2.3, filasTorre: 6,
     zocalo: 0.36, barro: [216, 180, 136], tapaMadera: true,
   },
+  {
+    // Parte 5: piedra con vigas de madera entremedio, techo de tablas y runas de bronce en el dintel.
+    nombre: "Bronce y Runas: piedra y vigas", n: 2,
+    grosor: 0.6, altoCasa: 1.55, altoMuralla: 1.6,
+    filas: 1, filasBajo: 1, piedra: 0.85, piedraBajo: 1,
+    junta: 0.028, salida: 0.03, torcida: 0.014, jit: 0.3, vari: 0.22, oscJunta: 0.5,
+    altoTorre: 2.3, filasTorre: 6,
+    vigas: true, coronacion: true, hoja: [128, 84, 50], herraje: [196, 138, 66], runas: true, postigo: [150, 86, 54], hastial: 1.22,
+  },
+  {
+    // Parte 5: sillería pareja, techo de pizarra con chimenea, herrajes de hierro; muralla con almenas y portón.
+    nombre: "Hierro y Reinos: sillería", n: 3,
+    grosor: 0.62, altoCasa: 1.6, altoMuralla: 1.8,
+    filas: 3, filasBajo: 2, piedra: 0.5, piedraBajo: 1,
+    junta: 0.018, salida: 0.02, torcida: 0, jit: 0, vari: 0.13, oscJunta: 0.62,
+    altoTorre: 3, filasTorre: 7,
+    coronacion: true, almenas: true, hoja: [112, 72, 44], herraje: [74, 78, 88], jambaPiedra: true, ventanasFrente: true, postigo: [96, 72, 60], hastial: 1.58,
+  },
+  {
+    // Parte 5: planta baja de piedra pareja; el segundo piso de madera y cal, los vidrios y la teja van en el techo.
+    nombre: "Gremios: piedra pareja y entramado", n: 4,
+    grosor: 0.56, altoCasa: 1.45, altoMuralla: 1.8,
+    filas: 3, filasBajo: 2, piedra: 0.5, piedraBajo: 1,
+    junta: 0.02, salida: 0.02, torcida: 0.004, jit: 0.15, vari: 0.15, oscJunta: 0.6,
+    altoTorre: 3, filasTorre: 7,
+    coronacion: true, obrasDe: 3, hoja: [72, 104, 92], herraje: [74, 78, 88], ventanasFrente: true, postigo: [72, 104, 92], vidrio: [150, 190, 205],
+  },
 ];
 /**
  * El estilo de un muro por su valor en `Mapa3.muro` (1 + la era con que se dibuja). Las eras sin dibujo propio toman
- * el más cercano de antes (hasta la parte 5, del Bronce en adelante se ven como el Asentamiento).
+ * el más cercano de antes (de la Pólvora en adelante, como los Gremios).
  */
 export function estiloDe(v: number): EstiloMuro {
   return ESTILOS[Math.max(0, Math.min(ESTILOS.length - 1, v - 1))];
@@ -197,10 +246,10 @@ function liso(a: Armador, ax: number, u0: number, u1: number, f: number, sg: num
  * y cada piedra salida y algo torcida; en bajo, piedras pegadas y planas (sin junta). Las juntas usan coordenadas del
  * mundo; las filas impares van corridas media piedra.
  */
-function hiladas(a: Armador, ax: number, u0: number, u1: number, f: number, sg: number, y0: number, y1: number, filas: number, base: C3, e: EstiloMuro, bajo: boolean): void {
+function hiladas(a: Armador, ax: number, u0: number, u1: number, f: number, sg: number, y0: number, y1: number, filas: number, base: C3, e: EstiloMuro, bajo: boolean, conJunta = true, suelo = y0): void {
   const nx = ax === 0 ? 0 : sg, nz = ax === 0 ? sg : 0;
   const w = bajo ? e.piedraBajo : e.piedra, hueco = bajo ? 0 : e.junta, sal = bajo ? 0 : e.salida, torc = bajo ? 0 : e.torcida;
-  if (!bajo) {
+  if (!bajo && conJunta) {
     pt(p0, ax, u0, y0, f, sg, 0); pt(p1, ax, u1, y0, f, sg, 0); pt(p2, ax, u1, y1, f, sg, 0); pt(p3, ax, u0, y1, f, sg, 0);
     const j = e.oscJunta;
     pinta(0, base, j * 0.8); pinta(1, base, j * 0.8); pinta(2, base, j); pinta(3, base, j);
@@ -228,10 +277,15 @@ function hiladas(a: Armador, ax: number, u0: number, u1: number, f: number, sg: 
       const yb1 = yB - Math.max(0, jj(5)) * 0.7, yb0 = yB - Math.max(0, jj(7)) * 0.7;
       pt(p0, ax, a0 + g0, ya0, f, sg, s + jj(2)); pt(p1, ax, a1 - g1, ya1, f, sg, s + jj(4));
       pt(p2, ax, a1 - g1, yb1, f, sg, s + jj(6)); pt(p3, ax, a0 + g0, yb0, f, sg, s + jj(8));
-      pinta(0, c, pie(ya0, y0)); pinta(1, c, pie(ya1, y0)); pinta(2, c, pie(yb1, y0)); pinta(3, c, pie(yb0, y0));
+      pinta(0, c, pie(ya0, suelo)); pinta(1, c, pie(ya1, suelo)); pinta(2, c, pie(yb1, suelo)); pinta(3, c, pie(yb0, suelo));
       q4(a, p0, p1, p2, p3, nx, 0, nz);
     }
   }
+}
+
+/** Una hilada de piedras sin la junta de atrás (las fajas del Bronce: la junta va una sola para todo el paño). */
+function hiladasSinJunta(a: Armador, ax: number, u0: number, u1: number, f: number, sg: number, y0: number, y1: number, suelo: number, base: C3, e: EstiloMuro): void {
+  hiladas(a, ax, u0, u1, f, sg, y0, y1, 1, base, e, false, false, suelo);
 }
 
 /** Tapa del muro sobre el rectángulo x0–x1 × z0–z1: lajas de canto disparejas (alto) o una tapa lisa (bajo). */
@@ -318,7 +372,7 @@ export function puertaDe(m: Mapa3, ox: number, oy: number): number {
 
 /** Medio ancho del vano de la puerta hasta el medio de cada jamba: el muro de al lado llega hasta ahí. */
 const JAMBA = 0.47;
-const CUERO: C3 = [132, 90, 58], HOJA: C3 = [150, 104, 62], VENTANA: C3 = [44, 36, 32];
+const CUERO: C3 = [132, 90, 58], HOJA: C3 = [150, 104, 62], VENTANA: C3 = [44, 36, 32], BRONCE: C3 = [196, 138, 66], HOJA_HIERRO: C3 = [112, 72, 44], BANDERA: C3 = [190, 58, 52];
 
 /**
  * Un marco local sobre un muro recto (puerta, ventana): `ax` 0 si el muro corre a lo largo de X; `so` el lado de
@@ -357,14 +411,15 @@ function panoL(a: Armador, u0: number, u1: number, y0: number, y1: number, d: nu
 
 /**
  * La puerta de la casa (la pone el muro de antes del hueco). Piedra Viva: dos piedras paradas, dintel de piedra y un
- * cuero colgado. Asentamiento: postes y dintel de madera, la hoja de tablas, el umbral de piedra y el barro que llena
- * hasta el alto del muro. El muro de cada lado llega hasta el medio de la jamba, que tapa su punta.
+ * cuero colgado. Del Asentamiento en adelante: jambas y dintel, la hoja de tablas (su color por era, con herrajes de
+ * bronce o hierro y las runas del dintel en el Bronce), el umbral de piedra y lo que llena hasta el alto del muro. El
+ * muro de cada lado llega hasta el medio de la jamba, que tapa su punta.
  */
 function puerta(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3, ax: number, so: number, dcx: number, dcz: number): void {
   const bajo = c.detalle !== "alto", g = e.grosor, mm = g / 2, h = e.altoCasa;
   ml.ax = ax; ml.so = so; ml.lx = dcx; ml.lz = dcz; ml.Y = c.piso;
   const t = (f: number): C3 => [cl(base[0] * f), cl(base[1] * f), cl(base[2] * f)];
-  if (!e.zocalo) {
+  if (e.n === 0) {
     const dj = (g + 0.06) / 2;
     cajaL(a, -0.55, -0.39, 0, 1.2, -dj, dj, t(0.98), 4 | 8 | 16);
     cajaL(a, 0.39, 0.55, 0, 1.2, -dj, dj, t(1.05), 2 | 8 | 16);
@@ -373,39 +428,73 @@ function puerta(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3, ax: number
     for (const fuera of [true, false]) panoL(a, -0.38, 0.38, 0.05, 1.18, fuera ? mm - 0.08 : mm - 0.1, fuera, CUERO, 0.8, 1);
     return;
   }
-  const dj = (g + 0.08) / 2;
-  cajaL(a, -0.52, -0.4, 0, 1.24, -dj, dj, MADERA_OSC, 4 | 8 | 16, 0.85);
-  cajaL(a, 0.4, 0.52, 0, 1.24, -dj, dj, MADERA_OSC, 2 | 8 | 16, 0.85);
-  cajaL(a, -0.58, 0.58, 1.22, 1.38, -(g + 0.1) / 2, (g + 0.1) / 2, MADERA, 31, 0.85);
-  if (h > 1.38) cajaL(a, -0.48, 0.48, 1.38, h, -(g - 0.02) / 2, (g - 0.02) / 2, mezcla(e.barro ?? MADERA, base, 0.12), 1 | 8 | 16, 0.92);
-  // La hoja de tablas (en alto, con sus juntas y el tirador) y el umbral de piedra.
-  cajaL(a, -0.37, 0.37, 0, 1.2, mm - 0.16, mm - 0.08, HOJA, 1 | 8 | 16, 0.85);
+  // Asentamiento en adelante: jambas y dintel (de madera; en el Hierro, de piedra clara), la hoja, el umbral y lo que
+  // llena hasta el alto del muro.
+  const dj = (g + 0.08) / 2, jp = !!e.jambaPiedra, jw = jp ? 0.18 : 0.12;
+  const jamba = jp ? t(1.16) : MADERA_OSC;
+  cajaL(a, -0.4 - jw, -0.4, 0, 1.24, -dj, dj, jamba, 4 | 8 | 16, 0.85);
+  cajaL(a, 0.4, 0.4 + jw, 0, 1.24, -dj, dj, jp ? t(1.1) : MADERA_OSC, 2 | 8 | 16, 0.85);
+  cajaL(a, -0.58, 0.58, 1.22, 1.38, -(g + 0.1) / 2, (g + 0.1) / 2, jp ? t(1.2) : MADERA, 31, 0.85);
+  if (h > 1.38) cajaL(a, -0.48, 0.48, 1.38, h, -(g - 0.02) / 2, (g - 0.02) / 2, e.barro ? mezcla(e.barro, base, 0.12) : t(jp ? 1.05 : 1), 1 | 8 | 16, 0.92);
+  const hoja = e.hoja ?? HOJA;
+  cajaL(a, -0.37, 0.37, 0, 1.2, mm - 0.16, mm - 0.08, hoja, 1 | 8 | 16, 0.85);
   if (!bajo) {
-    for (const u of [-0.12, 0.13]) panoL(a, u - 0.012, u + 0.012, 0.02, 1.18, mm - 0.075, true, HOJA, 0.55, 0.62);
-    cajaL(a, 0.22, 0.29, 0.54, 0.6, mm - 0.08, mm - 0.04, MADERA_OSC, 1 | 2 | 4 | 16, 0.8);
-  }
+    for (const u of [-0.12, 0.13]) panoL(a, u - 0.012, u + 0.012, 0.02, 1.18, mm - 0.075, true, hoja, 0.55, 0.62);
+    // Herrajes (bronce o hierro): dos bandas; si no, el tirador de madera.
+    if (e.herraje) for (const y of [0.24, 0.88]) panoL(a, -0.36, 0.36, y, y + 0.07, mm - 0.07, true, e.herraje, 0.95, 1);
+    else cajaL(a, 0.22, 0.29, 0.54, 0.6, mm - 0.08, mm - 0.04, MADERA_OSC, 1 | 2 | 4 | 16, 0.8);
+    // Runas de bronce en el dintel (Bronce).
+    if (e.runas) for (const u of [-0.3, -0.1, 0.1, 0.3]) panoL(a, u - 0.015, u + 0.015, 1.25, 1.35, (g + 0.1) / 2 + 0.006, true, BRONCE, 1, 1);
+  } else if (e.herraje) panoL(a, -0.36, 0.36, 0.56, 0.64, mm - 0.07, true, e.herraje, 1, 1);
   cajaL(a, -0.45, 0.45, 0, 0.06, mm, mm + 0.32, t(1.08), bajo ? 1 : 1 | 2 | 4 | 16, 0.8);
 }
 
-/** Ventana (desde el Asentamiento): el vano oscuro por fuera y por dentro; en alto, el alféizar y el dintel de madera. */
-function ventana(c: CasillaMalla, a: Armador, e: EstiloMuro, ax: number, so: number, lx: number, lz: number): void {
+/**
+ * Ventana (desde el Asentamiento): el vano oscuro (en los Gremios, el vidrio) por fuera y por dentro; en alto, el
+ * alféizar y el dintel (de madera; en el Hierro, de piedra clara), los postigos desde el Bronce y el parteluz del vidrio.
+ * `u0`: corrimiento a lo largo del muro.
+ */
+function ventana(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3, ax: number, so: number, lx: number, lz: number): void {
   const mm = e.grosor / 2;
   ml.ax = ax; ml.so = so; ml.lx = lx; ml.lz = lz; ml.Y = c.piso;
-  panoL(a, -0.2, 0.2, 0.66, 1.08, mm + 0.012, true, VENTANA, 1, 1);
+  const vano = e.vidrio ?? VENTANA;
+  panoL(a, -0.2, 0.2, 0.66, 1.08, mm + 0.012, true, vano, 1, 1);
   panoL(a, -0.2, 0.2, 0.66, 1.08, -mm - 0.012, false, VENTANA, 1, 1);
-  if (c.detalle === "alto") {
-    cajaL(a, -0.28, 0.28, 0.59, 0.66, mm - 0.02, mm + 0.08, MADERA_OSC, 31, 0.8);
-    cajaL(a, -0.28, 0.28, 1.08, 1.16, mm - 0.02, mm + 0.06, MADERA_OSC, 31, 0.8);
+  if (c.detalle !== "alto") return;
+  const marco: C3 = e.jambaPiedra ? [cl(base[0] * 1.2), cl(base[1] * 1.2), cl(base[2] * 1.2)] : MADERA_OSC;
+  cajaL(a, -0.28, 0.28, 0.59, 0.66, mm - 0.02, mm + 0.08, marco, 31, 0.8);
+  cajaL(a, -0.28, 0.28, 1.08, 1.16, mm - 0.02, mm + 0.06, marco, 31, 0.8);
+  if (e.vidrio) {
+    panoL(a, -0.015, 0.015, 0.66, 1.08, mm + 0.02, true, MADERA_OSC, 1, 1);
+    panoL(a, -0.2, 0.2, 0.855, 0.885, mm + 0.02, true, MADERA_OSC, 1, 1);
   }
+  if (e.postigo) for (const s of [-1, 1]) panoL(a, s * 0.21, s * 0.39, 0.66, 1.08, mm + 0.03, true, e.postigo, 0.85, 1);
 }
 
 /** Mezcla de dos colores (t = 0 → a). */
 const mezcla = (a: C3, b: C3, t: number): C3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+/** Paño liso de madera corrido `dep` hacia afuera (la viga del Bronce). */
+function viga2(a: Armador, ax: number, u0: number, u1: number, f: number, sg: number, y0: number, y1: number, dep: number): void {
+  pt(p0, ax, u0, y0, f, sg, dep); pt(p1, ax, u1, y0, f, sg, dep); pt(p2, ax, u1, y1, f, sg, dep); pt(p3, ax, u0, y1, f, sg, dep);
+  pinta(0, MADERA, 0.8); pinta(1, MADERA, 0.8); pinta(2, MADERA, 1); pinta(3, MADERA, 1);
+  q4(a, p0, p1, p2, p3, ax === 0 ? 0 : sg, 0, ax === 0 ? sg : 0);
+}
+
+/** Triángulo de color liso orientado hacia la normal (nx, ny, nz). */
+function triN(a: Armador, A: number[], B: number[], C: number[], nx: number, ny: number, nz: number, c: C3, fA: number, fB: number, fC: number): void {
+  const cx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]);
+  const cy = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]);
+  const cz = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+  if (cx * nx + cy * ny + cz * nz < 0) tri(a, A, C, B, c, fA, fC, fB);
+  else tri(a, A, B, C, c, fA, fB, fC);
+}
+
 /**
  * Un muro de una casilla, unido a sus vecinos (el muro delgado centrado del anexo: paños, rincones y tapas). En una
  * casa (esquina ox, oy; `pu` el lado de la puerta o -1), lo que mira adentro es liso, el muro de al lado de la puerta
- * llega a su jamba, y desde el Asentamiento lleva ventana en el medio de cada lado y postes en las esquinas.
+ * llega a su jamba, y desde el Asentamiento lleva ventana en el medio de cada lado (desde el Hierro, también a los lados
+ * de la puerta) y postes en las esquinas (Asentamiento); desde el Bronce, el hastial de piedra en las puntas.
  */
 function muroCasilla(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3, casa: boolean, ox: number, oy: number, pu: number): void {
   const m = c.m, x = c.x, y = c.y, Y = c.piso, bajo = c.detalle !== "alto";
@@ -425,6 +514,8 @@ function muroCasilla(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3, casa:
   const barro = e.barro ? mezcla(e.barro, base, 0.12) : base;
   const tb = 1 + (rnd(x, y, 0, 3) - 0.5) * 0.05;
   const barroT: C3 = [barro[0] * tb, barro[1] * tb, barro[2] * tb];
+  // El Hierro y los Gremios, piedra cortada algo más clara.
+  const piedra: C3 = e.coronacion && !e.vigas ? [cl(base[0] * 1.06), cl(base[1] * 1.06), cl(base[2] * 1.06)] : base;
   const pano = (ax: number, u0: number, u1: number, f: number, sg: number) => {
     // En la casa, lo que mira adentro es liso (2 triángulos por paño).
     if (casa && ((ax === 0 ? ccz : ccx) - f) * sg > 0) liso(a, ax, u0, u1, f, sg, Y, Y + h, e.zocalo ? [barroT[0] * 0.92, barroT[1] * 0.92, barroT[2] * 0.92] : [base[0] * 0.86, base[1] * 0.86, base[2] * 0.86]);
@@ -433,7 +524,22 @@ function muroCasilla(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3, casa:
       if (bajo) liso(a, ax, u0, u1, f, sg, Y, Y + e.zocalo, [base[0] * 0.9, base[1] * 0.9, base[2] * 0.9], 0.74);
       else hiladas(a, ax, u0, u1, f, sg, Y, Y + e.zocalo, 1, base, e, false);
       liso(a, ax, u0, u1, f, sg, Y + e.zocalo, Y + h, barroT, 0.86);
-    } else hiladas(a, ax, u0, u1, f, sg, Y, Y + h, filas, base, e, bajo);
+    } else if (e.vigas) {
+      // Bronce: tres fajas de piedra con dos vigas de madera entremedio (en alto, salidas 0,045; sin cara de arriba, por el tope). La
+      // junta va una sola, atrás de todo el paño (las vigas tapan el corte entre fajas).
+      const VG = 0.09, fa = h / 3;
+      if (!bajo) {
+        pt(p0, ax, u0, Y, f, sg, 0); pt(p1, ax, u1, Y, f, sg, 0); pt(p2, ax, u1, Y + h, f, sg, 0); pt(p3, ax, u0, Y + h, f, sg, 0);
+        pinta(0, base, e.oscJunta * 0.8); pinta(1, base, e.oscJunta * 0.8); pinta(2, base, e.oscJunta); pinta(3, base, e.oscJunta);
+        q4(a, p0, p1, p2, p3, ax === 0 ? 0 : sg, 0, ax === 0 ? sg : 0);
+      }
+      for (let k = 0; k < 3; k++) {
+        const ya = Y + k * fa, yb = ya + fa - (k < 2 ? VG : 0);
+        if (bajo) liso(a, ax, u0, u1, f, sg, ya, yb, k ? base : [base[0] * 0.92, base[1] * 0.92, base[2] * 0.92], k ? 0.94 : 0.8);
+        else hiladasSinJunta(a, ax, u0, u1, f, sg, ya, yb, Y, base, e);
+        if (k < 2) viga2(a, ax, u0, u1, f, sg, yb, yb + VG, bajo ? 0 : 0.045);
+      }
+    } else hiladas(a, ax, u0, u1, f, sg, Y, Y + h, filas, piedra, e, bajo);
   };
   if (!vs && !jS) pano(0, O, E, cz + mm, 1);
   if (!vn && !jN) pano(0, O, E, cz - mm, -1);
@@ -450,6 +556,14 @@ function muroCasilla(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3, casa:
   }
   const yT = Y + h;
   const tapaDe = (x0: number, z0: number, x1: number, z1: number) => {
+    if (e.coronacion) {
+      // Coronación de sillares: en alto una tapa de 0,10 que sobresale a los lados; en bajo, lisa.
+      const cc: C3 = [cl(piedra[0] * 1.12), cl(piedra[1] * 1.12), cl(piedra[2] * 1.12)];
+      if (bajo) { tapa(a, x0, z0, x1, z1, yT, cc, true); return; }
+      const lx = x1 - x0 >= z1 - z0, o = 0.04;
+      a.caja(lx ? x0 : x0 - o, yT, lx ? z0 - o : z0, lx ? x1 : x1 + o, yT + 0.1, lx ? z1 + o : z1, cc, lx ? 1 | 8 | 16 : 1 | 2 | 4, 0.85);
+      return;
+    }
     if (!e.tapaMadera) { tapa(a, x0, z0, x1, z1, yT, base, bajo); return; }
     // Tapa de madera, fina y del ancho del muro (se lee con el techo abierto).
     if (bajo) {
@@ -466,15 +580,45 @@ function muroCasilla(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3, casa:
     if (vs || jS) tapaDe(cx - mm, cz + mm, cx + mm, S);
     if (vn || jN) tapaDe(cx - mm, N, cx + mm, cz - mm);
   }
+  // La muralla con almenas (Hierro): una casilla sí y otra no, sobre la coronación.
+  if (!casa && e.almenas && ((x + y) & 1) === 0) {
+    const lx = ve || vo, ly = vs || vn;
+    const wx = lx || !ly ? 0.31 : mm + 0.05, wz = ly && !lx ? 0.31 : mm + 0.05;
+    const cc: C3 = [cl(piedra[0] * 1.05), cl(piedra[1] * 1.05), cl(piedra[2] * 1.05)];
+    a.caja(cx - wx, yT + 0.1, cz - wz, cx + wx, yT + 0.44, cz + wz, cc, bajo ? 1 | 8 | 16 | 2 | 4 : 31, 0.86);
+  }
   if (!casa || pu < 0) return;
   // La puerta la pone el muro de antes del hueco (oeste o norte de él).
   const dx = ox + PUERTAS[pu][0], dy = oy + PUERTAS[pu][1];
   if (pu < 2 && dx === x + 1 && dy === y) puerta(c, a, e, base, 0, pu === 1 ? 1 : -1, dx + 0.5, dy + 0.5);
   else if (pu >= 2 && dx === x && dy === y + 1) puerta(c, a, e, base, 1, pu === 3 ? 1 : -1, dx + 0.5, dy + 0.5);
+  if (e.n === 0) return;
+  // Desde el Asentamiento: la ventana en el medio de cada lado sin puerta (desde el Hierro, también a los lados de la
+  // puerta).
+  if (x === ox + 2 && (y === oy || y === oy + 4)) ventana(c, a, e, base, 0, y === oy ? -1 : 1, cx, cz);
+  else if (y === oy + 2 && (x === ox || x === ox + 4)) ventana(c, a, e, base, 1, x === ox ? -1 : 1, cx, cz);
+  else if (e.ventanasFrente) {
+    const lado = pu === 0 ? y === oy : pu === 1 ? y === oy + 4 : pu === 2 ? x === ox : x === ox + 4;
+    const junto = pu < 2 ? x === ox + 1 || x === ox + 3 : y === oy + 1 || y === oy + 3;
+    if (lado && junto) ventana(c, a, e, base, pu < 2 ? 0 : 1, pu === 0 || pu === 2 ? -1 : 1, cx, cz);
+  }
+  // El hastial de piedra (Bronce, Hierro): sobre el muro del medio de cada punta (la cumbrera corre a lo largo del lado
+  // de la puerta), por fuera y por dentro; el techo lo tapa por arriba y queda cuando el techo se abre.
+  if (e.hastial) {
+    const W = 2 + mm, H = e.hastial;
+    const hc: C3 = [cl(piedra[0] * 0.97), cl(piedra[1] * 0.97), cl(piedra[2] * 0.97)];
+    if (pu < 2 && y === oy + 2 && (x === ox || x === ox + 4)) {
+      const sx = x === ox ? -1 : 1;
+      for (const [f, s] of [[cx + sx * mm, sx], [cx - sx * mm, -sx]] as const)
+        triN(a, [f, yT, ccz - W], [f, yT, ccz + W], [f, yT + H, ccz], s, 0, 0, hc, 0.95, 0.95, 1);
+    } else if (pu >= 2 && x === ox + 2 && (y === oy || y === oy + 4)) {
+      const sz = y === oy ? -1 : 1;
+      for (const [f, s] of [[cz + sz * mm, sz], [cz - sz * mm, -sz]] as const)
+        triN(a, [ccx - W, yT, f], [ccx + W, yT, f], [ccx, yT + H, f], 0, 0, s, hc, 0.95, 0.95, 1);
+    }
+  }
   if (!e.zocalo) return;
-  // Asentamiento: la ventana en el medio de cada lado sin puerta y los postes de las esquinas.
-  if (x === ox + 2 && (y === oy || y === oy + 4)) ventana(c, a, e, 0, y === oy ? -1 : 1, cx, cz);
-  else if (y === oy + 2 && (x === ox || x === ox + 4)) ventana(c, a, e, 1, x === ox ? -1 : 1, cx, cz);
+  // Asentamiento: los postes de las esquinas.
   if ((x === ox || x === ox + 4) && (y === oy || y === oy + 4)) {
     const px = x === ox ? cx - mm : cx + mm, pz = y === oy ? cz - mm : cz + mm;
     const caras = bajo ? 1 | (x === ox ? 2 : 4) | (y === oy ? 8 : 16) : 31;
@@ -487,7 +631,7 @@ function muroCasilla(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3, casa:
  * casillas, dos postes de madera de 1,9, la viga y, en alto, una calavera de buey con sus cuernos. Lo pone la punta
  * de menor coordenada.
  */
-function paso(c: CasillaMalla, a: Armador): void {
+function paso(c: CasillaMalla, a: Armador, e: EstiloMuro = ESTILOS[0], base: C3 = MADERA): void {
   const m = c.m, x = c.x, y = c.y, Y = c.piso, alto = c.detalle === "alto";
   for (const ax of [0, 1]) {
     const dx = ax === 0 ? 1 : 0, dy = ax === 0 ? 0 : 1;
@@ -504,8 +648,31 @@ function paso(c: CasillaMalla, a: Armador): void {
     const P = (u: number, yy: number, ww: number, o: number[]) => { if (ax === 0) { o[0] = u; o[1] = yy; o[2] = ww; } else { o[0] = ww; o[1] = yy; o[2] = u; } return o; };
     const caja = (u: number, yy: number, ww: number, lu: number, hh: number, lw: number, col: C3, ar = 1) =>
       cajaG(a, ax === 0 ? u : ww, Y + yy, ax === 0 ? ww : u, ax === 0 ? lu : lw, hh, ax === 0 ? lw : lu, 0, col, 0.85, ar);
-    for (const pu of [u0 - 0.18, u0 + n + 0.18]) caja(pu, 0, w, 0.3, H, 0.3, MADERA_OSC);
     const mid = u0 + n / 2;
+    if (e.almenas) {
+      // Hierro: el portón. Pilares de sillería de 2,5 con su tapa y dos almenas, el dintel de piedra y las dos hojas
+      // abiertas hacia afuera (en bajo, sin tapa ni almenas).
+      const HP = 2.5, t = (f: number): C3 => [cl(base[0] * f), cl(base[1] * f), cl(base[2] * f)];
+      for (const pu of [u0 - 0.18, u0 + n + 0.18]) {
+        caja(pu, 0, w, 0.75, HP, 1, t(1.04));
+        if (alto) {
+          caja(pu, HP, w, 0.88, 0.14, 1.12, t(1.18));
+          for (const s of [-1, 1]) caja(pu, HP + 0.14, w + s * 0.38, 0.7, 0.3, 0.24, t(1.08));
+        }
+      }
+      caja(mid, HP - 0.55, w, n + 0.1, 0.55, 0.7, t(1.08));
+      // Las hojas, colgadas de la cara de adentro de cada pilar y abiertas 0,9 hacia el lado de +w.
+      const L = n / 2 - 0.1, th = 0.9;
+      for (const s of [-1, 1]) {
+        const hu = s < 0 ? u0 + 0.2 : u0 + n - 0.2;
+        const du = -s * Math.cos(th), dw = Math.sin(th);
+        const pu = hu + (du * L) / 2, pw = w + (dw * L) / 2;
+        const dX = ax === 0 ? du : dw, dZ = ax === 0 ? dw : du;
+        cajaG(a, ax === 0 ? pu : pw, Y, ax === 0 ? pw : pu, L, 1.85, 0.08, -Math.atan2(dZ, dX), HOJA_HIERRO, 0.85);
+      }
+      continue;
+    }
+    for (const pu of [u0 - 0.18, u0 + n + 0.18]) caja(pu, 0, w, 0.3, H, 0.3, MADERA_OSC);
     caja(mid, H - 0.1, w, n + 1.1, 0.2, 0.28, MADERA);
     if (alto) {
       caja(mid, H + 0.1, w, 0.3, 0.34, 0.1, HUESO, 0.7);
@@ -522,15 +689,38 @@ function torre(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3): void {
   const caras: [number, number, number, number, number][] = [[0, X0, X1, Z1, 1], [0, X0, X1, Z0, -1], [1, Z0, Z1, X1, 1], [1, Z0, Z1, X0, -1]];
   for (const [ax, u0, u1, f, sg] of caras) {
     hiladas(a, ax, u0, u1, f, sg, Y, Y + h, filas, base, e, bajo);
-    if (!bajo) {
-      // La rendija del vigía.
-      const u = (u0 + u1) / 2;
-      pt(p0, ax, u - 0.08, Y + 1.3, f, sg, 0.07); pt(p1, ax, u + 0.08, Y + 1.3, f, sg, 0.07); pt(p2, ax, u + 0.08, Y + 1.7, f, sg, 0.07); pt(p3, ax, u - 0.08, Y + 1.7, f, sg, 0.07);
-      for (let k = 0; k < 4; k++) pinta(k, RENDIJA, 1);
-      q4(a, p0, p1, p2, p3, ax === 0 ? 0 : sg, 0, ax === 0 ? sg : 0);
-    }
+    if (!bajo)
+      for (const yr of e.almenas ? [1, 2] : [1.3]) {
+        // La rendija del vigía (en el Hierro, dos).
+        const u = (u0 + u1) / 2, sr = e.almenas ? 0.03 : 0.07;
+        pt(p0, ax, u - 0.08, Y + yr, f, sg, sr); pt(p1, ax, u + 0.08, Y + yr, f, sg, sr); pt(p2, ax, u + 0.08, Y + yr + 0.4, f, sg, sr); pt(p3, ax, u - 0.08, Y + yr + 0.4, f, sg, sr);
+        for (let k = 0; k < 4; k++) pinta(k, RENDIJA, 1);
+        q4(a, p0, p1, p2, p3, ax === 0 ? 0 : sg, 0, ax === 0 ? sg : 0);
+      }
   }
   const yP = Y + h;
+  if (e.almenas) {
+    // Hierro: la tapa de sillares que sobresale, doce almenas y el asta con la bandera.
+    const t = (f: number): C3 => [cl(base[0] * f), cl(base[1] * f), cl(base[2] * f)];
+    cajaG(a, cx, yP, cz, 2.1, 0.14, 2.1, 0, t(1.16), 0.85);
+    const yA = yP + 0.14, al = t(1.08);
+    for (let k = 0; k < 4; k++)
+      for (const s of [-1, 1]) {
+        const u = X0 + 0.12 + k * 0.52;
+        a.caja(u - 0.15, yA, cz + s * 0.93 - 0.11, u + 0.15, yA + 0.36, cz + s * 0.93 + 0.11, al, bajo ? 1 | (s > 0 ? 16 : 8) : 31, 0.86);
+        if (k && k < 3) a.caja(cx + s * 0.93 - 0.11, yA, u - 0.15, cx + s * 0.93 + 0.11, yA + 0.36, u + 0.15, al, bajo ? 1 | (s > 0 ? 4 : 2) : 31, 0.86);
+      }
+    a.caja(cx - 0.035, yA, cz - 0.035, cx + 0.035, yA + 1.5, cz + 0.035, MADERA_OSC, bajo ? 1 | 4 | 16 : 31, 0.85);
+    // La bandera, por los dos lados.
+    const yb = yA + 1.5;
+    for (const s of [1, -1]) {
+      p0[0] = cx; p0[1] = yb - 0.55; p0[2] = cz; p1[0] = cx + 0.85; p1[1] = yb - 0.38; p1[2] = cz + 0.1;
+      p2[0] = cx + 0.85; p2[1] = yb - 0.02; p2[2] = cz + 0.1; p3[0] = cx; p3[1] = yb + 0.06; p3[2] = cz;
+      for (let k = 0; k < 4; k++) pinta(k, BANDERA, s > 0 ? 1 : 0.88);
+      q4(a, p0, p1, p2, p3, 0, 0, s);
+    }
+    return;
+  }
   // Arriba: la tapa del cuerpo y la plataforma de palos (en bajo, una sola tabla).
   tapa(a, X0, Z0, X1, Z1, yP, [base[0] * 0.7, base[1] * 0.7, base[2] * 0.7], true);
   if (bajo) cajaG(a, cx, yP, cz, 2.2, 0.09, 2.3, 0, MADERA, 0.8);
@@ -568,13 +758,34 @@ function torre(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3): void {
   q4(a, p0, p1, p2, p3, 0, -1, 0);
 }
 
-/** El monumento de la Piedra Viva: una piedra parada sobre su base. */
-function monumento(c: CasillaMalla, a: Armador, base: C3): void {
-  const X = c.x + 0.5, Z = c.y + 0.5, Y = c.piso;
+/**
+ * El monumento: la piedra parada sobre su base (Piedra Viva y Asentamiento; en el Bronce, con tres runas de bronce) o,
+ * desde el Hierro, la estela de sillería con su punta y lo grabado (en alto: líneas hondas y marcas de bronce).
+ */
+function monumento(c: CasillaMalla, a: Armador, e: EstiloMuro, base: C3): void {
+  const X = c.x + 0.5, Z = c.y + 0.5, Y = c.piso, alto = c.detalle === "alto";
   const t = (f: number): C3 => [cl(base[0] * f), cl(base[1] * f), cl(base[2] * f)];
   cajaG(a, X, Y, Z, 0.98, 0.14, 0.9, 0, t(0.86), 0.8);
-  cajaG(a, X, Y + 0.14, Z, 0.62, 1.1, 0.42, 0.12, t(0.98), 0.78, 0.9);
-  cajaG(a, X + 0.01, Y + 1.24, Z, 0.56, 0.75, 0.38, 0.12, t(1.05), 0.9, 0.6);
+  const grabe = (u: number, y: number, w: number, hh: number, d: number, col: C3) => {
+    p0[0] = X + u - w / 2; p0[1] = Y + y; p0[2] = Z + d; p1[0] = X + u + w / 2; p1[1] = Y + y; p1[2] = Z + d;
+    p2[0] = X + u + w / 2; p2[1] = Y + y + hh; p2[2] = Z + d; p3[0] = X + u - w / 2; p3[1] = Y + y + hh; p3[2] = Z + d;
+    for (let k = 0; k < 4; k++) pinta(k, col, 1);
+    q4(a, p0, p1, p2, p3, 0, 0, 1);
+  };
+  if (!e.almenas) {
+    cajaG(a, X, Y + 0.14, Z, 0.62, 1.1, 0.42, 0.12, t(0.98), 0.78, 0.9);
+    cajaG(a, X + 0.01, Y + 1.24, Z, 0.56, 0.75, 0.38, 0.12, t(1.05), 0.9, 0.6);
+    // Bronce: tres runas en la cara de adelante (la piedra está girada 0,12: van apenas afuera).
+    if (e.runas && alto) for (let k = 0; k < 3; k++) grabe(-0.02 + (k - 1) * 0.04, 0.45 + k * 0.24, 0.05, 0.16, 0.235, BRONCE);
+    return;
+  }
+  cajaG(a, X, Y + 0.14, Z, 0.8, 0.16, 0.7, 0, t(1), 0.8);
+  cajaG(a, X, Y + 0.3, Z, 0.56, 1.8, 0.34, 0, t(1.08), 0.85, 0.94);
+  cajaG(a, X, Y + 2.1, Z, 0.52, 0.3, 0.32, 0, t(1.14), 0.85, 0.25);
+  if (alto) {
+    for (let k = 0; k < 5; k++) grabe(k % 2 ? 0.06 : -0.05, 0.62 + k * 0.28, 0.24, 0.05, 0.172 - k * 0.002, t(0.45));
+    for (let k = 0; k < 4; k++) grabe(k % 2 ? -0.13 : 0.13, 0.66 + k * 0.32, 0.05, 0.2, 0.173 - k * 0.002, BRONCE);
+  }
 }
 
 /** La pieza: toda roca de arriba que sea muro levantado (la natural sigue siendo peñasco, en piezas.ts). */
@@ -584,14 +795,16 @@ export const muroLevantado: PiezaMalla = {
   mallar(c, a) {
     if (c.z !== 0 || !c.m.muro || !(c.m.muro[c.i] & TRES_ERA)) return false;
     const e = estiloDe(c.m.muro[c.i] & TRES_ERA);
+    // La muralla, la torre y el monumento de los Gremios son los del Hierro (parte 5).
+    const eo = e.obrasDe !== undefined ? ESTILOS[e.obrasDe] : e;
     const base = colorDe(Tile.Rock, c.mat);
     const f = clasificar(c.m, c.x, c.y);
-    if (f.tipo === TipoMuro.Monumento) monumento(c, a, base);
-    // La torre entera la pone su esquina (las otras tres casillas no ponen nada). Torre y monumento, de la Piedra Viva
-    // hasta la parte 5.
-    else if (f.tipo === TipoMuro.Torre) { if (f.ox === c.x && f.oy === c.y) torre(c, a, ESTILOS[0], base); }
+    if (f.tipo === TipoMuro.Monumento) monumento(c, a, eo, base);
+    // La torre entera la pone su esquina (las otras tres casillas no ponen nada): la de piedra seca con su plataforma
+    // techada hasta el Bronce; desde el Hierro, la de sillería con almenas y bandera.
+    else if (f.tipo === TipoMuro.Torre) { if (f.ox === c.x && f.oy === c.y) torre(c, a, eo.almenas ? eo : ESTILOS[0], base); }
     else if (f.tipo === TipoMuro.Casa) muroCasilla(c, a, e, base, true, f.ox, f.oy, puertaDe(c.m, f.ox, f.oy));
-    else { muroCasilla(c, a, e, base, false, 0, 0, -1); paso(c, a); }
+    else { muroCasilla(c, a, eo, base, false, 0, 0, -1); paso(c, a, eo, base); }
     return true;
   },
 };
@@ -600,6 +813,9 @@ export const muroLevantado: PiezaMalla = {
 
 const PASTO: C3 = [132, 132, 74], CABALLETE: C3 = [176, 136, 66], HUMO_BOCA: C3 = [84, 66, 46], HOLLIN: C3 = [30, 26, 24];
 const MATA: C3 = [126, 160, 66], FLOR: C3 = [236, 196, 84];
+// Parte 5: tablas, pizarra, teja, cal, vidrio, ladrillo y la piedra de la chimenea (el techo no sabe de qué piedra es la casa).
+const TABLA: C3 = [140, 98, 62], PIZARRA: C3 = [92, 100, 118], PIZARRA_CUMBRE: C3 = [70, 76, 92], TEJA: C3 = [184, 88, 58], TEJA_CUMBRE: C3 = [150, 70, 48];
+const CAL: C3 = [232, 222, 200], VIDRIO: C3 = [150, 190, 205], LADRILLO: C3 = [158, 86, 64], CHIMENEA_PIEDRA: C3 = [150, 142, 132];
 const pp0 = [0, 0, 0], pp1 = [0, 0, 0], pp2 = [0, 0, 0], pp3 = [0, 0, 0];
 
 interface OpAguas { vuelo: number; tiras: number; color: C3; vari: number; grosor: number; hip: number; quiebre: number; dientes: number }
@@ -677,7 +893,8 @@ function aguas(a: Armador, W: number, y: number, h: number, o: OpAguas): { perf:
  * a lo largo de X. Va aparte de los muros (un modelo instanciado: techos.ts) para poder quitarlo al acercarse.
  * Piedra Viva: pasto sobre ramas a cuatro aguas, bajo y redondeado, con los palos del alero, la boca del humo y matas.
  * Asentamiento: paja a dos aguas con sus hastiales de barro, el caballete y los palos cruzados de la cumbrera.
- * En bajo (celular): dos tiras lisas por agua, sin palos ni matas.
+ * Bronce: tablas; Hierro: pizarra y chimenea; Gremios: el segundo piso de entramado con vidrios, teja y chimenea de
+ * ladrillo (parte 5). En bajo (celular): dos tiras lisas por agua, sin palos, matas ni entramado.
  */
 export function armarTecho(a: Armador, est: number, detalle: string): void {
   const e = ESTILOS[est] ?? ESTILOS[0], alto = detalle === "alto";
@@ -698,19 +915,134 @@ export function armarTecho(a: Armador, est: number, detalle: string): void {
     }
     return;
   }
-  // Asentamiento: los hastiales de barro en las puntas (X = ±W).
-  const barro = e.barro ?? MADERA;
+  if (est === 1) {
+    // Asentamiento: los hastiales de barro en las puntas (X = ±W).
+    const barro = e.barro ?? MADERA;
+    for (const s of [-1, 1]) {
+      tri(a, [s * W, yT, s * W], [s * W, yT, -s * W], [s * W, yT + 1.5, 0], barro, 0.95, 0.95, 1);
+    }
+    const r = aguas(a, W, yT, 1.55, { vuelo: 0.42, tiras: alto ? 3 : 2, color: PAJA, vari: 0.1, grosor: 0.17, hip: 0, quiebre: 0, dientes: alto ? 1.1 : 0 });
+    const p = r.perf(1);
+    cajaG(a, 0, p - 0.05, 0, r.L, 0.16, 0.34, 0, CABALLETE, 0.8, 0.8);
+    if (alto) for (let k = 0; k < 4; k++) {
+      const u = -r.L / 2 + 0.5 + (k * (r.L - 1)) / 3;
+      viga(a, [u, p - 0.22, -0.34], [u, p + 0.2, 0.1], 0.03, MADERA_OSC);
+      viga(a, [u, p - 0.22, 0.34], [u, p + 0.2, -0.1], 0.03, MADERA_OSC);
+    }
+    return;
+  }
+  if (est === 2) {
+    // Bronce: tablas a dos aguas (los hastiales son de piedra, en los muros), la cumbrera de madera y los palos cruzados
+    // de las puntas.
+    const r = aguas(a, W, yT, 1.3, { vuelo: 0.36, tiras: alto ? 4 : 2, color: TABLA, vari: 0.2, grosor: 0.07, hip: 0, quiebre: 0, dientes: alto ? 0.55 : 0 });
+    const p = r.perf(1);
+    cajaG(a, 0, p - 0.04, 0, r.L + 0.04, 0.13, 0.22, 0, MADERA_OSC, 0.8, 0.96);
+    if (alto) for (const s of [-1, 1]) {
+      const x = (s * r.L) / 2;
+      viga(a, [x, r.perf(0.62), -r.D * 0.38], [x, p + 0.42, 0.2], 0.045, MADERA_OSC);
+      viga(a, [x, r.perf(0.62), r.D * 0.38], [x, p + 0.42, -0.2], 0.045, MADERA_OSC);
+    }
+    return;
+  }
+  if (est === 3) {
+    // Hierro: pizarra a dos aguas con su cumbrera y la chimenea de piedra (los hastiales, de piedra, en los muros).
+    const r = aguas(a, W, yT, 1.65, { vuelo: 0.24, tiras: alto ? 5 : 2, color: PIZARRA, vari: 0.16, grosor: 0.055, hip: 0, quiebre: 0, dientes: alto ? 0.5 : 0 });
+    cajaG(a, 0, r.perf(1) - 0.04, 0, r.L + 0.04, 0.13, 0.22, 0, PIZARRA_CUMBRE, 0.8, 0.96);
+    chimenea(a, -W + 0.75, yT + 0.5, -0.75, 0.5, 1.7, CHIMENEA_PIEDRA, alto);
+    return;
+  }
+  // Gremios: el segundo piso de madera y cal que sobresale (con su entramado y dos ventanas de vidrio por lado), los
+  // hastiales de cal, la teja y la chimenea de ladrillo. En bajo, el entramado se reduce a dos vigas por lado.
+  const v = 0.2, y2 = yT + 0.1, H = 1.15, A = W + v;
+  cajaG(a, 0, yT, 0, 2 * A + 0.04, 0.1, 2 * A + 0.04, 0, MADERA_OSC, 0.8);
+  for (let lado = 0; lado < 4; lado++) {
+    const ax = lado < 2 ? 0 : 1, sg = lado % 2 ? -1 : 1;
+    liso(a, ax, -A, A, sg * A, sg, y2, y2 + H, CAL, 0.9);
+    const V = (u0: number, ya: number, u1: number, yb: number, w: number) => {
+      const dx = u1 - u0, dy = yb - ya, l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * w / 2, ny = (dx / l) * w / 2;
+      pt(pp0, ax, u0 + nx, ya + ny, sg * A, sg, 0.025); pt(pp1, ax, u1 + nx, yb + ny, sg * A, sg, 0.025);
+      pt(pp2, ax, u1 - nx, yb - ny, sg * A, sg, 0.025); pt(pp3, ax, u0 - nx, ya - ny, sg * A, sg, 0.025);
+      for (let k = 0; k < 4; k++) pinta(k, MADERA_OSC, 1);
+      q4(a, pp0, pp1, pp2, pp3, ax === 0 ? 0 : sg, 0, ax === 0 ? sg : 0);
+    };
+    V(-A, y2 + 0.05, A, y2 + 0.05, 0.1);
+    V(-A, y2 + H - 0.05, A, y2 + H - 0.05, 0.1);
+    if (alto) {
+      const n = 4, w = (2 * A - 0.1) / n;
+      for (let k = 0; k <= n; k++) { const u = -A + 0.05 + w * k; V(u, y2, u, y2 + H, 0.11); }
+      V(-A, y2 + H * 0.52, A, y2 + H * 0.52, 0.07);
+      V(-A + 0.05, y2 + 0.05, -A + 0.05 + w, y2 + H * 0.52, 0.08);
+      V(A - 0.05, y2 + 0.05, A - 0.05 - w, y2 + H * 0.52, 0.08);
+    }
+    ventanasArriba(a, ax, sg, A, y2, H, VIDRIO, alto);
+  }
+  const yy = y2 + H;
   for (const s of [-1, 1]) {
-    tri(a, [s * W, yT, s * W], [s * W, yT, -s * W], [s * W, yT + 1.5, 0], barro, 0.95, 0.95, 1);
+    tri(a, [s * A, yy, s * A], [s * A, yy, -s * A], [s * A, yy + 1.75, 0], CAL, 1, 1, 1);
+    if (alto) viga(a, [s * (A + 0.02), yy, 0], [s * (A + 0.02), yy + 1.7, 0], 0.05, MADERA_OSC);
   }
-  const r = aguas(a, W, yT, 1.55, { vuelo: 0.42, tiras: alto ? 3 : 2, color: PAJA, vari: 0.1, grosor: 0.17, hip: 0, quiebre: 0, dientes: alto ? 1.1 : 0 });
-  const p = r.perf(1);
-  cajaG(a, 0, p - 0.05, 0, r.L, 0.16, 0.34, 0, CABALLETE, 0.8, 0.8);
-  if (alto) for (let k = 0; k < 4; k++) {
-    const u = -r.L / 2 + 0.5 + (k * (r.L - 1)) / 3;
-    viga(a, [u, p - 0.22, -0.34], [u, p + 0.2, 0.1], 0.03, MADERA_OSC);
-    viga(a, [u, p - 0.22, 0.34], [u, p + 0.2, -0.1], 0.03, MADERA_OSC);
+  const r = aguas(a, A, yy, 1.8, { vuelo: 0.26, tiras: alto ? 5 : 2, color: TEJA, vari: 0.17, grosor: 0.07, hip: 0, quiebre: 0, dientes: alto ? 0.5 : 0 });
+  cajaG(a, 0, r.perf(1) - 0.04, 0, r.L + 0.04, 0.13, 0.22, 0, TEJA_CUMBRE, 0.8, 0.96);
+  chimenea(a, A - 0.8, yy + 0.4, -0.8, 0.46, 1.8, LADRILLO, alto);
+}
+
+/**
+ * Las dos ventanas de vidrio de un lado del segundo piso de los Gremios (lado `ax`, `sg`, a `A` del centro), del color
+ * `c`: el vidrio del techo de día y el amarillo de la noche (techos.ts: `ventanasNoche`). En alto, con su parteluz.
+ */
+export function ventanasArriba(a: Armador, ax: number, sg: number, A: number, y2: number, H: number, c: C3, alto: boolean, dep = 0.02): void {
+  const w = (2 * A - 0.1) / 4;
+  for (const k of [1, 2]) {
+    const u = -A + 0.05 + w * (k + 0.5);
+    pt(pp0, ax, u - w * 0.3, y2 + H * 0.56, sg * A, sg, dep); pt(pp1, ax, u + w * 0.3, y2 + H * 0.56, sg * A, sg, dep);
+    pt(pp2, ax, u + w * 0.3, y2 + H * 0.9, sg * A, sg, dep); pt(pp3, ax, u - w * 0.3, y2 + H * 0.9, sg * A, sg, dep);
+    for (let q = 0; q < 4; q++) pinta(q, c, 1);
+    q4(a, pp0, pp1, pp2, pp3, ax === 0 ? 0 : sg, 0, ax === 0 ? sg : 0);
+    if (!alto) continue;
+    pt(pp0, ax, u - 0.0125, y2 + H * 0.56, sg * A, sg, 0.03); pt(pp1, ax, u + 0.0125, y2 + H * 0.56, sg * A, sg, 0.03);
+    pt(pp2, ax, u + 0.0125, y2 + H * 0.9, sg * A, sg, 0.03); pt(pp3, ax, u - 0.0125, y2 + H * 0.9, sg * A, sg, 0.03);
+    for (let q = 0; q < 4; q++) pinta(q, MADERA_OSC, 1);
+    q4(a, pp0, pp1, pp2, pp3, ax === 0 ? 0 : sg, 0, ax === 0 ? sg : 0);
   }
+}
+
+/** El amarillo de una ventana encendida de noche. */
+export const LUZ_VENTANA: C3 = [255, 206, 110];
+
+/**
+ * Las ventanas encendidas de noche de una casa de estilo `est` (desde el Asentamiento), en el marco del techo (centro de
+ * la casa, piso en Y = 0) con la puerta al sur (+Z): las de los muros (`arriba` false; también con el techo abierto) o
+ * las del segundo piso de los Gremios (`arriba`; se van con el techo). Un paño amarillo apenas delante del vano.
+ */
+export function armarVentanasNoche(a: Armador, est: number, arriba: boolean, d: string): void {
+  const e = ESTILOS[Math.max(1, Math.min(ESTILOS.length - 1, est))], alto = d === "alto";
+  if (arriba) {
+    const { A, y2, H } = segundoPiso();
+    for (let lado = 0; lado < 4; lado++) ventanasArriba(a, lado < 2 ? 0 : 1, lado % 2 ? -1 : 1, A, y2, H, LUZ_VENTANA, false, alto ? 0.022 : 0.024);
+    return;
+  }
+  const dd = e.grosor / 2 + 0.016;
+  const una = (ax: number, so: number, lx: number, lz: number) => {
+    ml.ax = ax; ml.so = so; ml.lx = lx; ml.lz = lz; ml.Y = 0;
+    panoL(a, -0.2, 0.2, 0.66, 1.08, dd, true, LUZ_VENTANA, 1, 1);
+  };
+  una(0, -1, 0, -2);
+  una(1, -1, -2, 0);
+  una(1, 1, 2, 0);
+  if (e.ventanasFrente) { una(0, 1, -1, 2); una(0, 1, 1, 2); }
+}
+
+/** El segundo piso de los Gremios: su medio ancho, el alto de su piso y su alto (para `ventanasArriba`). */
+export function segundoPiso(): { A: number; y2: number; H: number } {
+  const e = ESTILOS[4];
+  return { A: 2 + e.grosor / 2 + 0.2, y2: e.altoCasa + 0.1, H: 1.15 };
+}
+
+/** Chimenea de lado `l` y alto `h` con su tapa y la boca negra (en bajo, solo el cuerpo y la tapa). */
+function chimenea(a: Armador, x: number, y: number, z: number, l: number, h: number, c: C3, alto: boolean): void {
+  cajaG(a, x, y, z, l, h, l, 0, c, 0.85);
+  cajaG(a, x, y + h, z, l + 0.12, 0.12, l + 0.12, 0, [cl(c[0] * 1.15), cl(c[1] * 1.15), cl(c[2] * 1.15)], 0.85);
+  if (alto) cajaG(a, x, y + h + 0.12, z, l - 0.16, 0.05, l - 0.16, 0, HOLLIN, 1);
 }
 
 /** Una casa entera de arriba: su esquina, el lado de la puerta y el estilo (índice de ESTILOS). */
@@ -731,7 +1063,12 @@ export function casasArriba(m: Mapa3, out: CasaArriba[]): CasaArriba[] {
     // La esquina noroeste: muro, sin muro al oeste ni al norte que siga la casa.
     if (x + 4 >= m.w || y + 4 >= m.h || !esMuro(m, x, y) || !esMuro(m, x + 4, y + 4)) continue;
     const p = puertaDe(m, x, y);
-    if (p >= 0) out.push({ ox: x, oy: y, puerta: p, estilo: indiceEstilo(mu[i] & TRES_ERA) });
+    if (p < 0) continue;
+    // Parte 5: el techo es el del muro más viejo de la casa (mientras la renuevan, el techo nuevo va al terminar).
+    let est = ESTILOS.length - 1;
+    for (let k = 0; k <= 4; k++)
+      for (const j of [i + k, i + 4 * m.w + k, i + k * m.w, i + k * m.w + 4]) if (mu[j] & TRES_ERA && m.tiles[j] === Tile.Rock) est = Math.min(est, indiceEstilo(mu[j] & TRES_ERA));
+    out.push({ ox: x, oy: y, puerta: p, estilo: est });
   }
   return out;
 }

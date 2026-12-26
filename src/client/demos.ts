@@ -177,12 +177,14 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     // con uno adentro de cada una. Al acercar la cámara, el techo de la casa mirada se abre. La demo no se autoguarda:
     // al recargar sin `?demo` vuelve tu partida. demoCasas(era) la vuelve a poner. Parte 3 ("Pisos y caminos"): con
     // `&pisos=1`, caminos de losas de cinco piedras de cada puerta a la plaza y una sala enlosada dos niveles abajo.
+    // Parte 5: `era=0..5` (Bronce 2, Hierro 3, Gremios 4; de la Pólvora, el más cercano), `&noche=1` (la vista a una
+    // hora de noche fija: ventanas encendidas; la lee el motor) `&renovar=1` (casas viejas que se renuevan al darle ▶) y `&muralla=1` (muralla con su paso, torre y monumento).
     case "casas": {
       const q = new URLSearchParams(location.search);
-      const era = Number(q.get("era") ?? 0) || 0, pisos = q.get("pisos") === "1";
-      w.demoCasas = (e = era, p = pisos) => send({ type: "demo_construir", caso: "casas", era: e, pisos: p });
+      const era = Number(q.get("era") ?? 0) || 0, pisos = q.get("pisos") === "1", renovar = q.get("renovar") === "1", muralla = q.get("muralla") === "1";
+      w.demoCasas = (e = era, p = pisos) => send({ type: "demo_construir", caso: "casas", era: e, pisos: p, renovar, muralla });
       const t0 = Date.now();
-      const esperar = () => (c.snap() ? send({ type: "demo_construir", caso: "casas", era, pisos }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
+      const esperar = () => (c.snap() ? send({ type: "demo_construir", caso: "casas", era, pisos, renovar, muralla }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
       esperar();
       break;
     }
