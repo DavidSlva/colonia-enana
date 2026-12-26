@@ -472,7 +472,7 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   add(GG, "Prenda de paz", "recién llegada (ropa de su pueblo)", "colono", "guerra3d.prendas", (e, x, y) => { e.colono(x, y, {}); g3(e).prendas.push({ persona: e.colonos[e.colonos.length - 1].person, clan: 1, mezcla: 0 }); });
   add(GG, "Prenda de paz", "a los años (ya se parece)", "colono", "guerra3d.prendas", (e, x, y) => { e.colono(x, y, {}); g3(e).prendas.push({ persona: e.colonos[e.colonos.length - 1].person, clan: 1, mezcla: 0.8 }); });
   const choque = (e: Escena, x: number, y: number) => {
-    const ch = (g3(e).choque ??= { clave: "m", donde: "campo", lance: 3, max: 8, ellos: { nombre: "los Rok", clan: 2, n: 0, bajas: 0, bestia: false }, aguante: [70, 40], nos: [], caidos: [], frente: [x, y, 0], golpes: [], causas: [] });
+    const ch = (g3(e).choque ??= { clave: "m", donde: "campo", lance: 3, max: 8, ellos: { nombre: "los Rok", clan: 2, n: 0, bajas: 0, bestia: false }, aguante: [70, 40], nos: [], caidos: [], frente: [x, y, 0], golpes: [], causas: [], inicio: 0, bajasLance: 0 });
     return ch;
   };
   add(GG, "En el choque", "uno de los nuestros (aro dorado)", "guerra", "guerra3d.choque.nos", (e, x, y) => { e.colono(x, y, { flags: FLAG_DRAFTED }); choque(e, x, y).nos.push(e.colonos.length - 1); });
@@ -480,7 +480,7 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
     e.colono(x, y, { flags: FLAG_DRAFTED });
     const a = e.colonos.length - 1, ch = choque(e, x, y);
     ch.nos.push(a);
-    ch.golpes.push({ a, bando: 0, grado: "leve", nombre: "Brom", de: "una lanza de los Rok" });
+    ch.golpes.push({ a, bando: 0, grado: "leve", nombre: "Brom", de: "una lanza de los Rok", deAg: -1, ix: -1, arma: "lanza", sitio: "brazo" });
   });
   add(GG, "En el choque", "cayó (punta naranja que late)", "guerra", "guerra3d.choque.caidos", (e, x, y) => { e.colono(x, y, {}); const ch = choque(e, x, y); ch.nos.push(e.colonos.length - 1); ch.caidos.push(e.colonos.length - 1); });
   add(GG, "En el choque", "enemigo (rombo rojo)", "guerra", "guerra3d.choque + defensa tipo 11", (e, x, y) => { choque(e, x, y); e.push("defensa", 11, x, y, 2, 0, (5 << 5) | (3 << 1)); });

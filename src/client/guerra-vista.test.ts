@@ -55,3 +55,34 @@ describe("fase 9f: la guerra en la pantalla", () => {
     expect(p).toContain("Pedir la paz");
   });
 });
+
+describe("peleas, parte 1: lo que la vista necesita para los golpes", () => {
+  it("cada golpe dice con qué, dónde y quién pega; mirar cada tick no cambia la partida", { timeout: 240_000 }, () => {
+    const a = game(), b = game();
+    demoGuerra(a, "choque");
+    demoGuerra(b, "choque");
+    expect(stateHash(a)).toBe(stateHash(b));
+    let vistos = 0, fin = 0;
+    const ARMAS = ["lanza", "maza", "hacha", "espada", "honda", "punos", "garra", "mordida"];
+    const SITIOS = ["cabeza", "brazo", "torso", "pierna"];
+    for (let i = 0; i < 400; i++) {
+      a.step();
+      b.step();
+      const g = guerraTres(a);
+      const c = g?.choque ?? g?.peleaFin;
+      if (!c) continue;
+      if (g?.peleaFin) fin++;
+      expect(c.inicio).toBeLessThanOrEqual(a.tick);
+      expect(c.bajasLance).toBeGreaterThanOrEqual(0);
+      for (const x of c.golpes) {
+        vistos++;
+        expect(ARMAS).toContain(x.arma);
+        expect(SITIOS).toContain(x.sitio);
+        if (x.bando === 1 && x.deAg >= 0) expect(c.nos).toContain(x.deAg);
+      }
+    }
+    expect(vistos).toBeGreaterThan(0);
+    expect(stateHash(a)).toBe(stateHash(b));
+    expect(fin).toBeGreaterThan(0); // el último lance se sigue viendo después del choque (`peleaFin`)
+  });
+});

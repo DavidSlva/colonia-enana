@@ -102,8 +102,9 @@ export { FaseHostil, type Hostil } from "./hostiles";
 const FORMAT = 1;
 const DAY = TICKS_PER_DAY;
 const HORA = TICKS_POR_HORA;
-/** Desfases de los sistemas (no chocan con los de exterior y obras). */
-const OFF_HORA = 13;
+/** Desfases de los sistemas (no chocan con los de exterior y obras). La vista de las peleas lee el de la hora. */
+export const DEFENSA_OFF_HORA = 13;
+const OFF_HORA = DEFENSA_OFF_HORA;
 const OFF_DIA = 617;
 /** Horas de práctica por día de la guardia. */
 const HORAS_PRACTICA = 4;
