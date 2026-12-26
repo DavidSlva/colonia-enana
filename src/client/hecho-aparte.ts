@@ -313,14 +313,25 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
   } else if (tipo === 46) {
     // Salas equipadas (systems/salas.ts): la mesa, el banco y la lámpara de piedra (n = tinte × 256 + forma × 8 + grado).
     // Parte 3: el tinte dice el material (7 madera, 8 barro cocido); las patas y sombras, del mismo tono más oscuro.
-    const f = (n >> 3) & 31, g = n & 7, tinte = n >> 8;
-    const base = tinte === 7 ? "#9a6a3a" : tinte === 8 ? "#b8683a" : "#a8a296";
+    // Parte 5: n >> 12, los escalones que el material no dice (torneada, herrajes; la vasija: 1 vidriada, 2 de vidrio);
+    // tinte 10 bronce, 12 cobre (la lámpara blanca), 13 hierro.
+    const f = (n >> 3) & 31, g = n & 7, tinte = (n >> 8) & 15, extra = n >> 12;
+    const base = tinte === 7 ? "#9a6a3a" : tinte === 8 ? "#b8683a" : tinte === 10 ? "#c08a44" : "#a8a296";
+    const osc = tinte === 7 ? "#5e3e20" : tinte === 8 ? "#6e3a20" : "#7a746a";
     ctx.fillStyle = base;
     if (f === 26) {
       ctx.fillRect(px + 5 * u, py + 4 * u, 2 * u, 6.5 * u);
       ctx.fillRect(px + 3.5 * u, py + 3 * u, 5 * u, 1.5 * u);
-      ctx.fillStyle = (Math.floor(time / 220) & 1) ? "#ffc060" : "#ff9a3a";
+      // La blanca: un globo claro que no parpadea; las otras, su llama.
+      ctx.fillStyle = tinte === 12 ? "#f4f6ff" : (Math.floor(time / 220) & 1) ? "#ffc060" : "#ff9a3a";
       ctx.fillRect(px + 5.2 * u, py + 1.4 * u, 1.6 * u, 1.6 * u);
+    } else if (f === 7) {
+      // La vasija de la despensa: panza y cuello, vidriada (verde) o de vidrio (clara, con un brillo).
+      ctx.fillStyle = extra >= 2 ? "#9fd4dc" : extra === 1 ? "#3f8a76" : "#b8683a";
+      ctx.fillRect(px + 3.5 * u, py + 5 * u, 5 * u, 5.5 * u);
+      ctx.fillRect(px + 4.8 * u, py + 3.2 * u, 2.4 * u, 2 * u);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.fillRect(px + 4.2 * u, py + 5.8 * u, 0.8 * u, 2.4 * u);
     } else if (f === 27) {
       // Taller y despensa completos: el tajo del taller (bloque bajo, cara clara y una muesca).
       ctx.fillRect(px + 2.5 * u, py + 5.5 * u, 7 * u, 5 * u);
@@ -328,6 +339,11 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
       ctx.fillRect(px + 2 * u, py + 4.6 * u, 8 * u, 1.2 * u);
       ctx.fillStyle = "#6e6a62";
       ctx.fillRect(px + 7.2 * u, py + 4.6 * u, 1.4 * u, 0.8 * u);
+      if (tinte === 10 || tinte === 13) {
+        // Parte 5: la abrazadera de bronce o de hierro.
+        ctx.fillStyle = tinte === 10 ? "#c08a44" : "#55585e";
+        ctx.fillRect(px + 2.5 * u, py + 7.4 * u, 7 * u, 0.9 * u);
+      }
     } else if (f === 28) {
       // El anaquel de la despensa: dos losas sobre pilares, con un fardo y un cuenco.
       ctx.fillRect(px + 1.5 * u, py + 3 * u, u, 7.5 * u);
@@ -344,18 +360,35 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
       ctx.fillRect(px + 2 * u, py + 5 * u, 8 * u, 5 * u);
       ctx.fillStyle = "#d0cabe";
       ctx.fillRect(px + 1.6 * u, py + 4.2 * u, 8.8 * u, 1.2 * u);
-      ctx.fillStyle = tinte === 7 ? "#5e3e20" : tinte === 8 ? "#6e3a20" : "#7a746a";
+      ctx.fillStyle = osc;
       ctx.fillRect(px + 5.4 * u, py + 6.4 * u, 1.2 * u, 1.2 * u);
+      if (extra > 0) {
+        // Parte 5: los herrajes de hierro (dos bandas).
+        ctx.fillStyle = "#4a4c50";
+        ctx.fillRect(px + 3.4 * u, py + 4.2 * u, 0.8 * u, 6 * u);
+        ctx.fillRect(px + 7.8 * u, py + 4.2 * u, 0.8 * u, 6 * u);
+      }
     } else if (f === 11) {
       ctx.fillRect(px + 1 * u, py + 4.5 * u, 10 * u, 2 * u);
-      ctx.fillStyle = tinte === 7 ? "#5e3e20" : tinte === 8 ? "#6e3a20" : "#7a746a";
+      ctx.fillStyle = osc;
       ctx.fillRect(px + 2 * u, py + 6.5 * u, 2 * u, 4 * u);
       ctx.fillRect(px + 8 * u, py + 6.5 * u, 2 * u, 4 * u);
+      if (extra > 0) {
+        // Parte 5: torneada, el bulbo de cada pata.
+        ctx.fillStyle = base;
+        ctx.fillRect(px + 1.6 * u, py + 7.8 * u, 2.8 * u, 1.2 * u);
+        ctx.fillRect(px + 7.6 * u, py + 7.8 * u, 2.8 * u, 1.2 * u);
+      }
     } else {
       ctx.fillRect(px + 2 * u, py + 6.5 * u, 8 * u, 1.5 * u);
-      ctx.fillStyle = tinte === 7 ? "#5e3e20" : tinte === 8 ? "#6e3a20" : "#7a746a";
+      ctx.fillStyle = osc;
       ctx.fillRect(px + 2.5 * u, py + 8 * u, 1.5 * u, 2.5 * u);
       ctx.fillRect(px + 8 * u, py + 8 * u, 1.5 * u, 2.5 * u);
+      if (extra > 0) {
+        ctx.fillStyle = base;
+        ctx.fillRect(px + 2.1 * u, py + 8.8 * u, 2.3 * u, 0.9 * u);
+        ctx.fillRect(px + 7.6 * u, py + 8.8 * u, 2.3 * u, 0.9 * u);
+      }
     }
     if (g >= 3) {
       ctx.fillStyle = "rgba(255, 240, 180, 0.8)";

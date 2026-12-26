@@ -48,7 +48,7 @@ import { SalaTipo, SALA_NOMBRE } from "../../content/cava";
 import {
   FORMAS, GRADOS, Grado, MATERIALES, MATERIAL_DE_MAT, MAT_PIEDRA, NUM_PTS, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR,
   PTS_MAT, PTS_NIVEL, PTS_SUERTE, comparaPieza, escalonDe, gradoDe, ESCALONES, Forma, FORMA_LAMPARA, FORMA_TAJO, FORMA_ANAQUEL,
-  FORMA_CAMA, MAT_MADERA, MAT_ARCILLA, valeCambiar,
+  FORMA_CAMA, MAT_MADERA, MAT_ARCILLA, MAT_BRONCE, MAT_BRONCE_GRIS, MAT_COBRE, valeCambiar,
 } from "../../content/formas";
 import { FUEL_TARGET_DAYS, FUEL_TICKS } from "./tuning";
 import { SKILL_ARTESANIA } from "./worktypes";
@@ -57,7 +57,13 @@ import {
   ORDEN_SALAS, PIEZAS_POR_SALA, PONER_TICKS, SALAS, SUCIA_BAJO, type EquipoDef,
   LENA_PIEZA, LENA_RESERVA_SALAS, CAMBIOS_POR_ESTACION, ADULTOS_POR_CAMBIOS,
   DANOS_SALAS, LAMPARA_SECA_TICKS, PERDER, type DanosSalas,
+  COSTO_ESCALON, CONSERVA_VIDRIO, EXTRA_SALA, type CostoEscalon,
 } from "../../content/salas";
+import { metalOf } from "../metal";
+import { LINGOTES_QUIERE } from "../../content/metal";
+import { gremiosOf } from "../gremios/index";
+import { reservaHierro } from "../gremios/horno-alto";
+import { TEMPLE_DESDE } from "../../content/gremios";
 import { dificultadDeSim } from "../enfermeria/muerte";
 import { HechoTipo } from "../cronica/api";
 
@@ -74,8 +80,23 @@ export const SALAS_BLOB = "salas";
  * la heredó (`de`) y hasta cuándo está apagada (`ap`, solo lámparas); la pieza guardada sin lugar tiene sala y casilla
  * −1. La tarea suma `h` y `de` (lo viejo con historia que va a otra sala no se desarma). Nuevo `dg`: las salas que
  * eran dignas ayer. Del 1 al 4 cargan igual (sin historia).
+ * FORMAT 6 (parte 5, "Del Bronce en adelante", 2026-12-26): mismas filas; el escalón de la pieza puede ser el de la
+ * madera torneada, los herrajes, el bronce, el hierro, la luz blanca o el vidrio (que una versión anterior no conoce), y
+ * la despensa puede tener su vasija vidriada o de vidrio (forma 7). La tarea que talla guarda desde el principio el
+ * escalón elegido (antes era 0 hasta tallar). Del 1 al 5 cargan igual.
  */
-const FORMAT = 5;
+const FORMAT = 6;
+
+/**
+ * El número del objeto de sala en la vista (OBJ_SALA): tinte del material × 256 + forma × 8 + grado; parte 5, más
+ * 4096 × los escalones que el material no dice (1 la madera torneada o los herrajes; 1 vidriada, 2 de vidrio). Las piezas
+ * de antes suman 0: su número no cambia. Lo leen los dibujos (2D y 3D) con `n >> 12` y `(n >> 8) & 15`.
+ */
+export function nSala(f: number, mat: number, esc: number, g: number): number {
+  const tinte = MATERIALES[mat]?.tinte ?? 0;
+  const extra = mat >= 0 ? Math.max(0, esc - escalonDe(f, mat)) : 0;
+  return extra * 4096 + tinte * 256 + f * 8 + g;
+}
 /** Parte 4: la historia de una pieza (bits de `Pieza.h`). */
 export const H_PRIMERA = 1,
   H_HEREDADA = 2,
@@ -157,6 +178,8 @@ interface Pick {
   f: number;
   swap: number;
   mat: number;
+  /** Parte 5: el escalón elegido (la madera torneada no se deduce del material). */
+  esc: number;
   suyo?: number;
   cambio?: boolean;
 }
@@ -250,6 +273,12 @@ export class Salas {
     return false;
   }
 
+  /** Parte 5: el escalón de la cama del jergón de la casilla `i` (0 sin cama; 1 de madera; 2 torneada), para el dibujo. */
+  camaEscEn(i: number): number {
+    for (const p of this.piezas) if (p.f === FORMA_CAMA && p.pos === i) return Math.max(1, p.esc);
+    return 0;
+  }
+
   /** Parte 3: las casillas de los jergones hechos de la sala (los nichos no llevan cama de madera). */
   jergonesDe(s: Sala): number[] {
     const ob = obrasOf(this.sim);
@@ -274,13 +303,34 @@ export class Salas {
     return -1;
   }
 
-  /** Parte 3: ¿la colonia ya sabe hacer camas de madera y a esta sala le falta alguna? (cuántas tiene y cuántas van) */
+  /**
+   * Parte 3: ¿la colonia ya sabe hacer camas de madera y a esta sala le falta alguna? (cuántas tiene y cuántas van)
+   * Parte 5: cuenta solo las del mejor escalón que saben (sabiendo tornear, la cama de madera lisa es "de antes").
+   */
   private camasFaltan(s: Sala): { tiene: number; total: number } {
-    if (s.t !== SalaTipo.Dormir || this.mejorHacible(FORMA_CAMA) < 1) return { tiene: 0, total: 0 };
+    const mejor = s.t === SalaTipo.Dormir ? this.mejorHacible(FORMA_CAMA) : 0;
+    if (mejor < 1) return { tiene: 0, total: 0 };
     const js = this.jergonesDe(s);
     let n = 0;
-    for (const i of js) if (this.camaMaderaEn(i)) n++;
+    for (const i of js) if (this.camaEscEn(i) >= mejor) n++;
     return { tiene: n, total: js.length };
+  }
+
+  /** Parte 5: "una cama de madera", "dos camas torneadas" (lo que le falta al dormitorio para estar al día). */
+  private faltaCamasTxt(n: number): string {
+    return this.mejorHacible(FORMA_CAMA) >= 2 ? SALAS.cuantos(n, "cama torneada", "camas torneadas", "la") : SALAS.faltaCamas(n);
+  }
+
+  /** Parte 5: lo que entra en la sala solo cuando saben hacerlo (la vasija vidriada de la despensa), si ya lo saben. */
+  private extrasDe(s: Sala): EquipoDef[] {
+    const ex = EXTRA_SALA[s.t];
+    return ex ? ex.filter((d) => this.mejorHacible(d.f) >= (d.desde ?? 0)) : [];
+  }
+
+  /** Parte 5: lo que le falta de `extrasDe` (formas que no tiene, ni tallándose). */
+  private extrasFaltan(s: Sala): EquipoDef[] {
+    const ps = this.piezasDe(s.id);
+    return this.extrasDe(s).filter((d) => !ps.some((p) => p.f === d.f) && !this.tareas.some((t) => t.sala === s.id && t.f === d.f));
   }
 
   private equipoDe(s: Sala): readonly EquipoDef[] {
@@ -372,7 +422,9 @@ export class Salas {
     for (const s of cv.salas) {
       if (s.t !== SalaTipo.Despensa || cv.estadoSala(s.id) !== "hecha") continue;
       if (!this.piezas.some((p) => p.sala === s.id && p.f === FORMA_ANAQUEL)) continue;
-      if (this.confort(s, false).tramo >= Tramo.Cuidado) return CONSERVA_ANAQUELES;
+      // Parte 5: la vasija vidriada o de vidrio no rezuma: un poco más.
+      const vidrio = this.piezas.some((p) => p.sala === s.id && p.f === Forma.Vasija && p.esc >= 1);
+      if (this.confort(s, false).tramo >= Tramo.Cuidado) return CONSERVA_ANAQUELES + (vidrio ? CONSERVA_VIDRIO : 0);
     }
     return 0;
   }
@@ -394,11 +446,20 @@ export class Salas {
   /**
    * Parte 3: el mejor escalón de la forma `f` que se puede pagar hoy, con su material (−1 = piedra, que se elige al
    * tallar; MAT_MADERA; MAT_ARCILLA para la lámpara de barro cocido). La madera y el barro gastan leña que sobra; la
-   * piedra, `piedra` de la que sobra. null si nada alcanza. `minEsc`: no bajar de este escalón.
+   * piedra, `piedra` de la que sobra. null si nada alcanza. `minEsc`: no bajar de este escalón. Parte 5: los escalones
+   * de COSTO_ESCALON (la madera torneada, los herrajes, el bronce, el hierro, la luz blanca, el vidrio) piden lo suyo, y
+   * el metal solo el que sobra (lo de las herramientas y las armas va primero).
    */
   private hacible(f: number, piedra: number, minEsc = 0): { esc: number; mat: number } | null {
     const es = ESCALONES[f];
     for (let k = this.mejorHacible(f); k >= minEsc; k--) {
+      // Parte 5: un escalón de en medio que no saben (el barro cocido, sabiendo solo el bronce) se salta.
+      if (k > 0 && es?.[k]?.saber && !this.sabe(es[k].saber)) continue;
+      const ce = COSTO_ESCALON[f]?.[k];
+      if (ce) {
+        if (this.alcanza(ce)) return { esc: k, mat: ce.mat };
+        continue;
+      }
       const c = es ? es[k]?.clase : "piedra";
       if (c === "piedra") {
         if (this.sobra() >= piedra) return { esc: k, mat: -1 };
@@ -409,20 +470,102 @@ export class Salas {
     return null;
   }
 
-  /** Lo que lleva una pieza de la forma `f` en el material `mat` (−1 o una piedra: la piedra de su equipo). */
-  private costo(sala: number, f: number, mat: number): { piedra: number; lena: number } {
-    if (mat === MAT_MADERA || mat === MAT_ARCILLA) return { piedra: 0, lena: LENA_PIEZA[f] ?? 1 };
-    return { piedra: this.defDe(sala, f)?.piedra ?? 0, lena: 0 };
+  /** Parte 5: ¿sobra todo lo que pide este escalón? */
+  private alcanza(c: CostoEscalon): boolean {
+    if ((c.piedra ?? 0) > 0 && this.sobra() < c.piedra!) return false;
+    if ((c.lena ?? 0) > 0 && this.sobraLena() < c.lena!) return false;
+    if ((c.bronce ?? 0) > 0 && this.bronceSobra() < c.bronce!) return false;
+    if ((c.hierro ?? 0) > 0 && this.hierroSobra() < c.hierro!) return false;
+    return true;
   }
 
-  /** Devuelve lo que llevó una pieza (entera, o la mitad al desarmarla; el barro cocido no devuelve leña). */
-  private devolver(sala: number, f: number, mat: number, mitad: boolean): void {
-    const c = this.costo(sala, f, mat);
+  /**
+   * Parte 5: los lingotes de bronce que sobran para las salas. La fundición deja de fundir con LINGOTES_QUIERE guardados
+   * (de ahí salen las herramientas y las armas): solo con el almacén lleno se toma uno (el horno vuelve a fundir), y
+   * nunca el cobre solo. Menos lo que ya se va a gastar en piezas en marcha.
+   */
+  bronceSobra(): number {
+    const mo = metalOf(this.sim);
+    if (!mo) return 0;
+    const pend = this.pendiente("bronce");
+    const bronce = mo.lingotes.bronce + mo.lingotes.bronce_gris;
+    return Math.min(bronce, mo.lingotesTotal() - (LINGOTES_QUIERE - 1)) - pend;
+  }
+
+  /**
+   * Parte 5: los lingotes de hierro que sobran: el horno bajo deja de trabajar con `reservaHierro` guardado (las
+   * herramientas y las armas de hierro); solo con eso lleno se toma uno, y nunca los que se guardan para el temple.
+   */
+  hierroSobra(): number {
+    const g = gremiosOf(this.sim);
+    if (!g) return 0;
+    const guarda = Math.max(reservaHierro(g) - 1, g.sabe("agua_que_endurece") ? TEMPLE_DESDE : 0);
+    return g.hierro - guarda - this.pendiente("hierro");
+  }
+
+  /** Parte 5: lo que ya pide lo que se talla (bronce, hierro o leña). */
+  private pendiente(k: "bronce" | "hierro" | "lena"): number {
+    let n = 0;
+    for (const t of this.tareas) if (t.k === 0) n += this.costoDe(t.sala, t.f, t.mat, t.esc)[k];
+    return n;
+  }
+
+  /**
+   * Lo que lleva una pieza de la forma `f` en el material `mat` y el escalón `esc` (−1 o una piedra: la piedra de su
+   * equipo). Parte 5: el escalón que tiene su costo propio (COSTO_ESCALON) lo pide; lo de antes, como siempre.
+   */
+  private costoDe(sala: number, f: number, mat: number, esc: number): { piedra: number; lena: number; bronce: number; hierro: number } {
+    const ce = mat >= 0 ? COSTO_ESCALON[f]?.[Math.max(esc, escalonDe(f, mat))] : undefined;
+    if (ce && ce.mat === mat) return { piedra: ce.piedra ?? 0, lena: ce.lena ?? 0, bronce: ce.bronce ?? 0, hierro: ce.hierro ?? 0 };
+    if (mat === MAT_MADERA || mat === MAT_ARCILLA) return { piedra: 0, lena: LENA_PIEZA[f] ?? 1, bronce: 0, hierro: 0 };
+    return { piedra: this.defDe(sala, f)?.piedra ?? 0, lena: 0, bronce: 0, hierro: 0 };
+  }
+
+  /**
+   * Devuelve lo que llevó una pieza (entera, o la mitad al desarmarla; el barro cocido no devuelve leña). Parte 5: el
+   * metal vuelve a su almacén (la mitad de un lingote no vuelve: se pierde en el desarme).
+   */
+  private devolver(sala: number, f: number, mat: number, esc: number, mitad: boolean): void {
+    const c = this.costoDe(sala, f, mat, esc);
     if (c.piedra) this.sim.stock.stone += mitad ? Math.floor(c.piedra / 2) : c.piedra;
     if (c.lena && mat !== MAT_ARCILLA) {
       const sa = stoneAgeOf(this.sim);
       if (sa) sa.fuel += mitad ? Math.floor(c.lena / 2) : c.lena;
     }
+    const b = mitad ? Math.floor(c.bronce / 2) : c.bronce;
+    const mo = b > 0 ? metalOf(this.sim) : undefined;
+    if (mo) {
+      mo.lingotes[mat === MAT_BRONCE_GRIS ? "bronce_gris" : "bronce"] += b;
+      mo.version++;
+    }
+    const h = mitad ? Math.floor(c.hierro / 2) : c.hierro;
+    const g = h > 0 ? gremiosOf(this.sim) : undefined;
+    if (g) {
+      g.hierro += h;
+      g.version++;
+    }
+  }
+
+  /** Parte 5: toma el metal de la pieza (al tallar). ¿Alcanzó? */
+  private tomarMetal(c: { bronce: number; hierro: number }): { ok: boolean; mat: number } {
+    let mat = -1;
+    if (c.bronce > 0) {
+      const mo = metalOf(this.sim);
+      if (!mo || this.bronceSobra() < 0 || mo.lingotes.bronce + mo.lingotes.bronce_gris < c.bronce) return { ok: false, mat };
+      for (let k = 0; k < c.bronce; k++) {
+        const de = mo.lingotes.bronce > 0 ? "bronce" : "bronce_gris";
+        mo.lingotes[de]--;
+        mat = de === "bronce" ? MAT_BRONCE : MAT_BRONCE_GRIS;
+      }
+      mo.version++;
+    }
+    if (c.hierro > 0) {
+      const g = gremiosOf(this.sim);
+      if (!g || this.hierroSobra() < 0 || g.hierro < c.hierro) return { ok: false, mat };
+      g.hierro -= c.hierro;
+      g.version++;
+    }
+    return { ok: true, mat };
   }
 
   /** ¿La sala es bella? (losas o paredes pulidas en la mitad, un grabado o una pieza fina o mejor). Qué, o "". */
@@ -524,6 +667,8 @@ export class Salas {
     // Parte 3: lo digno envejece también por las camas: sabiendo hacerlas de madera, un jergón en el suelo es "de antes".
     const cm = this.camasFaltan(s);
     if (cm.tiene < cm.total) alDia = false;
+    // Parte 5: sabiendo vidriar o soplar el vidrio, la despensa sin su vasija no está al día.
+    if (this.extrasDe(s).some((d) => !ps.some((p) => p.f === d.f))) alDia = false;
     const bello = tiene >= total ? this.bello(s, ts) : "";
     const base = tiene <= 0 ? Tramo.Pelado : tiene < total ? Tramo.Sencillo : alDia && bello ? Tramo.Digno : Tramo.Cuidado;
     const mol = this.molestias(s, ts);
@@ -578,8 +723,10 @@ export class Salas {
       if (!alDia) {
         const viejas = ps.filter((p) => p.esc < this.mejorHacible(p.f) && !this.dePersona(p)).map((p) => `${FORMAS[p.f].art} ${FORMAS[p.f].nombre}`);
         const cm = this.camasFaltan(s);
-        if (cm.tiene < cm.total) viejas.push(SALAS.faltaCamas(cm.total - cm.tiene));
+        if (cm.tiene < cm.total) viejas.push(this.faltaCamasTxt(cm.total - cm.tiene));
         if (viejas.length) out.push(SALAS.alDia(juntarY(viejas)));
+        for (const d of this.extrasDe(s))
+          if (!ps.some((p) => p.f === d.f)) out.push(SALAS.faltaExtra(`${FORMAS[d.f]?.art === "la" ? "una" : "un"} ${this.nomEsc(d.f, this.mejorHacible(d.f))}`));
       }
       if (!bello) out.push(SALAS.bello);
     }
@@ -594,7 +741,7 @@ export class Salas {
     const nm = (id: number) => (id >= 0 ? (this.sim.names[id] ?? "").split(" ")[0] : "");
     const tiene = ps.map(
       (p) =>
-        SALAS.pieza(FORMAS[p.f].nombre, MATERIALES[p.mat]?.nombre ?? "piedra", gradoDe(p.f, p.g), nm(p.autor)) +
+        this.piezaTxt(p.f, p.mat, p.esc, gradoDe(p.f, p.g), nm(p.autor)) +
         (p.de >= 0 ? `, ${PERDER.heredada(nm(p.de))}` : p.suyo >= 0 ? `, ${SALAS.suyoTarjeta(nm(p.suyo))}` : ""),
     );
     // Lo que se mudó a la sala (vasijas, banco, repisa, rincón del curandero, camas de curar).
@@ -614,7 +761,12 @@ export class Salas {
     }
     // Parte 3: las camas de madera del dormitorio (cuántas de cuántos jergones).
     const cm = this.camasDe(s.id).length;
-    if (cm > 0) tiene.push(SALAS.camas(cm, Math.max(cm, this.jergonesDe(s).length)));
+    if (cm > 0) {
+      tiene.push(SALAS.camas(cm, Math.max(cm, this.jergonesDe(s).length)));
+      // Parte 5: cuántas de esas son torneadas.
+      const tor = this.camasDe(s.id).filter((p) => p.esc >= 2).length;
+      if (tor > 0) tiene.push(SALAS.cuantos(tor, "torneada", "torneadas", "la"));
+    }
     const falta = c.tramo >= Tramo.Digno ? [] : this.falta(s, ps, c.total, c.alDia, c.bello, c.mol);
     return { tramo: c.tramo, nombre: CALIDAD.tramo[c.tramo], tiene: tiene.length ? tiene : [SALAS.nada], falta, da: c.efecto };
   }
@@ -749,7 +901,7 @@ export class Salas {
     // La piedra de los huertos que faltan solo se aparta cuando la colonia los planta sola (desde "Hacen mucho").
     const need = au ? (au.activo() ? au.piedraFalta() : PIEDRA_RESERVA) : PIEDRA_RESERVA;
     let pend = 0;
-    for (const t of this.tareas) if (t.k === 0 && t.mat < 0) pend += this.defDe(t.sala, t.f)?.piedra ?? 0;
+    for (const t of this.tareas) if (t.k === 0) pend += t.mat < 0 ? (this.defDe(t.sala, t.f)?.piedra ?? 0) : this.costoDe(t.sala, t.f, t.mat, t.esc).piedra;
     // Parte 2: la piedra de lo que la obra larga ya marcó (sus losas y muros) no sobra: lo elegido de la estación va primero.
     const obra = obrasGrandesOf(sim)?.piedraPrometida() ?? 0;
     return Math.floor(sim.stock.stone) - need - pend - obra;
@@ -764,13 +916,14 @@ export class Salas {
     if (!sa) return 0;
     const hogueras = sa.hearthPos.length * FUEL_TARGET_DAYS * Math.ceil(TICKS_PER_DAY / FUEL_TICKS);
     let pend = 0;
-    for (const t of this.tareas) if (t.k === 0 && t.mat >= 0) pend += LENA_PIEZA[t.f] ?? 1;
+    for (const t of this.tareas) if (t.k === 0 && t.mat >= 0) pend += this.costoDe(t.sala, t.f, t.mat, t.esc).lena;
     return Math.floor(sa.fuel) - Math.max(LENA_RESERVA_SALAS, hogueras) - pend;
   }
 
   private defDe(sala: number, f: number): EquipoDef | undefined {
     const s = this.salaPorId(sala);
-    return s ? this.equipoDe(s).find((d) => d.f === f) : undefined;
+    // Parte 5: lo que entra solo cuando saben hacerlo (la vasija vidriada) también es de la sala.
+    return s ? (this.equipoDe(s).find((d) => d.f === f) ?? EXTRA_SALA[s.t]?.find((d) => d.f === f)) : undefined;
   }
 
   private salaPorId(id: number): Sala | undefined {
@@ -910,7 +1063,7 @@ export class Salas {
         // piedra). Sin con qué, se espera (como antes, sin piedra que sobre).
         const h = this.hacible(f, this.defDe(s.id, f)?.piedra ?? 1);
         if (!h) return;
-        pick = { s, f, swap: -1, mat: h.mat };
+        pick = { s, f, swap: -1, mat: h.mat, esc: h.esc };
         break;
       }
     }
@@ -918,7 +1071,7 @@ export class Salas {
     if (!pick && this.nivel() >= Autonomia.Libertad) {
       const su = this.suyoDe(salas, ads);
       const h = su ? this.hacible(su.f, this.defDe(su.s.id, su.f)?.piedra ?? 2) : null;
-      if (su && h) pick = { s: su.s, f: su.f, swap: -1, mat: h.mat, suyo: su.a };
+      if (su && h) pick = { s: su.s, f: su.f, swap: -1, mat: h.mat, esc: h.esc, suyo: su.a };
     }
     if (!pick) return;
     if (pick.f !== FORMA_CAMA && !this.defDe(pick.s.id, pick.f)) return;
@@ -929,7 +1082,10 @@ export class Salas {
     if (!this.mandar(a, spot, JOB_TALLAR_PIEZA)) return;
     if (pick.suyo === undefined) this.espera = -1;
     const suyo = pick.suyo !== undefined ? sim.agents.nameId[a] : -1;
-    this.tareas.push({ k: 0, sala: pick.s.id, f: pick.f, t: spot, swap: pick.swap, desde: sim.tick, mat: pick.mat, g: 0, esc: 0, autor: -1, dia: 0, suyo, tr: 0, h: 0, de: -1 });
+    // Parte 5: el escalón que no se deduce del material (la madera torneada, los herrajes, el vidrio) se guarda desde ya;
+    // lo de antes sigue guardando 0 hasta tallar (las partidas de siempre no cambian).
+    const esc = pick.mat >= 0 && pick.esc > escalonDe(pick.f, pick.mat) ? pick.esc : 0;
+    this.tareas.push({ k: 0, sala: pick.s.id, f: pick.f, t: spot, swap: pick.swap, desde: sim.tick, mat: pick.mat, g: 0, esc, autor: -1, dia: 0, suyo, tr: 0, h: 0, de: -1 });
     if (pick.swap >= 0 || pick.cambio) this.cam.set(pick.s.id, Math.floor(sim.tick / TICKS_PER_SEASON));
     // Empezar a tallar no va a la barra (2026-12-25, salas-fix3): solo el resultado («ya está en…», «dejó…»). Con
     // tres avisos por pieza, la barra de 8 líneas perdía en un día lo que importa (una caverna, un encargo). Lo que
@@ -1006,12 +1162,21 @@ export class Salas {
       if (this.tieneDe(s, todas) < this.totalDe(s) || this.tareas.some((t) => t.sala === s.id)) continue;
       if (s.t === SalaTipo.Dormir && this.mejorHacible(FORMA_CAMA) >= 1 && this.destinoCama(s) >= 0) {
         const h = this.hacible(FORMA_CAMA, 0, 1);
-        if (h) return { s, f: FORMA_CAMA, swap: -1, mat: h.mat, cambio: true };
+        if (h) return { s, f: FORMA_CAMA, swap: -1, mat: h.mat, esc: h.esc, cambio: true };
       }
-      // Lo hecho a gusto de alguien es suyo: no se cambia.
-      const ps = todas.filter((p) => p.suyo < 0);
+      // Parte 5: lo que entra solo cuando saben hacerlo (la vasija vidriada o de vidrio de la despensa), si hay lugar.
+      for (const d of this.extrasFaltan(s)) {
+        if (todas.length >= PIEZAS_POR_SALA || this.destino(s, d.f) < 0) continue;
+        const h = this.hacible(d.f, 0, d.desde ?? 0);
+        if (h) return { s, f: d.f, swap: -1, mat: h.mat, esc: h.esc, cambio: true };
+      }
+      // Lo hecho a gusto de alguien es suyo: no se cambia. Parte 5 (arreglo): lo que se guardó en una sala que no lo
+      // lleva (la primera mesa en el dormitorio de su familia) tampoco: no es su equipo, y elegirlo trababa la pasada
+      // (`pasar` no sigue sin `defDe`), de modo que ninguna sala volvía a mejorar nada.
+      const ps = todas.filter((p) => p.suyo < 0 && !!this.defDe(s.id, p.f));
       let peor: Pieza | null = null,
-        mat = -1;
+        mat = -1,
+        esc = 0;
       for (const p of ps) {
         if (peor && comparaPieza(p, peor) >= 0) continue;
         const h = this.hacible(p.f, this.defDe(s.id, p.f)?.piedra ?? 1, p.esc);
@@ -1020,8 +1185,9 @@ export class Salas {
         if (!valeCambiar({ esc: h.esc, g }, p, GRADOS_PARA_CAMBIAR)) continue;
         peor = p;
         mat = h.mat;
+        esc = h.esc;
       }
-      if (peor) return { s, f: peor.f, swap: peor.id, mat };
+      if (peor) return { s, f: peor.f, swap: peor.id, mat, esc };
     }
     return null;
   }
@@ -1262,18 +1428,23 @@ export class Salas {
       return;
     }
     let mat: number;
-    if (ta.mat === MAT_MADERA || ta.mat === MAT_ARCILLA) {
-      // Parte 3: la madera y el barro cocido gastan leña (la lámpara de barro, la que la cuece).
+    if (ta.mat >= 0) {
+      // Parte 3: la madera y el barro cocido gastan leña (la lámpara de barro, la que la cuece). Parte 5: los escalones
+      // con costo propio piden además piedra (el pie de la lámpara blanca, el tajo) y metal, solo el que sobra.
+      const c = this.costoDe(ta.sala, ta.f, ta.mat, ta.esc);
       const sa = stoneAgeOf(sim);
-      const lena = LENA_PIEZA[ta.f] ?? 1;
-      if (!sa || Math.floor(sa.fuel) < lena) {
+      const falta = c.lena > 0 && (!sa || Math.floor(sa.fuel) < c.lena) ? SALAS.sinLena : c.piedra > 0 && Math.floor(sim.stock.stone) < c.piedra ? SALAS.sinPiedra : null;
+      const metal = falta ? null : this.tomarMetal(c);
+      if (falta || !metal || !metal.ok) {
         this.quitarTarea(ta);
-        sim.say(SALAS.sinLena(this.conArt(ta.f)));
+        sim.say((falta ?? SALAS.sinMetal)(this.conArt(ta.f)));
         this.version++;
         return;
       }
-      sa.fuel -= lena;
-      mat = ta.mat;
+      if (sa && c.lena > 0) sa.fuel -= c.lena;
+      if (c.piedra > 0) sim.stock.stone -= c.piedra;
+      // El bronce gris se ve y se llama como lo que es.
+      mat = metal.mat >= 0 && ta.mat === MAT_BRONCE ? metal.mat : ta.mat;
     } else {
       const piedra = d?.piedra ?? 1;
       const co = construirOf(sim);
@@ -1309,12 +1480,13 @@ export class Salas {
     ta.k = 1;
     ta.mat = mat;
     ta.g = g;
-    ta.esc = escalonDe(ta.f, mat);
+    // Parte 5: el escalón elegido (la madera torneada, el vidrio) no se pierde: el material solo puede subirlo.
+    ta.esc = Math.max(ta.esc, escalonDe(ta.f, mat));
     ta.autor = pid;
     ta.dia = Math.floor(sim.tick / TICKS_PER_DAY);
     if (dest < 0 || !this.mandarOPedir(a, dest)) {
       this.quitarTarea(ta);
-      this.devolver(ta.sala, ta.f, ta.mat, true);
+      this.devolver(ta.sala, ta.f, ta.mat, ta.esc, true);
       this.version++;
       return;
     }
@@ -1350,7 +1522,7 @@ export class Salas {
     if (ta.swap >= 0) {
       const vieja = this.piezas.find((p) => p.id === ta.swap);
       if (vieja && comparaPieza(nueva, vieja) <= 0) {
-        this.devolver(ta.sala, ta.f, ta.mat, true);
+        this.devolver(ta.sala, ta.f, ta.mat, ta.esc, true);
         if (!ta.tr) sim.say(SALAS.noMejor(cap(que)));
         this.version++;
         return;
@@ -1364,18 +1536,17 @@ export class Salas {
         const otra = this.trasladar(vieja, s);
         // Parte 4: lo que tiene nombre o historia no se desarma: va a la casa de su familia o a la Gran Sala.
         const guardada = !otra && this.conHistoria(vieja) ? this.guardar(vieja) : "";
-        if (!otra && !guardada) this.devolver(vieja.sala, vieja.f, vieja.mat, true);
+        if (!otra && !guardada) this.devolver(vieja.sala, vieja.f, vieja.mat, vieja.esc, true);
         if (!ta.tr) {
-          const nv = `${this.conMat(ta.f, ta.mat)} ${gradoDe(ta.f, ta.g)}`,
-            vj = `${this.conMat(vieja.f, vieja.mat)} ${gradoDe(vieja.f, vieja.g)}`;
+          const nv = `${this.conMat(ta.f, ta.mat, ta.esc)} ${gradoDe(ta.f, ta.g)}`,
+            vj = `${this.conMat(vieja.f, vieja.mat, vieja.esc)} ${gradoDe(vieja.f, vieja.g)}`;
           sim.say(otra ? SALAS.cambiadaPasa(nv, vj, SALAS.el[otra.t] ?? "otra sala") : guardada ? SALAS.cambiadaPasa(nv, vj, guardada) : SALAS.cambiada(nv, vj));
         }
       }
     }
-    const tinte = MATERIALES[ta.mat]?.tinte ?? 0;
-    const o = vi.ponerEn(OBJ_SALA, t, tinte * 256 + ta.f * 8 + ta.g, ta.autor);
+    const o = vi.ponerEn(OBJ_SALA, t, nSala(ta.f, ta.mat, ta.esc, ta.g), ta.autor);
     if (!o) {
-      this.devolver(ta.sala, ta.f, ta.mat, true);
+      this.devolver(ta.sala, ta.f, ta.mat, ta.esc, true);
       this.version++;
       return;
     }
@@ -1383,7 +1554,7 @@ export class Salas {
     this.piezas.push(p);
     const c = this.confort(s, false);
     if (ta.suyo >= 0 && !ta.tr) sim.say(SALAS.suyoPuesto(this.nombrePid(ta.suyo), `${que} ${gradoDe(ta.f, ta.g)}`));
-    else if (ta.swap < 0) sim.say(SALAS.puesta(cap(ta.tr ? this.conMat(ta.f, ta.mat) : que), SALAS.el[s.t] ?? "la sala", CALIDAD.tramo[c.tramo].toLowerCase()));
+    else if (ta.swap < 0) sim.say(SALAS.puesta(cap(ta.tr ? this.conMat(ta.f, ta.mat, ta.esc) : que), SALAS.el[s.t] ?? "la sala", CALIDAD.tramo[c.tramo].toLowerCase()));
     if (!(this.hitos & H_MESA) && FORMAS[ta.f]?.id === "mesa") {
       this.hitos |= H_MESA;
       // Parte 4: la primera mesa tiene su historia (no se desarma) y queda en la crónica, en la voz de quien la talló.
@@ -1402,7 +1573,7 @@ export class Salas {
     const sim = this.sim;
     if (!this.esJergon(t) || this.camaMaderaEn(t)) {
       const p: Pieza = { id: this.nextId++, sala: s.id, f: FORMA_CAMA, mat: ta.mat, g: ta.g, esc: ta.esc, autor: ta.autor, dia: ta.dia, pos: -1, suyo: -1, h: 0, de: -1, ap: 0 };
-      if (!this.trasladar(p, s)) this.devolver(s.id, FORMA_CAMA, ta.mat, true);
+      if (!this.trasladar(p, s)) this.devolver(s.id, FORMA_CAMA, ta.mat, ta.esc, true);
       this.version++;
       this.registrar();
       return;
@@ -1425,7 +1596,7 @@ export class Salas {
       if (p.f !== FORMA_CAMA || p.sala < 0 || this.esJergon(p.pos)) continue;
       this.piezas.splice(this.piezas.indexOf(p), 1);
       const s = this.salaPorId(p.sala);
-      if (!s || !this.trasladar(p, s)) this.devolver(p.sala, FORMA_CAMA, p.mat, true);
+      if (!s || !this.trasladar(p, s)) this.devolver(p.sala, FORMA_CAMA, p.mat, p.esc, true);
       cambio = true;
     }
     if (cambio) {
@@ -1492,10 +1663,41 @@ export class Salas {
     return to;
   }
 
-  /** "la mesa de madera", "la lámpara de barro cocido" (parte 3: el material, si no es piedra). */
-  private conMat(f: number, mat: number): string {
+  /**
+   * "la mesa de madera", "la lámpara de barro cocido" (parte 3: el material, si no es piedra). Parte 5: desde el tercer
+   * escalón (o con un material que marca el suyo), el nombre del escalón: "la mesa de madera torneada", "el arcón con
+   * herrajes de hierro", "la lámpara de bronce".
+   */
+  private conMat(f: number, mat: number, esc = 0): string {
     const que = this.conArt(f);
+    const e = this.escNombre(f, mat, esc);
+    if (e) return `${que} ${e}`;
     return mat === MAT_MADERA || mat === MAT_ARCILLA ? SALAS.conMaterial(que, mat === MAT_MADERA ? "madera" : "barro cocido") : que;
+  }
+
+  /** Parte 5: el nombre del escalón cuando dice más que el material ("de madera torneada", "blanca"), o "". */
+  private escNombre(f: number, mat: number, esc: number): string {
+    const es = ESCALONES[f];
+    if (!es) return "";
+    const k = mat >= 0 ? Math.max(esc, escalonDe(f, mat)) : esc;
+    const e = es[k];
+    if (!e) return "";
+    if (f === Forma.Vasija || e.mats) return e.nombre;
+    return k > es.findIndex((x) => x.clase === e.clase && !x.mats) ? e.nombre : "";
+  }
+
+  /** Parte 5: "vasija de vidrio" (para lo que falta). */
+  private nomEsc(f: number, esc: number): string {
+    const fd = FORMAS[f];
+    const e = ESCALONES[f]?.[esc]?.nombre;
+    return `${fd?.nombre ?? "pieza"}${e ? ` ${e}` : ""}`;
+  }
+
+  /** Parte 5: la pieza en la tarjeta de la sala: "mesa de madera torneada, buena, de Hilda" (o con su material). */
+  private piezaTxt(f: number, mat: number, esc: number, grado: string, autor: string): string {
+    const nombre = FORMAS[f]?.nombre ?? "pieza";
+    const e = this.escNombre(f, mat, esc);
+    return e ? SALAS.piezaEsc(nombre, e, grado, autor) : SALAS.pieza(nombre, MATERIALES[mat]?.nombre ?? "piedra", grado, autor);
   }
 
   /** La mudanza llegó: el objeto (o la cama, o el rincón con su banco y su repisa) queda en la sala. */
@@ -1559,7 +1761,7 @@ export class Salas {
       this.guardar(this.piezaDeTarea(t));
       return;
     }
-    this.devolver(t.sala, t.f, t.mat, t.tr === 1);
+    this.devolver(t.sala, t.f, t.mat, t.esc, t.tr === 1);
   }
 
   /** La sala dormitorio de la persona `pid` (la de su cama), o undefined. */
@@ -1583,8 +1785,7 @@ export class Salas {
   private colocar(p: Pieza, s: Sala, to: number): boolean {
     const vi = vistaOf(this.sim);
     if (!vi || to < 0) return false;
-    const tinte = MATERIALES[p.mat]?.tinte ?? 0;
-    if (!vi.ponerEn(OBJ_SALA, to, tinte * 256 + p.f * 8 + p.g, p.autor)) return false;
+    if (!vi.ponerEn(OBJ_SALA, to, nSala(p.f, p.mat, p.esc, p.g), p.autor)) return false;
     p.sala = s.id;
     p.pos = to;
     if (!this.piezas.includes(p)) this.piezas.push(p);
@@ -1637,8 +1838,8 @@ export class Salas {
     const de = (x: string) => (x.startsWith("el ") ? `del ${x.slice(3)}` : `de ${x}`);
     if (p.h & H_PRIMERA) return `la primera ${FORMAS[p.f]?.nombre ?? "mesa"} ${de(el)}`;
     const dueno = p.de >= 0 ? p.de : p.suyo;
-    if (dueno >= 0) return `${this.conMat(p.f, p.mat)} de ${this.nombrePid(dueno)}`;
-    return `${this.conMat(p.f, p.mat)} ${de(el)}`;
+    if (dueno >= 0) return `${this.conMat(p.f, p.mat, p.esc)} de ${this.nombrePid(dueno)}`;
+    return `${this.conMat(p.f, p.mat, p.esc)} ${de(el)}`;
   }
 
   /**
@@ -1685,7 +1886,7 @@ export class Salas {
       if (p.pos !== j || p.mat !== MAT_MADERA) continue;
       const s = this.salaPorId(p.sala);
       this.perder(p, "fuego");
-      if (p.f !== FORMA_CAMA) this.sim.say(PERDER.quemada(this.conMat(p.f, p.mat), s ? (SALAS.el[s.t] ?? "la sala") : "la sala"));
+      if (p.f !== FORMA_CAMA) this.sim.say(PERDER.quemada(this.conMat(p.f, p.mat, p.esc), s ? (SALAS.el[s.t] ?? "la sala") : "la sala"));
       n++;
     }
     return n;
@@ -1696,6 +1897,8 @@ export class Salas {
     const out: { pos: number; sala: string }[] = [];
     for (const p of this.piezas) {
       if (p.f !== FORMA_LAMPARA || p.pos < 0 || this.apagada(p)) continue;
+      // Parte 5: la lámpara blanca no tiene sebo ni llama: no prende nada.
+      if (p.mat === MAT_COBRE) continue;
       const s = this.salaPorId(p.sala);
       out.push({ pos: p.pos, sala: s ? (SALAS.el[s.t] ?? "la sala") : "la sala" });
     }
@@ -1718,7 +1921,7 @@ export class Salas {
       if (bajo && d.aguaLleva && p.mat === MAT_MADERA) {
         const s = this.salaPorId(p.sala);
         this.perder(p, "agua");
-        this.sim.say(PERDER.anegada(this.conMat(p.f, p.mat), s ? (SALAS.el[s.t] ?? "la sala") : "la sala"));
+        this.sim.say(PERDER.anegada(this.conMat(p.f, p.mat, p.esc), s ? (SALAS.el[s.t] ?? "la sala") : "la sala"));
         continue;
       }
       if (!d.aguaApaga || p.f !== FORMA_LAMPARA || this.apagada(p)) continue;
@@ -1743,7 +1946,7 @@ export class Salas {
     for (const p of this.piezas) if (p.pos >= 0 && p.f !== FORMA_CAMA && (!mejor || comparaPieza(p, mejor) > 0)) mejor = p;
     if (!mejor) return;
     const s = this.salaPorId(mejor.sala);
-    const que = `${this.conMat(mejor.f, mejor.mat)} ${gradoDe(mejor.f, mejor.g)}`;
+    const que = `${this.conMat(mejor.f, mejor.mat, mejor.esc)} ${gradoDe(mejor.f, mejor.g)}`;
     this.perder(mejor, "robo");
     this.sim.say(PERDER.robada(cap(quienes), que, s ? (SALAS.el[s.t] ?? "la sala") : "la sala"));
   }
@@ -1758,7 +1961,7 @@ export class Salas {
       if (s) arcon = this.piezas.find((x) => x.f === Forma.Arcon && x.sala === s.id && x.pos >= 0);
     }
     if (!arcon) return;
-    const que = arcon.suyo === q ? `su ${FORMAS[arcon.f].nombre}` : this.conMat(arcon.f, arcon.mat);
+    const que = arcon.suyo === q ? `su ${FORMAS[arcon.f].nombre}` : this.conMat(arcon.f, arcon.mat, arcon.esc);
     this.perder(arcon, "pelea", p, q);
     this.sim.say(PERDER.rota(this.nombrePid(p), this.nombrePid(q), que));
   }
@@ -1788,7 +1991,7 @@ export class Salas {
       if (p.suyo < 0 || (p.h & H_MEMORIA) || !pe.dead[p.suyo]) continue;
       const muerto = p.suyo;
       const h = this.heredero(muerto);
-      const que = cap(this.conMat(p.f, p.mat));
+      const que = cap(this.conMat(p.f, p.mat, p.esc));
       p.de = muerto;
       p.h |= H_HEREDADA;
       const vi = vistaOf(this.sim);
@@ -1990,11 +2193,11 @@ export class Salas {
     const g = o.n & 7;
     const fd = FORMAS[f];
     if (!fd) return null;
-    const mat = p ? (MATERIALES[p.mat]?.nombre ?? "piedra") : "piedra";
     const autor = o.p >= 0 ? (this.sim.names[o.p] ?? "").split(" ")[0] : "";
     const s = p ? this.salaPorId(p.sala) : undefined;
     const titulo = `${cap(fd.nombre)} ${gradoDe(f, g)} (${GRADOS[g]?.marca ?? ""})`.replace(" ()", "");
-    const texto = `${SALAS.pieza(cap(fd.nombre), mat, gradoDe(f, g), autor)}. ${cap(fd.uso)}${s ? ` en ${SALAS.el[s.t] ?? "la sala"}` : ""}.`;
+    const pieza = p ? this.piezaTxt(f, p.mat, p.esc, gradoDe(f, g), autor) : SALAS.pieza(fd.nombre, "piedra", gradoDe(f, g), autor);
+    const texto = `${cap(pieza)}. ${cap(fd.uso)}${s ? ` en ${SALAS.el[s.t] ?? "la sala"}` : ""}.`;
     return { titulo, texto };
   }
 
@@ -2103,6 +2306,7 @@ export function installSalas(sim: Sim, st: SystemsState, pf: PathFinder): Salas 
     ob.rinconSalaHook = () => sa.lugarRincon();
     // Parte 3: el jergón con su cama de madera se dibuja levantado (obras.ts, `nivel`).
     ob.camaMaderaHook = (i) => sa.camaMaderaEn(i);
+    ob.camaEscHook = (i) => sa.camaEscEn(i);
   }
   // Parte 2: la suciedad baja un paso (barrer sirve): la limpieza de los quehaceres, si están (se instalan después).
   sa.suciedadHook = (tiles) => {

@@ -58,6 +58,13 @@ const J = juego(6, 512, {
   jergon: [(k) => jergon(k, false)],
   jergonChico: [(k) => jergon(k, true)],
   marcoCama: [marcoCama],
+  // Salas, parte 5: la cama torneada (+32): cuatro postes con su bulbo en las esquinas y la cabecera más alta.
+  postesCama: [(k) => {
+    for (const x of [-0.4, 0.4]) for (const z of [-0.26, 0.26]) {
+      k.cil(0.025, 0.035, x < 0 ? 0.42 : 0.3, MADERA_OSC, { x, z, lados: k.alto ? 6 : 4 });
+      k.bola(0.04, MADERA, { x, y: x < 0 ? 0.42 : 0.3, z, det: 0, soloAlto: true });
+    }
+  }],
   enrollado: [enrollado],
   tallado: [tallado],
   hueco: [(k) => k.losa(0.76, 0.76, 0x1c1814, { y: 0.012, ao: false, vari: 0 }), { sombra: false }],
@@ -103,6 +110,7 @@ export function emitirObra(emitir: Emitir, x: number, y: number, Y: number, form
     // Parte 3: sobre su cama de madera, el jergón va levantado.
     const cama = (forma & 16) !== 0 && !ghost;
     if (cama) emitir(I.marcoCama, X, Y, Z + 0.1, g);
+    if (cama && (forma & 32) !== 0) emitir(I.postesCama, X, Y, Z + 0.1, g);
     emitir(ghost ? (chico ? I.jergonChicoF : I.jergonF) : chico ? I.jergonChico : I.jergon, X, Y + (cama ? 0.16 : 0), Z + 0.1, g);
   }
   if (ghost) {

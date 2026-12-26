@@ -319,8 +319,11 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // Salas equipadas, parte 4 (2026-12-26, rama salas-4, "Perder y recordar"): el bloque "salas" pasa a FORMAT 5 (la
     // pieza guarda su historia, de quién la heredó y la lámpara apagada) y la primera mesa y la primera sala digna van a
     // la crónica, así que cambian los bytes de esos bloques a propósito (decisión "Salas equipadas, parte 4").
+    // Salas equipadas, parte 5 (2026-12-26, rama salas-5, "Del Bronce en adelante"): el bloque "salas" pasa a FORMAT 6
+    // (escalones nuevos que una versión anterior no conoce). Estas partidas no saben aún el bronce ni lo demás, así que
+    // la partida es la misma: con FORMAT 5 la huella da los valores de antes; cambia solo ese byte.
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [4215062770, 3160496834, 1614127288];
+const HASHES_DE_HOY = [330722241, 2692421729, 596112395];

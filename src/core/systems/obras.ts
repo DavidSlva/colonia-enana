@@ -1409,6 +1409,8 @@ export class Obras {
   tajoHook: ((tiles: Int32Array) => boolean) | null = null;
   /** Salas equipadas, parte 3 (systems/salas.ts): ¿el jergón de la casilla tiene debajo su cama de madera? (+16 en `nivel`) */
   camaMaderaHook: ((i: number) => boolean) | null = null;
+  /** Salas, parte 5: el escalón de esa cama (2 la torneada: +32 en `nivel`, además del +16). */
+  camaEscHook: ((i: number) => number) | null = null;
   /** Salas equipadas, parte 2: dónde va un rincón de tallado nuevo en el taller cavado con su lámpara (−1: lo de siempre). */
   rinconSalaHook: (() => number) | null = null;
   /** Salas equipadas, parte 2: la tarjeta de la sala equipada que contiene la casilla (la cama de un dormitorio). */
@@ -3711,7 +3713,7 @@ export class Obras {
         const k = o.camas.indexOf(t);
         const f = k < 0 ? 0 : o.tipo === ObraTipo.Jergon ? 1 : k === 2 ? 3 : 2;
         const roll = all || (k >= 0 && o.rollo.length && this.enrollada(o, k)) ? 4 : 0;
-        const madera = f === 1 && this.camaMaderaHook?.(t) ? 16 : 0;
+        const madera = f === 1 && this.camaMaderaHook?.(t) ? (16 + ((this.camaEscHook?.(t) ?? 0) >= 2 ? 32 : 0)) : 0;
         out.push(m.xOf(t), m.yOf(t), f === 0 ? 0 : f + roll + madera, o.estado);
       }
     }
