@@ -48,6 +48,11 @@ export interface Mapa3 {
    * Opcional: sin él, la roca de arriba se dibuja como peñasco, como antes.
    */
   muro?: Uint8Array;
+  /**
+   * Muros, parte 2 (2026-12-26): la pantalla lo sube cada vez que llegan bloques del nivel 0 (los techos de las casas
+   * releen las casas solo entonces). Opcional: sin él, se releen en cada cuadro.
+   */
+  murosVer?: number;
 }
 
 /** Un colono ya interpolado por el motor (posición continua, en casillas). */
@@ -100,6 +105,13 @@ export interface FotoModelos {
   /** 0 de día, 1 de noche (superficie). */
   noche: number;
   detalle: Detalle;
+  /**
+   * Muros, parte 2 (2026-12-26): el punto mirado (en casillas, como el mapa: x, y) y la distancia de la cámara a él
+   * (casillas). Opcional (las pruebas y la galería no lo traen).
+   */
+  camara?: { x: number; y: number; dist: number };
+  /** El colono elegido (id del agente), o null. Opcional. */
+  elegido?: number | null;
 }
 
 /** Una parte de un modelo: una geometría y un material; el motor arma con ellas un InstancedMesh. */

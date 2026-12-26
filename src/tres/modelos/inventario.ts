@@ -378,6 +378,16 @@ MU("punta con el paso de madera", (e, x, y) => { for (let k = -3; k <= 0; k++) e
 MU("casa de 5 × 5 (pared con la puerta en otro lado)", (e, x, y) => {
   for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x; xx <= x + 4; xx++) if ((xx === x || xx === x + 4 || yy === y - 2 || yy === y + 2) && !(xx === x + 2 && yy === y + 2)) e.muro(xx, yy, 4);
 });
+// Muros, parte 2: la casa entera con su puerta (Piedra Viva y Asentamiento) y su techo, que es un modelo aparte (techos.ts).
+// `casaEntera(e, x0, y0, estilo, pu)`: el anillo de 5 × 5 desde (x0, y0) menos la puerta (pu: 0 norte, 1 sur).
+const casaEntera = (e: Escena, x0: number, y0: number, est: number, pu = 1) => {
+  for (let yy = y0; yy <= y0 + 4; yy++) for (let xx = x0; xx <= x0 + 4; xx++) if ((xx === x0 || xx === x0 + 4 || yy === y0 || yy === y0 + 4) && !(xx === x0 + 2 && yy === (pu ? y0 + 4 : y0))) e.muro(xx, yy, 4, est);
+};
+MU("casa de la Piedra Viva: puerta de piedras paradas y cuero", (e, x, y) => casaEntera(e, x - 1, y, 0, 0));
+MU("casa del Asentamiento: barro sobre piedra y puerta de tablas", (e, x, y) => casaEntera(e, x - 1, y, 1, 0));
+MU("casa del Asentamiento: ventana y poste de esquina", (e, x, y) => casaEntera(e, x, y - 2, 1));
+add(TE, "Techo de la casa", "Piedra Viva: pasto a cuatro aguas", "techo", "muro (casa entera)", (e, x, y) => casaEntera(e, x - 3, y - 2, 0));
+add(TE, "Techo de la casa", "Asentamiento: paja a dos aguas", "techo", "muro (casa entera, era 1)", (e, x, y) => casaEntera(e, x - 3, y - 2, 1));
 MU("torre de 2 × 2 (su esquina)", (e, x, y) => { e.muro(x, y, 8); e.muro(x + 1, y, 8); e.muro(x, y + 1, 8); e.muro(x + 1, y + 1, 8); });
 MU("monumento: piedra parada", (e, x, y) => e.muro(x, y, 4));
 const RESTO = ["tiestos", "escoria", "pesas de telar", "tabla de muescas", "huesos", "tumba", "ceniza"];

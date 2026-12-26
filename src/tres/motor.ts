@@ -290,6 +290,8 @@ export class Vista3D {
           if (t.muros) M.muro!.set(t.muros.subarray(o, o + ancho), i);
           else M.muro!.fill(0, i, i + ancho);
         }
+        // Muros, parte 2: los techos releen las casas cuando cambia algo del nivel 0.
+        if (z === 0) M.murosVer = (M.murosVer ?? 0) + 1;
       }
       // La copia de la pantalla se queda; al worker del mallado van los arreglos de la foto.
       const tr: Transferable[] = [t.bloques.buffer, t.tiles.buffer, t.mats.buffer, t.marks.buffer];
@@ -592,9 +594,13 @@ export class Vista3D {
   };
   private readonly candLuces: number[] = [];
 
+  /** Muros, parte 2: el punto mirado y la distancia, para los techos que se abren (un objeto, reusado). */
+  private readonly camModelos = { x: 0, y: 0, dist: 0 };
   private fotoModelos(now: number, noche: number): FotoModelos | null {
     if (!this.ultimaFoto || !this.mapa) return null;
-    return { snap: this.ultimaFoto, tres: this.tres, mapa: this.mapa, corte: this.corte, hasta: this.hasta, colonos: this.listaColonos, animales: this.listaAnimales, ahora: now, noche, detalle: this.Q.detalle };
+    const s = this.controls.s, cm = this.camModelos;
+    cm.x = s.x; cm.y = s.y; cm.dist = s.dist;
+    return { snap: this.ultimaFoto, tres: this.tres, mapa: this.mapa, corte: this.corte, hasta: this.hasta, colonos: this.listaColonos, animales: this.listaAnimales, ahora: now, noche, detalle: this.Q.detalle, camara: cm, elegido: this.elegido };
   }
 
   private dibujarModelos(now: number, noche: number): void {
