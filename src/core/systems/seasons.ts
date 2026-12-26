@@ -23,8 +23,16 @@ import { WINTER_WARN_SUMMER_DAY, WINTER_WARN_AUTUMN_DAY, WINTER_WARN_COVER_PCT, 
 import { stoneAgeOf } from "./stoneage";
 import { climateOf } from "./clima";
 import { runPlace } from "./lugar";
+import { aguaOf } from "./agua";
+import { CARTA_SEQUIA } from "../../content/sequia";
 
 export const SEASONS_PERIOD = TICKS_PER_DAY;
+
+/** Sequías, parte 1: lo que src/core/sequia hace al empezar cada día (antes que todo lo de las estaciones). */
+const sequiaDiaHook = new WeakMap<Sim, () => void>();
+export function ponerSequiaDia(sim: Sim, f: () => void): void {
+  sequiaDiaHook.set(sim, f);
+}
 
 /** Comida por día que se espera de los bancales en una estación (fase 6f, huertos.ts; 0 sin el módulo). */
 function farmFoodPerDay(sim: Sim, season: number): number {
@@ -133,6 +141,28 @@ function cookAdvice(sim: Sim, st: SystemsState): string {
  * pasa el verano entero, carta "Se acerca la sequía" (amenaza: pausa) con la cuenta y qué hacer; si alcanza, una
  * línea en el registro. Como la del invierno: honesta y simple (cada enano come 1 por día; se ignoran caza y cocina).
  */
+/**
+ * Días que alcanza la comida guardada desde hoy, hasta `horizonte`: cada enano come 1 por día y los huertos dan lo de
+ * cada estación (`foodPerDay`, con el cuidado que la colonia da sola). Honesta y simple, como la cuenta del invierno: se
+ * ignoran caza, pesca, cocina y lo que se pudre. La usan la cuenta de la sequía de los lugares secos y la carta de la
+ * sequía (sequías, parte 1); la parte 2 la leerá para saber cuándo apretarse.
+ */
+export function diasDeComida(sim: Sim, horizonte: number): number {
+  const mouths = sim.agents.alive;
+  let left = Math.max(0, Math.floor(sim.stock.food));
+  const farms = new Map<number, number>();
+  let lasts = 0;
+  while (lasts < horizonte) {
+    const season = dateOf(sim.tick + lasts * TICKS_PER_DAY).season;
+    let f = farms.get(season);
+    if (f === undefined) farms.set(season, (f = farmFoodPerDay(sim, season)));
+    left += f - mouths;
+    if (left < 0) break;
+    lasts++;
+  }
+  return lasts;
+}
+
 function droughtWarning(sim: Sim, st: SystemsState): void {
   const mouths = sim.agents.alive;
   const food = Math.max(0, Math.floor(sim.stock.food));
@@ -141,14 +171,8 @@ function droughtWarning(sim: Sim, st: SystemsState): void {
   const farmsSpring = farmFoodPerDay(sim, 0);
   const farmsSummer = farmFoodPerDay(sim, 1);
   // Días que dura la comida: hasta el verano (con los huertos de la primavera) y después con los del verano seco.
-  let left = food;
-  let lasts = 0;
   const horizon = toSummer + DAYS_PER_SEASON;
-  while (lasts < horizon) {
-    left += (lasts < toSummer ? farmsSpring : farmsSummer) - mouths;
-    if (left < 0) break;
-    lasts++;
-  }
+  const lasts = diasDeComida(sim, horizon);
   const through = lasts >= horizon;
   if (through) {
     sim.say(`Se acerca el verano seco: en ${days(toSummer)} la ladera dejará de dar. La comida guardada y los huertos alcanzan para pasarlo.`);
@@ -167,6 +191,32 @@ function droughtWarning(sim: Sim, st: SystemsState): void {
     cause: `Llueve poco aquí (lluvia ${sim.site.rainfall} de 100): en verano la ladera se seca. Comida para ${days(lasts)} con ${mouths} enanos.`,
   });
   sim.say(`Se acerca la sequía: la comida alcanzará para ${days(lasts)}. Un huerto 🌱 junto al agua puede salvar a la colonia.`);
+}
+
+/** Horizonte de la carta de la sequía: más allá se dice "más de". */
+export const SEQUIA_HORIZONTE_DIAS = 2 * DAYS_PER_SEASON * 4;
+
+/**
+ * Sequías, parte 1: la carta de cada primavera seca (la cuenta de `droughtWarning` con los huertos de la sequía). Dice
+ * que no llovió y para cuántos días hay comida; nunca cuánto va a durar. `region`: el nombre de la región ("" sin mundo).
+ */
+export function cartaSequia(sim: Sim, otraVez: boolean, region: string, fuente: string): void {
+  if (sim.agents.alive <= 0) return;
+  const bocas = sim.agents.alive;
+  const comida = Math.max(0, Math.floor(sim.stock.food));
+  const dura = diasDeComida(sim, SEQUIA_HORIZONTE_DIAS);
+  const mas = dura >= SEQUIA_HORIZONTE_DIAS;
+  const rio = aguaOf(sim)?.hayAguaDurable() ?? false;
+  if (sim.cards.some((c) => c.source === fuente)) sim.cards = sim.cards.filter((c) => c.source !== fuente);
+  sim.addCard({
+    source: fuente,
+    title: CARTA_SEQUIA.titulo(otraVez),
+    text: CARTA_SEQUIA.texto({ otraVez, comida, bocas, dura, mas, rio, seco: sim.site.rainfall < 25 }),
+    options: [],
+    gravity: dura < 3 * DAYS_PER_SEASON ? "amenaza" : "mala",
+    cause: CARTA_SEQUIA.causa(region, dura, mas, bocas),
+  });
+  sim.say(CARTA_SEQUIA.barra(dura, mas));
 }
 
 /**
@@ -201,16 +251,19 @@ function winterLine(clim: ReturnType<typeof climateOf>): string {
 }
 
 export function runSeasons(sim: Sim, st: SystemsState): void {
+  // Sequías, parte 1 (src/core/sequia): empieza, sigue o termina al empezar el día, antes de que la ladera rebrote.
+  sequiaDiaHook.get(sim)?.();
   wildRegrow(sim);
   runPlace(sim, st);
   const d = dateOf(sim.tick);
   if (sim.agents.alive === 0) return;
   const clim = climateOf(sim);
-  if (d.season === 0 && d.day === 1 && sim.tick > 0) sim.say("Llegó la primavera: los hongos silvestres vuelven a brotar en la ladera.");
+  if (d.season === 0 && d.day === 1 && sim.tick > 0 && !clim.sequia) sim.say("Llegó la primavera: los hongos silvestres vuelven a brotar en la ladera.");
   // Fase 4: el clima del lugar avisa lo suyo (otoño helado en la tundra, sequía en el desierto).
   if (d.season === 2 && d.day === 1 && clim.cold[2]) sim.say("Llegó el otoño y aquí ya hiela: la ladera no da más hasta la primavera.");
   if (d.season === 1 && d.day === 1 && clim.forageYield[1] <= 0) sim.say("Llegó el verano seco: la ladera no da nada hasta que vuelvan las lluvias.");
-  if (d.season === 0 && d.day === DROUGHT_WARN_SPRING_DAY && clim.drought) droughtWarning(sim, st);
+  // En un año de sequía la carta de la sequía ya dio la cuenta (con los huertos de la sequía).
+  if (d.season === 0 && d.day === DROUGHT_WARN_SPRING_DAY && clim.drought && !clim.sequia) droughtWarning(sim, st);
   const summer = d.season === 1 && d.day === WINTER_WARN_SUMMER_DAY;
   const autumn = d.season === 2 && d.day === WINTER_WARN_AUTUMN_DAY;
   const winter = d.season === 3 && d.day === 1;

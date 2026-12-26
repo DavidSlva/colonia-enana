@@ -34,7 +34,7 @@ export const HILOS_POR_CAPITULO = 3;
 /** Peso mínimo de un hilo menor (un par de hechos notables). */
 const PESO_MENOR = 60;
 
-export type HiloK = "bestia" | "persona" | "hambre" | "clan" | "desgracia" | "sociedad" | "caos";
+export type HiloK = "bestia" | "persona" | "hambre" | "clan" | "desgracia" | "sociedad" | "caos" | "sequia";
 
 export interface ContextoHilos {
   /** Hambrunas: desde, hasta (Infinity si sigue) y su clave. */
@@ -43,6 +43,11 @@ export interface ContextoHilos {
   bestias: string[];
   /** Clanes que salen en el registro (llegadas, visitas, partidas). */
   clanes: string[];
+  /**
+   * Sequías (src/core/sequia, parte 1): desde, hasta (Infinity si sigue) y su clave "sequia:<tick de inicio>". El hambre
+   * que cae dentro de una sequía va en su hilo: la sequía es UN hilo, no hechos sueltos. Opcional: contextos armados a mano.
+   */
+  sequias?: { t0: number; t1: number; key: string }[];
 }
 
 export interface Hilo {
@@ -82,6 +87,7 @@ export function contextoDe(st: HechoStore): ContextoHilos {
   const hambres: ContextoHilos["hambres"] = [];
   const bestias = new Set<string>();
   const clanes = new Set<string>();
+  const sequias: { t0: number; t1: number; key: string }[] = [];
   let open = -1;
   for (let r = 0; r < st.len; r++) {
     const k = st.k[r];
@@ -97,6 +103,11 @@ export function contextoDe(st: HechoStore): ContextoHilos {
       if (s && esNombrePropio(s)) bestias.add(s);
     } else if (k === HechoTipo.Otro) {
       const s = st.getStr(st.s[r]) ?? "";
+      if (s === "sequia:empieza" && st.n[r] !== NONE) sequias.push({ t0: st.n[r], t1: Infinity, key: `sequia:${st.n[r]}` });
+      else if (s === "sequia:fin" && st.n[r] !== NONE) {
+        const q = sequias.find((x) => x.t0 === st.n[r]);
+        if (q) q.t1 = st.t[r];
+      }
       if (s.startsWith("bestia:")) {
         const m = NOMBRE_BESTIA.exec(st.getStr(st.x[r]) ?? "");
         if (m && esNombrePropio(m[1])) bestias.add(m[1]);
@@ -105,7 +116,7 @@ export function contextoDe(st: HechoStore): ContextoHilos {
   }
   if (open >= 0) hambres.push({ t0: open, t1: Infinity, key: `hambre:${open}` });
   // Los nombres largos primero (que "Gojok la Vieja" no se tome por "Gojok").
-  return { hambres, bestias: [...bestias].sort((a, b) => b.length - a.length || (a < b ? -1 : 1)), clanes: [...clanes].sort((a, b) => b.length - a.length || (a < b ? -1 : 1)) };
+  return { hambres, sequias, bestias: [...bestias].sort((a, b) => b.length - a.length || (a < b ? -1 : 1)), clanes: [...clanes].sort((a, b) => b.length - a.length || (a < b ? -1 : 1)) };
 }
 
 /** "Un garrón", "las fieras" no son nombres; "Gojok" sí. */
@@ -144,6 +155,12 @@ function hambreEn(cx: ContextoHilos, t: number): string | null {
   return null;
 }
 
+/** La sequía en curso en el tick t (su clave), o null. */
+function sequiaEn(cx: ContextoHilos, t: number): string | null {
+  for (const q of cx.sequias ?? []) if (t >= q.t0 && t <= q.t1) return q.key;
+  return null;
+}
+
 /** El golpe con nombre (bestia) que antecede a una muerte por heridas de p, o null. */
 function golpeDe(st: HechoStore, cx: ContextoHilos, r: number, p: number): string | null {
   for (let q = r - 1; q >= 0 && st.t[r] - st.t[q] <= ATA_HERIDA; q--) {
@@ -170,12 +187,16 @@ export function clavesDe(st: HechoStore, cx: ContextoHilos, r: number): string[]
   const t = st.t[r];
   switch (k) {
     case HechoTipo.Hambre: {
+      const q = sequiaEn(cx, t);
+      if (q) out.push(q);
       const h = hambreEn(cx, t);
       if (h) out.push(h);
       break;
     }
     case HechoTipo.Muerte: {
       if (st.n[r] === CAUSA_HAMBRE) {
+        const q = sequiaEn(cx, t);
+        if (q) out.push(q);
         const h = hambreEn(cx, t);
         if (h) out.push(h);
       } else if (st.n[r] === CAUSA_HERIDAS && a >= 0) {
@@ -207,6 +228,8 @@ export function clavesDe(st: HechoStore, cx: ContextoHilos, r: number): string[]
       // Los sucesos que abren y cierran (caos/sorpresas.ts): s = "caos:<familia>[:cierra]", n = tick de apertura.
       const sorpresa = /^caos:(suda|gran|caravana|pieza)(?::|$)/.exec(s);
       if (sorpresa && st.n[r] !== NONE) out.push(`caos:${sorpresa[1]}:${st.n[r]}`);
+      // La sequía (sequia/index.ts): s = "sequia:<qué>", n = tick de inicio. Las partes 2 a 4 suman sus hechos así.
+      if (s.startsWith("sequia:") && st.n[r] !== NONE) out.push(`sequia:${st.n[r]}`);
       if (s.startsWith("bestia:")) {
         const n = bestiaEn(cx, x);
         if (n) out.push(`bestia:${n}`);
@@ -303,7 +326,7 @@ export function hilosDelCapitulo(
       // Una persona es hilo solo si muere en el capítulo (por algo que no es el hambre: esa la cuenta su hambruna);
       // tres cosas sueltas de alguien no hacen una historia. Lo demás, con dos hechos.
       if (k === "persona" && !muertoEn(key, rows)) continue;
-      if (k !== "persona" && k !== "caos" && rows.length < 2) continue;
+      if (k !== "persona" && k !== "caos" && k !== "sequia" && rows.length < 2) continue;
       // Lo mismo muchas veces (cien llegadas, cien tratos) pesa poco más que dos: pesa la variedad y la sangre.
       let w = 0;
       const veces = new Map<string, number>();
@@ -352,11 +375,13 @@ export function hilosDelCapitulo(
       quien = nombre(p);
     } else if (k === "hambre") quien = "el hambre";
     else if (k === "sociedad") quien = "la colonia";
+    else if (k === "sequia") quien = "la sequía";
     const cerrado =
       (k === "persona" && muertoEn(best, rows)) ||
       (k === "hambre" && rows.some((r) => st.k[r] === HechoTipo.Hambre && st.n[r] > 0)) ||
       (k === "bestia" && rows.some((r) => /^bestia:(muere|restos|caza)/.test(st.getStr(st.s[r]) ?? ""))) ||
-      (k === "caos" && rows.some((r) => (st.getStr(st.s[r]) ?? "").endsWith(":cierra")));
+      (k === "caos" && rows.some((r) => (st.getStr(st.s[r]) ?? "").endsWith(":cierra"))) ||
+      (k === "sequia" && rows.some((r) => st.getStr(st.s[r]) === "sequia:fin"));
     out.push({ key: best, k, quien, p, rows, antes: antesN, despues, peso: bw, cerrado });
   }
   return out;

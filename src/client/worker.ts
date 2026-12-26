@@ -334,6 +334,7 @@ function snapshot(): void {
   };
   // Fase 6e: objetos que muestran un saber (la tabla de muescas) y el momento de primera vez, si cambió.
   // Fase 6d: las señales de los sucesos raros del nivel visible (marca en el mapa antes del daño).
+  if (sequiaOf(sim)?.llueve()) snap.lluvia = true; // sequías, parte 1: la lluvia que la termina se ve
   const rz = rarezasOf(sim)?.marcas(z);
   if (rz) snap.rarezas = rz;
   const vi = vistaOf(sim);
@@ -987,6 +988,10 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim || typeof msg.goal !== "string" || !goalsView(sim).some((g) => g.id === msg.goal)) break;
       sim.apply({ type: "discard_goal", goal: msg.goal });
       afterCommand();
+      break;
+    case "demo_sequia":
+      if (sim) sim.say(demoSequia(sim, typeof msg.dias === "number" ? msg.dias : undefined, msg.lluvia === true));
+      dirty = true;
       break;
     case "demo_caida":
       if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
@@ -2548,3 +2553,5 @@ import { demoEdades } from "./edades-demo";
 // --- Fase 11, tramo 11j: la foto y la tarjeta de las eras 7 a 9 (src/client/industria-vista.ts) y `?demo=industria` ---
 import { industriaFoto, industriaTarjeta, industriaOlvidar } from "./industria-vista";
 import { demoIndustria } from "./industria-demo";
+import { sequiaOf } from "../core/sequia";
+import { demoSequia } from "./sequia-demo";

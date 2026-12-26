@@ -179,6 +179,8 @@ export type ToSim =
   | { type: "caida_mundo"; seed: number; caidas: unknown[] }
   /** `?demo=caida`: tumba la colonia de verdad (src/client/caida-demo.ts). */
   | { type: "demo_caida"; caso?: string }
+  /** Sequías, parte 1, `?demo=sequia`: una sequía ya de `dias` días (o "lluvia": que llueva ahora). */
+  | { type: "demo_sequia"; dias?: number; lluvia?: boolean }
   /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
   | { type: "demo_enfermeria"; caso?: string }
   /** Fase 10, tramo 10a, solo con `?demo=metal` (src/client/metal-demo.ts). */
@@ -721,6 +723,8 @@ export interface Snapshot {
   goalsDone?: { id: string; titulo: string; clase: "encargo" | "hito" }[];
   /** Casillas con recolección automática pendiente en el nivel visible (x, y alternados). Sin marca en el mapa. */
   forage?: Int16Array;
+  /** Sequías, parte 1: llueve la lluvia que terminó una sequía (la pantalla la dibuja mientras venga). */
+  lluvia?: boolean;
   /** Animales del nivel visible (FAUNA_STRIDE valores por animal, ver F_* y FA_*). */
   fauna?: Int16Array;
   /**

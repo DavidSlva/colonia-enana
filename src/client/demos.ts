@@ -174,6 +174,11 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       w.demoSociedad = () => send({ type: "demo_sociedad" });
       break;
     // La colonia que cae: demoCaida() tumba la colonia (fuego, heridas y hambre) para ver la pantalla de la caída.
+    // Sequías, parte 1: demoSequia(dias = 3) empieza una sequía que dura esos días (la carta, los bancales al 10 % y la
+    // lluvia que se ve al terminar); demoSequia("lluvia") la termina ya.
+    case "sequia":
+      w.demoSequia = (d?: number | string) => send(d === "lluvia" ? { type: "demo_sequia", lluvia: true } : { type: "demo_sequia", dias: typeof d === "number" ? d : 3 });
+      break;
     case "caida":
       w.demoCaida = (caso?: string) => send({ type: "demo_caida", caso });
       break;

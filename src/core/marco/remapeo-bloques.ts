@@ -31,6 +31,8 @@ export const SIN_CASILLAS: readonly string[] = [
   // Zona de cantera (zonas/cantera.ts): [agente, piedras, trabajo, montón] de lo que llevan en las manos y el aviso; la
   // casilla del trabajo vive en el tablero (estado vivo) y las de la cantera en el bloque "cava".
   "zona-cantera",
+  // Sequías, parte 1 (src/core/sequia): ticks, años y una región del mundo; ninguna casilla.
+  "sequia",
 ];
 
 /** Los sucesos raros de las eras (edades/rarezas.ts y industria/rarezas.ts, el mismo estado): la casilla del hecho. */

@@ -16,7 +16,32 @@ import type { Sim } from "../sim";
 import { climateOf } from "./clima";
 import { aguaOf } from "./agua";
 import { waterNear } from "./farms";
-import { COLD_MAX_Z, HELADA_SOMERA_PCT } from "./tuning";
+import { COLD_MAX_Z, HELADA_SOMERA_PCT, TOPE_SEQUIA_PCT, TOPE_SEQUIA_RIO_PCT, TOPE_SEQUIA_RIO_SECO_PCT } from "./tuning";
+
+/** Tope del tick en curso por bancal (mismo tick, mismo agua: la caché no depende de cuándo se guardó la partida). */
+const topeCache = new WeakMap<readonly number[], { t: number; v: number }>();
+
+/**
+ * Sequías, parte 1 (src/core/sequia): el agua más alta (%) que puede tener un bancal con estas casillas. Sin sequía, 100
+ * (nada cambia). En una sequía, TOPE_SEQUIA_PCT; si a la mitad de sus casillas les llega un río o un acuífero
+ * (agua.ts `fuenteDurable`), TOPE_SEQUIA_RIO_PCT (TOPE_SEQUIA_RIO_SECO_PCT en un lugar seco). Arriba y abajo.
+ */
+export function topeSequia(sim: Sim, tiles: readonly number[]): number {
+  if (!climateOf(sim).sequia) return 100;
+  const c = topeCache.get(tiles);
+  if (c && c.t === sim.tick) return c.v;
+  const aq = aguaOf(sim);
+  const half = Math.ceil(tiles.length / 2);
+  let n = 0;
+  if (aq)
+    for (const t of tiles) {
+      if (aq.fuenteDurable(t)) n++;
+      if (n >= half) break;
+    }
+  const v = aq && n >= half ? (sim.site.rainfall < 25 ? TOPE_SEQUIA_RIO_SECO_PCT : TOPE_SEQUIA_RIO_PCT) : TOPE_SEQUIA_PCT;
+  topeCache.set(tiles, { t: sim.tick, v });
+  return v;
+}
 
 /**
  * El nivel donde plantar para que la helada no lo alcance: en una tierra de helada larga (❄ 3), el primero debajo de
@@ -48,6 +73,7 @@ export function pctHuerto(sim: Sim, i: number, season: number, agua?: boolean): 
   const clim = climateOf(sim);
   const water = agua ?? aguaCerca(sim, i);
   let pct = water ? 100 : Math.max(75, sim.saber?.unlocked("huerto_riego") ? clim.dryFarmPct + Math.floor((100 - clim.dryFarmPct) / 2) : clim.dryFarmPct);
+  if (clim.sequia) pct = Math.min(pct, topeSequia(sim, [i])); // sequías, parte 1: casi no crece
   const z = Math.floor(i / (m.w * m.h));
   if (z === 0) {
     pct = Math.min(pct, 50);

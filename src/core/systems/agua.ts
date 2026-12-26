@@ -258,6 +258,13 @@ interface SavedBlock {
   /** VIS6-11: la tanda más grande pescada y el año del último hecho del pez más grande (opcionales: bloques viejos). */
   pezMax?: number;
   pezAnio?: number;
+  /**
+   * Sequías, parte 1 (arreglo de guardar y seguir): [cuenca, bebedores de ayer] de las cuencas bajas o secas de las que
+   * alguien bebe, lo único de `drinkers` que se lee de un día para otro (la ronda del agua de sociedad/, el aviso de
+   * `dryCheck`). Sin eso, al cargar quedaban en 0 y la ronda se decidía distinto. Solo si hay alguna: sin cuencas bajas
+   * con bebedores el bloque es el de antes.
+   */
+  dk?: [number, number][];
 }
 
 /** Sed de la colonia para Pendientes (Agua.thirstView). */
@@ -603,6 +610,7 @@ export class Agua {
       this.warned[b] = o.warned[b] ? 1 : 0;
       this.lastLoss[b] = o.lastLoss[b] | 0;
     }
+    for (const [b, d] of o.dk ?? []) if (b >= 0 && b < this.n) this.drinkers[b] = Math.max(0, d | 0);
   }
 
   /** El agua cambió: cada cuenca nueva hereda de las viejas cuya casilla representante cayó en ella. */
@@ -729,6 +737,53 @@ export class Agua {
       via = f[1] === 2 ? "pozo" : "acequia";
     }
     return { via, cuenca: b, pct: Math.max(1, Math.min(100, Math.floor((this.level[b] * 100) / Math.max(1, this.cap[b])))), nombre: this.nameOf(b) };
+  }
+
+  /**
+   * Sequías, parte 1: ¿a la casilla i le llega agua que no se acaba (un río o un acuífero con agua a FARM_WATER_RADIUS
+   * casillas en su nivel, o una acequia o un pozo que sacan de uno)? Con eso la sequía aprieta menos a sus bancales.
+   */
+  fuenteDurable(i: number): boolean {
+    this.ensure();
+    const m = this.sim.map;
+    const plane = m.w * m.h;
+    const z = Math.floor(i / plane);
+    const x = i % m.w;
+    const y = Math.floor((i % plane) / m.w);
+    const R = FARM_WATER_RADIUS;
+    const durable = (b: number) => b >= 0 && b < this.n && this.dry[b] === 0 && (this.kind[b] === BasinKind.Rio || this.kind[b] === BasinKind.Acuifero);
+    for (let yy = Math.max(0, y - R); yy <= Math.min(m.h - 1, y + R); yy++) {
+      const row = z * plane + yy * m.w;
+      for (let xx = Math.max(0, x - R); xx <= Math.min(m.w - 1, x + R); xx++) {
+        const j = row + xx;
+        if (m.tiles[j] === Tile.Water && durable(this.basinOf[j] - 1)) return true;
+      }
+    }
+    const f = this.obras.farmSource(i);
+    return !!f && durable(f[0]);
+  }
+
+  /** Sequías, parte 1: ¿hay en el mapa un río o un acuífero con agua? (la carta de la sequía lo dice) */
+  hayAguaDurable(): boolean {
+    this.ensure();
+    for (let b = 0; b < this.n; b++) if (this.dry[b] === 0 && (this.kind[b] === BasinKind.Rio || this.kind[b] === BasinKind.Acuifero)) return true;
+    return false;
+  }
+
+  /**
+   * Sequías, parte 1: la lluvia que la termina. Cada charca recibe `pct` % de lo que le cabe (y vuelve a tener agua si
+   * pasa de WET_AGAIN_PCT); el río vuelve a su caudal en la pasada del día. Sin azar, en orden de cuenca.
+   */
+  aguacero(pct: number): void {
+    this.ensure();
+    let changed = false;
+    for (let b = 0; b < this.n; b++) {
+      if (this.kind[b] !== BasinKind.Charca) continue;
+      const before = this.level[b];
+      this.level[b] = clampInt(before + Math.floor((this.cap[b] * pct) / 100), 0, this.cap[b]);
+      changed = this.dryCheck(b, before) || changed;
+    }
+    if (changed) this.version++;
   }
 
   /** CONTRATO 6f: ¿la casilla i tiene limo de la crecida (un huerto ahí da la mitad más)? */
@@ -908,7 +963,10 @@ export class Agua {
     // 4. El balance de cada cuenca.
     const irrigate = clim.dryFarmPct < 100;
     this.countFarms(irrigate);
-    const dryClimate = clim.drought;
+    // Sequías, parte 1 (src/core/sequia): en un año de sequía el verano es seco en todas partes y el río corre bajo
+    // todo el año (`RIVER_DROUGHT_PCT`); la lluvia no llega (`lluviaDia`). El acuífero no baja.
+    const sequia = clim.sequia === true;
+    const dryClimate = clim.drought || sequia;
     const cold = frozen === 1;
     const t = site.temperature;
     let evap = t >= 22 ? EVAP_HOT : t >= 16 ? EVAP_WARM : t > 0 ? EVAP_MILD : EVAP_COLD;
@@ -923,7 +981,7 @@ export class Agua {
       const cap = this.cap[b];
       if (k === BasinKind.Rio || k === BasinKind.Acuifero) {
         // Fuentes que no se agotan con el uso: el río baja de caudal en el verano seco, pero no se seca.
-        this.level[b] = k === BasinKind.Rio && season === 1 && dryClimate ? Math.floor((cap * RIVER_DROUGHT_PCT) / 100) : cap;
+        this.level[b] = k === BasinKind.Rio && ((season === 1 && dryClimate) || sequia) ? Math.floor((cap * RIVER_DROUGHT_PCT) / 100) : cap;
       } else {
         const tilesB = this.tiles[b];
         let delta = 0;
@@ -969,6 +1027,7 @@ export class Agua {
     const sim = this.sim;
     const season = dateOf(sim.tick).season;
     const clim = climateOf(sim);
+    if (clim.sequia) return 0; // Sequías, parte 1: no llueve.
     const rainK = (clim.drought ? RAIN_K_DRY : RAIN_K)[season] ?? 0;
     let rain = Math.floor((sim.site.rainfall * rainK) / 10);
     if (clim.cold[season]) rain >>= 1;
@@ -1074,6 +1133,7 @@ export class Agua {
   /** Por qué baja la cuenca b, en una frase. */
   private dryCause(b: number): string {
     const s = this.sim.site;
+    if (this.kind[b] === BasinKind.Charca && climateOf(this.sim).sequia) return "Hay sequía: no llueve y el calor la evapora.";
     if (this.kind[b] === BasinKind.Charca) return `Llueve poco aquí (lluvia ${s.rainfall} de 100) y el calor la evapora${this.sim.site.rainfall < 25 ? ", sobre todo en el verano seco" : ""}.`;
     return "Se saca más agua de la que rezuma la roca.";
   }
@@ -1516,7 +1576,16 @@ export class Agua {
       juice: this.juice,
       half: Array.from(this.half.subarray(0, nA)).flatMap((v, a) => (v ? [a] : [])),
       ...(this.pezMax > 0 ? { pezMax: this.pezMax, pezAnio: this.pezAnio } : {}),
+      ...this.bebedoresBajos(),
     };
+  }
+
+  /** Los bebedores de las cuencas bajas o secas (campo `dk`), o nada. */
+  private bebedoresBajos(): { dk?: [number, number][] } {
+    const dk: [number, number][] = [];
+    for (let b = 0; b < this.n && b < this.drinkers.length; b++)
+      if (this.drinkers[b] > 0 && this.cap[b] > 0 && (this.dry[b] || this.level[b] * 100 < this.cap[b] * LOW_PCT)) dk.push([b, this.drinkers[b]]);
+    return dk.length ? { dk } : {};
   }
 
   serialize(): ArrayBuffer {
@@ -1577,6 +1646,7 @@ export function parseAguaBlob(buf: ArrayBuffer): SavedBlock {
     juice: typeof o.juice === "number" ? o.juice : 0,
     half: arr(o.half),
     ...(typeof o.pezMax === "number" && o.pezMax > 0 ? { pezMax: o.pezMax, pezAnio: typeof o.pezAnio === "number" ? o.pezAnio : -1 } : {}),
+    ...(Array.isArray(o.dk) && o.dk.length ? { dk: (o.dk as [number, number][]).filter((p) => Array.isArray(p) && p.length === 2) } : {}),
   } as SavedBlock;
 }
 

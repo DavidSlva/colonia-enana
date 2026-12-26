@@ -200,6 +200,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       if (paneles.m) P().refrescarLente(m.industria, send, ponerLente, trazarBarrio);
     } else if (industriaUltima) m.industria = industriaUltima;
     pcUi.m?.foto(m); // Vista 3D, tramo 3: lo de PC (la línea del ratón lee la foto)
+    lluviaFoto(m); // sequías, parte 1: la lluvia que termina una sequía
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
     onGuerraFoto(m); // fase 9, tramo 9f: el aviso del choque y el panel ⚔
@@ -4529,6 +4530,13 @@ function zonasInstalar(m: typeof import("./client/zonas-ui")): typeof import("./
 /** Cada foto: si trae zonas (o es la demo), carga la parte para dibujar sus postes; si ya está, se la pasa. */
 /** Z1: el worker manda `zonas` solo cuando cambian; cada foto lleva la última para que la parte cargada tarde la vea. */
 let zonasUltima: Snapshot["zonas"];
+/** Sequías, parte 1: la lluvia que termina una sequía, dibujada encima de la vista (con import(): casi nunca hace falta). */
+let lluviaUi: Promise<typeof import("./client/lluvia-ui")> | null = null;
+function lluviaFoto(m: Snapshot): void {
+  if (!m.lluvia && !lluviaUi) return;
+  void (lluviaUi ??= import("./client/lluvia-ui")).then((u) => u.lluvia(!!m.lluvia));
+}
+
 function zonasFoto(m: Snapshot): void {
   if (m.zonas) zonasUltima = m.zonas;
   else if (zonasUltima) m.zonas = zonasUltima;
