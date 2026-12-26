@@ -120,10 +120,11 @@ export interface ParteModelo {
  * Emite una instancia de la parte `parte` (índice en `partes()`). Posición en coordenadas del mundo (ver ejes),
  * giro en radianes alrededor de Y, escala (número o [sx, sy, sz]), color sRGB 0xRRGGBB opcional e `id` opcional
  * (lo que devuelve la selección; para colonos, el id del agente). `inclina` (opcional) gira alrededor de X local
- * antes del giro (acostado = -π/2).
+ * antes del giro (acostado = -π/2). `ladea` (opcional, Peleas parte 5, 2026-12-26) gira alrededor de Z local antes de
+ * `inclina` (de costado = ±π/2; el orden es el del Euler "YXZ" del motor); sin él, 0.
  */
 export type Emitir = (parte: number, X: number, Y: number, Z: number, giro?: number, escala?: number | readonly [number, number, number],
-  color?: number, id?: number, inclina?: number) => void;
+  color?: number, id?: number, inclina?: number, ladea?: number) => void;
 
 export interface Modelo3D {
   /** Nombre corto y único ("colono", "hoguera", "obj:13", "marca:construir"…), para medir y depurar. */

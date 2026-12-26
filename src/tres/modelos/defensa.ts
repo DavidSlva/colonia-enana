@@ -21,6 +21,7 @@ import type { Forja } from "./geo";
 import { mezcla } from "./geo";
 import { peleaDe, type PeleaFrame } from "./pelea";
 import { grandeConCuerpo, grandeEnMapa } from "./criaturas";
+import { asaltoDe, puertaCaida, type AsaltoFrame } from "./asalto";
 
 const PI = Math.PI;
 const MADERA = 0x8a5a2b, MADERA_OSC = 0x5e3d1c, PIEDRA = 0x8d8a84, PIEDRA_CLARA = 0xb3b0a8, ROJO = 0xb3342a, HUESO = 0xefe4c8;
@@ -99,13 +100,17 @@ const fogata = (k: Forja) => {
 };
 const llama = (k: Forja) => k.cono(0.1, 0.28, 0xff8a30, { ao: false, vari: 0 });
 const enemigo = (k: Forja) => {
+  enemigoSin(k);
+  k.cil(0.015, 0.015, 1.1, MADERA_OSC, { y: 0.0, x: 0.2 }); // la lanza
+  k.cono(0.035, 0.12, 0x9aa0a8, { y: 1.1, x: 0.2, ao: false });
+};
+/** Peleas, parte 4: el que huyó y soltó la lanza. */
+const enemigoSin = (k: Forja) => {
   k.cil(0.16, 0.2, 0.42, 0xffffff, { y: 0.14 }); // el cuerpo del color del clan
   k.cil(0.06, 0.07, 0.16, 0x4a3a2a, { y: 0, x: -0.07 });
   k.cil(0.06, 0.07, 0.16, 0x4a3a2a, { y: 0, x: 0.07 });
   k.bola(0.14, 0xd8a880, { y: 0.66, det: 1 });
   k.bola(0.1, 0x6a4a2a, { y: 0.58, z: 0.08, s: [1, 1.2, 0.6], det: 0 }); // la barba
-  k.cil(0.015, 0.015, 1.1, MADERA_OSC, { y: 0.0, x: 0.2 }); // la lanza
-  k.cono(0.035, 0.12, 0x9aa0a8, { y: 1.1, x: 0.2, ao: false });
 };
 const cresta = (k: Forja) => k.caja(0.04, 0.12, 0.26, ROJO, { y: 0.78, ao: false });
 const bestia = (k: Forja) => {
@@ -144,6 +149,7 @@ const J = juego(9, 256, {
   escudo: [escudo, { colorPorInstancia: true }], casco: [casco],
   manta: [manta, { sombra: false }], marca: [marca, { mat: "brillo", sombra: false }],
   cautivo: [cautivo, { colorPorInstancia: true, max: 32 }],
+  enemigoSin: [enemigoSin, { colorPorInstancia: true, max: 64 }],
 });
 const I = J.I;
 export const PARTES_DEFENSA = J.nombres;
@@ -163,13 +169,21 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
   const hecho = a === 2;
   switch (tipo) {
     case T_PUERTA: {
+      // Peleas, parte 4: en el lance del asalto, el aguante baja golpe a golpe, tiembla con cada uno y cae con el último.
+      const pv = asaltoF?.puerta && asaltoF.puerta.x === x && asaltoF.puerta.y === y ? asaltoF.puerta : null;
+      const tiembla = pv ? Math.sin(t * 60) * 0.03 * pv.golpe : 0;
       if (a === 3) {
-        emitir(I.barricada, X, Y, Z, g);
+        const k = pv ? pv.cae : 0;
+        emitir(I.barricada, X + tiembla, Y, Z, g, k > 0 ? [1 + 0.5 * k, 1 - 0.75 * k, 1 + 0.5 * k] : 1);
         break;
       }
-      const golpe = hecho ? Math.max(0, 1 - c / 100) : 0;
-      emitir(hecho ? I.puerta : I.puertaF, X, Y, Z, 0, 1, undefined, undefined, -golpe * 0.25);
-      if (hecho && b) emitir(I.tranca, X, Y, Z, 0);
+      const hp = pv ? pv.hp : c;
+      const lado = pv ? pv.lado : (puertaCaida.get(x + 4096 * y) ?? 1);
+      const rota = hecho && (pv ? pv.cae >= 1 : c <= 0);
+      const golpe = hecho ? Math.max(0, 1 - hp / 100) * 0.25 + (pv ? pv.golpe * 0.12 + pv.cae * 1.32 : 0) : 0;
+      // Rota, queda tendida hacia adentro (del lado contrario al que le pegaron).
+      emitir(hecho ? I.puerta : I.puertaF, X + tiembla, Y, Z, 0, 1, undefined, undefined, -lado * (rota ? 1.55 : golpe));
+      if (hecho && b && !rota && !(pv && pv.cae > 0)) emitir(I.tranca, X + tiembla, Y, Z, 0);
       break;
     }
     case T_VIGIA:
@@ -179,7 +193,11 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
       break;
     case T_ZANJA:
       emitir(hecho ? I.zanja : I.zanjaF, X, Y, Z, g);
-      if (hecho && b) emitir(I.estacas, X, Y, Z, g);
+      {
+        // Peleas, parte 4: al saltar, las estacas suben mientras cede la tapa.
+        const ab = asaltoF?.zanjas.get(x + 4096 * y);
+        if (hecho && (b || ab !== undefined)) emitir(I.estacas, X, Y, Z, g, ab !== undefined ? [1, Math.max(0.05, ab), 1] : 1);
+      }
       break;
     case T_HUMO:
       emitir(hecho ? I.ramas : I.ramasF, X, Y, Z, g);
@@ -212,14 +230,17 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
       if (pelea?.sinFigura.has(n)) break; // Peleas, parte 1: pelea con el cuerpo del enano (colono.ts)
       // Peleas, parte 2: la Grande pelea con su cuerpo (criaturas.ts); fuera del choque, la acampada también.
       if (bestiaE && (conCuerpo(f, pelea, -1 - n) || (!pelea?.grande && grandeEnMapa(f)))) break;
-      const dx = enemigoDx(x, y, c), dz = enemigoDz(x, y, c);
-      const giro = ruidoCasilla(n, 7, 35) * 2 * PI;
-      const ac = pelea?.actores.get(-1 - n);
-      if (ac) figuraEnPelea(emitir, ac, X + dx, Y, Z + dz, bestiaE, a, b !== 0);
-      else if (bestiaE) emitir(I.bestia, X + dx, Y, Z + dz, giro);
+      // Peleas, parte 4: dónde se ve (sigue su casilla sin saltos), su rumbo y si soltó la lanza al huir.
+      const ev = asaltoF?.ellos.get(n);
+      const ex = ev ? ev.X : X + enemigoDx(x, y, c), ez = ev ? ev.Z : Z + enemigoDz(x, y, c);
+      const giro = ev ? ev.yaw : ruidoCasilla(n, 7, 35) * 2 * PI;
+      const ac = pelea?.actores.get(-1 - n) ?? asaltoF?.actores.get(-1 - n);
+      if (ac) figuraEnPelea(emitir, ac, ex, Y, ez, bestiaE, a, b !== 0, ev?.sinArma);
+      else if (bestiaE) emitir(I.bestia, ex, Y, ez, ev ? giro - PI / 2 : giro);
       else {
-        emitir(I.enemigo, X + dx, Y + Math.abs(Math.sin(t * 3 + n)) * 0.03, Z + dz, giro, 1, CLAN[a & 7]);
-        if (b) emitir(I.cresta, X + dx, Y, Z + dz, giro);
+        const anda = ev && ev.mov > 0.01;
+        emitir(ev?.sinArma ? I.enemigoSin : I.enemigo, ex, Y + Math.abs(Math.sin(t * (anda ? 9 : 3) + n)) * (anda ? 0.05 : 0.03), ez, giro, 1, CLAN[a & 7]);
+        if (b) emitir(I.cresta, ex, Y, ez, giro);
       }
       break;
     }
@@ -256,11 +277,29 @@ export const defensa: Modelo3D = {
     // Peleas, parte 1: los que caen en este lance sin cuerpo de enano (la figura de hoy cae donde estaba; también en el
     // último lance, cuando la hueste ya se fue de la capa).
     const pf = peleaDe(f);
+    // Peleas, parte 4: el asalto (la puerta, las trampas, los que huyen; y la demo, con su capa).
+    const af = asaltoDe(f);
     for (const fg of pf.figuras) {
       const ac = pf.actores.get(fg.clave);
       if (ac && !(fg.bestia && conCuerpo(f, pf, fg.clave))) figuraEnPelea(emitir, ac, fg.X, fg.Y, fg.Z, fg.bestia, fg.clan, false);
     }
-    if (!d || !d.length) return;
+    const t0 = f.ahora / 1000;
+    for (const fg of af.figuras) {
+      const ac = af.actores.get(fg.clave);
+      if (ac && -fg.Y >= f.corte && -fg.Y <= f.hasta) figuraEnPelea(emitir, ac, fg.X, fg.Y, fg.Z, false, fg.clan, false);
+    }
+    const Pu = af.puntales;
+    for (let k = 0; k + 4 < Pu.length; k += 5) emitir(I.puntales, Pu[k], Pu[k + 1], Pu[k + 2], Pu[k + 3], 1, undefined, undefined, Pu[k + 4]);
+    asaltoF = af;
+    if (af.capaDemo) {
+      pelea = null;
+      for (let k = 0; k + DEFENSA_STRIDE - 1 < af.capaDemo.length; k += DEFENSA_STRIDE) emitirDefensa(f, emitir, af.capaDemo, k, -f.snap.z, t0);
+    }
+    // La boca que ya no está en la capa (el núcleo resuelve el lance al empezar: la barricada rota ya se quitó).
+    const pv = af.puerta;
+    if (pv && !(d && tienePuerta(d, pv.x, pv.y)) && !(af.capaDemo && tienePuerta(af.capaDemo, pv.x, pv.y)) && pv.z >= f.corte && pv.z <= f.hasta)
+      emitirDefensa(f, emitir, [T_PUERTA, pv.x, pv.y, pv.barricada ? 3 : 2, 1, Math.round(pv.hp)], 0, -pv.z, t0);
+    if (!d || !d.length) { asaltoF = null; return; }
     // Índice de los colonos por agente (solo si hay registros por agente).
     let porColono = false;
     for (let k = 0; k + DEFENSA_STRIDE - 1 < d.length; k += DEFENSA_STRIDE) if (d[k] === T_GUARDIA || d[k] === T_CAIDO) porColono = true;
@@ -275,6 +314,7 @@ export const defensa: Modelo3D = {
     pelea = pf;
     for (let k = 0; k + DEFENSA_STRIDE - 1 < d.length; k += DEFENSA_STRIDE) emitirDefensa(f, emitir, d, k, Y, t);
     pelea = null;
+    asaltoF = null;
   },
 };
 
@@ -283,11 +323,17 @@ export const DEFENSA_TIPOS = { T_PUERTA, T_VIGIA, T_ZANJA, T_HUMO, T_TECHO, T_PA
 // --------------------------------------------------------------------------------------------- peleas, parte 1
 
 let pelea: PeleaFrame | null = null;
+/** Peleas, parte 4: el cuadro del asalto mientras se emite la capa. */
+let asaltoF: AsaltoFrame | null = null;
+const tienePuerta = (d: ArrayLike<number>, x: number, y: number): boolean => {
+  for (let k = 0; k + DEFENSA_STRIDE - 1 < d.length; k += DEFENSA_STRIDE) if (d[k] === T_PUERTA && d[k + 1] === x && d[k + 2] === y) return true;
+  return false;
+};
 /**
  * La figura de una pieza en la pelea: se mueve entera (se adelanta al pegar, se echa atrás al recibir y cae tendida);
  * la bestia salta encima y, al caer, se aplasta. La figura mira hacia +Z; la bestia, hacia +X.
  */
-function figuraEnPelea(emitir: Emitir, ac: { pose: { inc: number; cae: number; dz: number; dx: number; sal: number; dy: number; tw: number }; yaw: number; ox: number; oz: number }, X: number, Y: number, Z: number, bestiaE: boolean, clan: number, jefe: boolean): void {
+function figuraEnPelea(emitir: Emitir, ac: { pose: { inc: number; cae: number; dz: number; dx: number; sal: number; dy: number; tw: number }; yaw: number; ox: number; oz: number }, X: number, Y: number, Z: number, bestiaE: boolean, clan: number, jefe: boolean, sinArma = false): void {
   const q = ac.pose, yaw = ac.yaw + q.tw * 0.4;
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const px = X + ac.ox + (q.dx * cy + q.dz * sy), pz = Z + ac.oz + (-q.dx * sy + q.dz * cy), py = Y + q.sal + Math.min(0, q.dy);
@@ -297,6 +343,6 @@ function figuraEnPelea(emitir: Emitir, ac: { pose: { inc: number; cae: number; d
     return;
   }
   const inc = q.cae !== 0 ? q.cae : q.inc * 0.6;
-  emitir(I.enemigo, px, py, pz, yaw, 1, CLAN[clan & 7], undefined, inc);
+  emitir(sinArma ? I.enemigoSin : I.enemigo, px, py, pz, yaw, 1, CLAN[clan & 7], undefined, inc);
   if (jefe) emitir(I.cresta, px, py, pz, yaw, 1, undefined, undefined, inc);
 }

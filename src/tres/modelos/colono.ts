@@ -34,6 +34,8 @@ import {
 import { giroContraPared } from "./comun";
 import { peleaDe, type Actor, type Cuerpo } from "./pelea";
 import { llegadaDe } from "./llegada";
+import { asaltoDe } from "./asalto";
+import { cazaDe } from "./caza";
 import { gearArma } from "../../core/protocol";
 
 /** Las partes del enano usan su material (piso de luz y borde cálido) salvo que pidan otro (lo que brilla). */
@@ -737,9 +739,11 @@ export const colono: Modelo3D = {
     const pf = peleaDe(f);
     // Peleas, parte 3: el gesto de la llegada de una Grande (si no pelea ni lo están cuidando).
     const lf = llegadaDe(f);
+    // Peleas, parte 5: la caza, la fiera que ataca y la riña (después de la pelea, antes de la llegada).
+    const cz = cazaDe(f);
     for (const c00 of f.colonos) {
       if (c00.z < f.corte || c00.z > f.hasta) continue;
-      const pa = (pf.actores.size ? pf.actores.get(c00.id) : undefined) ?? (lf.actores.size && !(cu.size && cu.get(c00.id)) ? lf.actores.get(c00.id) : undefined);
+      const pa = (pf.actores.size ? pf.actores.get(c00.id) : undefined) ?? (cz.actores.size && !(cu.size && cu.get(c00.id)) ? cz.actores.get(c00.id) : undefined) ?? (lf.actores.size && !(cu.size && cu.get(c00.id)) ? lf.actores.get(c00.id) : undefined);
       const c0 = pa ? conPelea(c00, pa) : c00;
       pel = pa ?? null;
       golpeTun = pa && pa.golpe > 0 && pf.marcas ? pa.golpe : 0;
@@ -772,6 +776,17 @@ export const colono: Modelo3D = {
     // Peleas, parte 3: los cuatro de la demo de la llegada.
     for (const c of lf.demo) {
       pel = lf.actores.get(c.id) ?? null;
+      emitirColono(pel ? conPelea(c, pel) : c, t, f.detalle, estilo, emitir);
+    }
+    // Peleas, parte 4: los tres de la demo del asalto, detrás de la boca.
+    const af = asaltoDe(f);
+    for (const c of af.demo) {
+      pel = af.demoActores.get(c.id) ?? null;
+      emitirColono(pel ? conPelea(c, pel) : c, t, f.detalle, estilo, emitir);
+    }
+    // Peleas, parte 5: los de la demo de la caza.
+    for (const c of cz.demo) {
+      pel = cz.actores.get(c.id) ?? null;
       emitirColono(pel ? conPelea(c, pel) : c, t, f.detalle, estilo, emitir);
     }
     for (const cu of pf.cuerpos) {
@@ -1341,6 +1356,7 @@ const conPeleaTmp: ColonoVista = { id: -1, person: 0, x: 0, y: 0, z: 0, yaw: 0, 
 function conPelea(c: ColonoVista, a: Actor): ColonoVista {
   const o = conPeleaTmp;
   Object.assign(o, c);
+  if (a.gear !== undefined) o.gear = a.gear;
   if (a.camina) {
     o.x = c.x + a.ox; o.y = c.y + a.oz; o.yaw = a.yaw; o.act = WALK;
     return o;
