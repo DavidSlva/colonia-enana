@@ -18,7 +18,7 @@ import { FLAG_DRAFTED, MANO_ARMA, MANO_ARMA_DESDE, MANO_ARMA_HASTA, escudoDeGear
 import { ruidoCasilla } from "./comun";
 import {
   armarGuion, choqueDemo, claveEnemigo, FANTASMA, guardia, grito, LANCE_TICKS, lim, mezclaPose, modoDe, momento, poseAccion, ranuraDe, RelojPelea,
-  ACCION, DEMO_ARMAS, DEMO_ID, GUARDIA, type Guion, type Momento, type Plantel, type PoseP,
+  ACCION, DEMO_ARMAS, DEMO_ID, GUARDIA, type AccionId, type Guion, type Momento, type Plantel, type PoseP,
 } from "../pelea";
 import { settings } from "../../feel/settings";
 
@@ -42,6 +42,11 @@ export interface Actor {
   anda: boolean;
   /** Sin pose de pelea (solo camina al frente o de vuelta). */
   camina: boolean;
+  /** Peleas, parte 2: lo que hace (la acción del guion y su avance 0..1; "grito" el que ganó; "huye" con los segundos
+   *  de huida en `k`), para las Grandes, que lo traducen a su manera. Sin acción: en guardia. `sem`: el tick del paso. */
+  acc?: AccionId | "grito";
+  k?: number;
+  sem?: number;
 }
 /** Uno de ellos con cuerpo de enano. */
 export interface Cuerpo { clave: number; X: number; Y: number; Z: number; clan: number; jefe: boolean; arma: ArmaGolpe; /** Su cara: la misma de pie y caído. */ cara: number }
@@ -63,12 +68,14 @@ export interface PeleaFrame {
   /** La demo: los nuestros de ejemplo (los dibuja colono.ts como a los demás). */
   demo: ColonoVista[];
   marcas: boolean;
+  /** Peleas, parte 2: la Grande que pelea (su id, la clave de su actor y dónde está), o null. La dibuja criaturas.ts. */
+  grande: { id: number; clave: number; X: number; Y: number; Z: number } | null;
 }
 
-interface DemoPedida { x: number; y: number; z: number; vel?: number; cortas?: boolean; quieta?: boolean; t0?: number }
+interface DemoPedida { x: number; y: number; z: number; vel?: number; cortas?: boolean; quieta?: boolean; t0?: number; /** Peleas, parte 2: contra una Grande (su id de demo). */ grande?: number }
 const demoDe = (): DemoPedida | null => (globalThis as { __peleaDemo?: DemoPedida }).__peleaDemo ?? null;
 
-const vacio = (): PeleaFrame => ({ choque: null, actores: new Map(), cuerpos: [], sinFigura: new Set(), tendidoOculto: new Set(), pendiente: new Set(), chispas: [], figuras: [], demo: [], marcas: true });
+const vacio = (): PeleaFrame => ({ choque: null, actores: new Map(), cuerpos: [], sinFigura: new Set(), tendidoOculto: new Set(), pendiente: new Set(), chispas: [], figuras: [], demo: [], marcas: true, grande: null });
 let frame = vacio();
 let ultFoto: unknown = null, ultAhora = -1;
 const reloj = new RelojPelea();
@@ -131,6 +138,11 @@ function calcular(f: FotoModelos): PeleaFrame {
     dm.t0 ??= f.ahora;
     T = ((f.ahora - dm.t0) / 1000) * tps;
     ch = choqueDemo(T, dm.x, dm.y, dm.z);
+    if (dm.grande !== undefined) {
+      // Contra una Grande: ellos pegan con garra o mordida (y la bestia no lleva cuerpo de enano).
+      const gid = dm.grande;
+      ch = { ...ch, ellos: { ...ch.ellos, nombre: "la Grande", clan: 7, bestia: true, grande: gid }, golpes: ch.golpes.map((g, k) => (g.bando === 0 ? { ...g, arma: k & 1 ? "mordida" : "garra" } : g)) };
+    }
     demoCortas = !!dm.cortas;
     const Y = -dm.z;
     DEMO_ARMAS.forEach((arma, k) => {
@@ -148,7 +160,7 @@ function calcular(f: FotoModelos): PeleaFrame {
       ellosVivos.push(0);
       donde.set(claveEnemigo(0), [dm.x + 0.5, dm.y + 0.5, Y]);
       ranuraVista.set(0, [dm.x + 0.5, dm.y + 0.5, Y]);
-      infoEllos.set(0, { clan: 2, jefe: false, bestia: false });
+      infoEllos.set(0, { clan: 2, jefe: false, bestia: dm.grande !== undefined });
     }
     if (dm.quieta) {
       // "Antes" (para medir): la misma escena sin moverse.
@@ -277,8 +289,10 @@ function calcular(f: FotoModelos): PeleaFrame {
     const pose: PoseP = { ...GUARDIA };
     let yaw: number, golpe = 0, anda = false, ox = 0, oz = 0;
     let mira: [number, number] | null = null;
+    let acc: Actor["acc"], ka: number | undefined, sem: number | undefined;
     if (mo.paso) {
       poseAccion(mo.paso.acc, mo.k, pose);
+      acc = mo.paso.acc; ka = mo.k; sem = mo.paso.toca;
       const q = donde.get(mo.paso.otro);
       if (q) mira = [q[0], q[1]];
       // Al pegar, si el otro está lejos, se acerca y vuelve.
@@ -304,7 +318,7 @@ function calcular(f: FotoModelos): PeleaFrame {
       }
     }
     if (enHuida && !(mo.paso && ACCION[mo.paso.acc].fin)) {
-      if (gana) grito(t, fase, pose);
+      if (gana) { grito(t, fase, pose); acc = "grito"; ka = huidaS; }
       else if (pierde) {
         poseAccion("huye", lim(huidaS / 0.6), pose);
         anda = true;
@@ -313,12 +327,12 @@ function calcular(f: FotoModelos): PeleaFrame {
         yaw = Math.atan2(dx, dz);
         const ida = Math.min(1.3, huidaS * 1.6);
         ox += (dx / dd) * ida; oz += (dz / dd) * ida;
-        return { pose, yaw, ox, oz, golpe: 0, anda, camina: false };
+        return { pose, yaw, ox, oz, golpe: 0, anda, camina: false, acc: "huye" as const, k: huidaS };
       }
     }
     if (!mira) mira = cercano(k, p) ?? (k >= 0 ? (ce ? [cex / ce, cez / ce] : [fx + 0.5, fy + 0.5]) : cn ? [cnx / cn, cnz / cn] : [fx + 0.5, fy + 0.5]);
     yaw = Math.atan2(mira[0] - p[0], mira[1] - p[1]);
-    return { pose, yaw, ox, oz, golpe, anda, camina: false } as Actor;
+    return { pose, yaw, ox, oz, golpe, anda, camina: false, acc, k: ka, sem } as Actor;
   };
   // Los nuestros.
   for (const a of ch.nos) {
@@ -390,6 +404,13 @@ function calcular(f: FotoModelos): PeleaFrame {
       out.cuerpos.push({ clave: k, X: p[0], Y: p[2], Z: p[1], clan: info?.clan ?? ch.ellos.clan, jefe: info?.jefe ?? false, arma: info?.jefe ? "hacha" : bestia ? "garra" : "lanza", cara });
       if (!fantasma) out.sinFigura.add(r);
     }
+  }
+  // Peleas, parte 2: la Grande (la bestia de pie, o la que cae en este lance) y dónde está.
+  if (bestia) {
+    const viva = ellosVivos.find((n) => infoEllos.get(n)?.bestia);
+    const kg = viva !== undefined ? claveEnemigo(viva) : ch.bajasLance > 0 ? claveEnemigo(FANTASMA) : null;
+    const p = kg !== null ? donde.get(kg) : undefined;
+    if (kg !== null && p) out.grande = { id: ch.ellos.grande ?? -1, clave: kg, X: p[0], Y: p[2], Z: p[1] };
   }
   // Las chispas del contacto (golpe que entra o que se para), 0,25 s.
   if (out.marcas && guion.modo !== "fija")

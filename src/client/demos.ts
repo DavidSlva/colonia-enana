@@ -269,8 +269,14 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     // heridas, una caída y la huida. Solo vista (`globalThis.__peleaDemo`, src/tres/modelos/pelea.ts): no toca la
     // partida ni se guarda. En la dirección: `&vel=4` (como a 4x), `&cortas=1` (peleas cortas), `&quieta=1` (la misma
     // escena sin moverse, para medir). peleaDemo() la vuelve a poner frente a la cámara.
+    case "grande":
     case "pelea": {
       const q = new URLSearchParams(location.search);
+      // Peleas, parte 2: `?demo=grande&cual=0..7` muestra una de las ocho Grandes sola (anda, mira, ruge, ataca, recibe,
+      // cae y se levanta); con `&pelea=1`, contra los cinco de `?demo=pelea`. La piel y el arma, las de la propuesta.
+      const GRANDE_DEMO = 900000; // = DEMO_GRANDE de tres/modelos/criaturas.ts (no se importa: three no entra aquí)
+      const PIEL_ARMA: [string, string][] = [["anfibia", "mordida"], ["pizarra", "pisoton"], ["olfato_sangre", "chillido"], ["cavadora", "mordida"], ["con_crias", "mordida"], ["luz_propia", "espinas"], ["dormidora", "abrazo"], ["muchos_ojos", "espinas"]];
+      const cual = ((Number(q.get("cual")) | 0) % 8 + 8) % 8, conPelea = demo === "pelea" || q.get("pelea") === "1";
       const poner = (mover: boolean): boolean => {
         const s = c.snap();
         if (!s || !s.tiles?.length) return false;
@@ -290,17 +296,22 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
               if (claro(cx + dx, cy + dy)) { hallado = [cx + dx, cy + dy]; break; }
             }
         const [x, y] = hallado ?? [cx, cy];
-        (globalThis as { __peleaDemo?: unknown }).__peleaDemo = {
+        if (demo === "grande") {
+          const [piel, arma] = q.get("sola") === "1" ? [undefined, undefined] : PIEL_ARMA[cual];
+          (globalThis as { __grandeDemo?: unknown }).__grandeDemo = { x, y, z: s.z, cual, pelea: conPelea, piel, arma };
+        }
+        if (conPelea) (globalThis as { __peleaDemo?: unknown }).__peleaDemo = {
           x, y, z: s.z,
           vel: Number(q.get("vel")) || 1,
           cortas: q.get("cortas") === "1",
           quieta: q.get("quieta") === "1",
+          ...(demo === "grande" ? { grande: GRANDE_DEMO + cual } : {}),
         };
         if (mover && hallado) c.goTile(x, y + 1, s.z); // una vez, al abrir el enlace (después la cámara es del jugador)
         return true;
       };
       w.peleaDemo = () => poner(false) || "Todavía no hay partida.";
-      w.sinPeleaDemo = () => { delete (globalThis as { __peleaDemo?: unknown }).__peleaDemo; };
+      w.sinPeleaDemo = () => { delete (globalThis as { __peleaDemo?: unknown }).__peleaDemo; delete (globalThis as { __grandeDemo?: unknown }).__grandeDemo; };
       const espera = setInterval(() => { if (poner(true)) clearInterval(espera); }, 500);
       break;
     }
