@@ -43,6 +43,11 @@ export interface Mapa3 {
   tiles: Uint8Array;
   mats: Uint8Array;
   marks: Uint8Array;
+  /**
+   * Muros de verdad, parte 1 (2026-12-26): 0, o 1 + el estilo del muro levantado por la colonia (`TresFoto.muros`).
+   * Opcional: sin él, la roca de arriba se dibuja como peñasco, como antes.
+   */
+  muro?: Uint8Array;
 }
 
 /** Un colono ya interpolado por el motor (posición continua, en casillas). */
@@ -141,6 +146,8 @@ export interface Armador {
     nx: number, ny: number, nz: number, colores12: readonly number[]): void;
   /** Opcional (2026-12-23): cuadrilátero de cuatro puntos cualesquiera (troncos de pirámide). */
   quad4?(p0: readonly number[], p1: readonly number[], p2: readonly number[], p3: readonly number[], nx: number, ny: number, nz: number, colores12: readonly number[]): void;
+  /** Opcional (2026-12-26): triángulo a, b, c (antihorario visto desde afuera), un color por vértice (9 números). */
+  tri?(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, colores9: readonly number[]): void;
 }
 
 /** La casilla que se está mallando. `ruido(k)` da un azar fijo 0..1 por casilla y por k (para variar formas). */

@@ -36,14 +36,15 @@ export class Lotes {
 
   /**
    * Un bloque de la foto cambió: ensucia los lotes que lo miran al mallarse (el suyo, los de las casillas vecinas y
-   * los niveles de encima y de abajo: caras de los lados, sombra de esquina y el suelo del nivel de encima).
+   * los niveles de encima y de abajo: caras de los lados, sombra de esquina y el suelo del nivel de encima). `margen`:
+   * casillas de borde que miran (1; los muros de arriba, más: muros.ts mira la casa o el paso entero).
    */
-  ensuciarBloque(b: number): void {
+  ensuciarBloque(b: number, margen = 1): void {
     const bw = Math.ceil(this.w / TRES_B), bh = Math.ceil(this.h / TRES_B);
     const z = Math.floor(b / (bw * bh)), r = b % (bw * bh);
     const bx = r % bw, by = Math.floor(r / bw);
-    const x0 = Math.max(0, bx * TRES_B - 1), x1 = Math.min(this.w - 1, (bx + 1) * TRES_B);
-    const y0 = Math.max(0, by * TRES_B - 1), y1 = Math.min(this.h - 1, (by + 1) * TRES_B);
+    const x0 = Math.max(0, bx * TRES_B - margen), x1 = Math.min(this.w - 1, (bx + 1) * TRES_B - 1 + margen);
+    const y0 = Math.max(0, by * TRES_B - margen), y1 = Math.min(this.h - 1, (by + 1) * TRES_B - 1 + margen);
     const lx0 = Math.floor(x0 / this.lado), lx1 = Math.floor(x1 / this.lado);
     const ly0 = Math.floor(y0 / this.lado), ly1 = Math.floor(y1 / this.lado);
     for (let zz = Math.max(0, z - 1); zz <= Math.min(this.d - 1, z + 1); zz++)

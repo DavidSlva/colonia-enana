@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { Tile } from "../../core/map";
+import { mallarRegion, type Mapa3 } from "../malla";
+import type { Detalle } from "./api";
+import { clasificar, muroLevantado, TipoMuro, MURO_MIRA } from "./muros";
+
+/** Un pueblo de prueba como el de `demoConstruir("muros")`: tres casas, la muralla con cuatro pasos, la torre y el monumento. */
+function pueblo(conMuros: boolean): Mapa3 {
+  const w = 40, h = 40, n = w * h * 2;
+  const m: Mapa3 = { w, h, d: 2, tiles: new Uint8Array(n), mats: new Uint8Array(n), marks: new Uint8Array(n), muro: conMuros ? new Uint8Array(n) : undefined };
+  m.tiles.fill(Tile.Soil, w * h);
+  m.mats.fill(29, 0, w * h);
+  const muro = (x: number, y: number, mat: number) => {
+    const i = y * w + x;
+    m.tiles[i] = Tile.Rock;
+    m.mats[i] = mat;
+    if (m.muro) m.muro[i] = 1;
+  };
+  const cx = 20, cy = 20, R = 14;
+  const casa = (x0: number, y0: number, mat: number, px: number, py: number) => {
+    for (let y = y0; y <= y0 + 4; y++) for (let x = x0; x <= x0 + 4; x++) if ((x === x0 || x === x0 + 4 || y === y0 || y === y0 + 4) && !(x === px && y === py)) muro(x, y, mat);
+  };
+  casa(cx - 10, cy - 9, 7, cx - 8, cy - 5);
+  casa(cx + 4, cy - 9, 4, cx + 6, cy - 5);
+  casa(cx - 10, cy + 3, 1, cx - 6, cy + 5);
+  const x0 = cx - R + 1, x1 = cx + R - 1, y0 = cy - R + 2, y1 = cy + R - 2;
+  const enPaso = (k: number, a: number, b: number) => { const mid = (a + b) >> 1; return k >= mid - 1 && k < mid + 1; };
+  for (let x = x0; x <= x1; x++) if (!enPaso(x, x0, x1)) { muro(x, y0, 7); muro(x, y1, 7); }
+  for (let y = y0 + 1; y < y1; y++) if (!enPaso(y, y0, y1)) { muro(x0, y, 7); muro(x1, y, 7); }
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) muro(cx + 6 + x, cy + 5 + y, 8);
+  muro(cx + 1, cy + 6, 4);
+  return m;
+}
+
+const tris = (m: Mapa3, d: Detalle) => mallarRegion(m, 0, 0, m.w, m.h, 0, [muroLevantado], d).opaca.idx.length / 3;
+
+describe("muros de verdad (parte 1)", () => {
+  it("lee de la forma qué es cada muro: casa, muralla, torre y monumento", () => {
+    const m = pueblo(true);
+    expect(clasificar(m, 10, 13).tipo).toBe(TipoMuro.Casa); // pared oeste de la primera casa
+    expect(clasificar(m, 12, 11).tipo).toBe(TipoMuro.Casa);
+    expect(clasificar(m, 7, 20).tipo).toBe(TipoMuro.Muro); // la muralla
+    expect(clasificar(m, 27, 26).tipo).toBe(TipoMuro.Torre);
+    const t = clasificar(m, 27, 26);
+    expect([t.ox, t.oy]).toEqual([26, 25]);
+    expect(clasificar(m, 21, 26).tipo).toBe(TipoMuro.Monumento);
+    expect(MURO_MIRA).toBeGreaterThanOrEqual(5);
+  });
+
+  it("sin el dato de muro, la roca de arriba sigue siendo peñasco (la pieza no la toma)", () => {
+    const m = pueblo(false);
+    const a = { caja: () => { throw new Error("no"); }, quad: () => { throw new Error("no"); } };
+    const i = 13 * m.w + 10;
+    expect(muroLevantado.mallar({ m, x: 10, y: 13, z: 0, i, tile: Tile.Rock, mat: 7, mark: 0, piso: 0, ruido: () => 0.5, detalle: "alto" }, a)).toBe(false);
+  });
+
+  it("cuesta poco: en bajo (celular), lo mismo que los peñascos de antes; en alto, a lo sumo 3,5 veces", () => {
+    const antes = { alto: tris(pueblo(false), "alto"), bajo: tris(pueblo(false), "bajo") };
+    const ahora = { alto: tris(pueblo(true), "alto"), bajo: tris(pueblo(true), "bajo") };
+    const suelo = tris({ ...pueblo(false), tiles: pueblo(false).tiles.map((t, i) => (i < 1600 ? Tile.Open : t)) }, "bajo");
+    console.log(`[3D] pueblo de prueba (muros del nivel 0, sin el suelo de ${suelo} tri): antes ${antes.alto - suelo}/${antes.bajo - suelo}, ahora ${ahora.alto - suelo}/${ahora.bajo - suelo} (alto/bajo)`);
+    // Celular: lo mismo que los peñascos de antes (5 % de holgura). PC: a lo sumo tres veces y media (piedra por piedra, con relieve).
+    expect(ahora.bajo).toBeLessThanOrEqual(antes.bajo * 1.05);
+    expect(ahora.alto - suelo).toBeLessThanOrEqual(3.5 * (antes.alto - suelo));
+  });
+
+  it("la casa sola (15 casillas), la torre y el monumento caben en el tope por cosa de los modelos (700 alto, 400 bajo)", () => {
+    const solo = (poner: (m: Mapa3) => void, d: Detalle) => {
+      const w = 12, n = w * w * 2;
+      const m: Mapa3 = { w, h: w, d: 2, tiles: new Uint8Array(n), mats: new Uint8Array(n), marks: new Uint8Array(n), muro: new Uint8Array(n) };
+      m.tiles.fill(Tile.Soil, w * w);
+      const vacio = tris(m, d);
+      poner(m);
+      return tris(m, d) - vacio;
+    };
+    const pon = (m: Mapa3, x: number, y: number) => { const i = y * m.w + x; m.tiles[i] = Tile.Rock; m.mats[i] = 7; m.muro![i] = 1; };
+    const casa = (m: Mapa3) => { for (let y = 3; y <= 7; y++) for (let x = 3; x <= 7; x++) if ((x === 3 || x === 7 || y === 3 || y === 7) && !(x === 5 && y === 7)) pon(m, x, y); };
+    const torre = (m: Mapa3) => { pon(m, 5, 5); pon(m, 6, 5); pon(m, 5, 6); pon(m, 6, 6); };
+    const mon = (m: Mapa3) => pon(m, 5, 5);
+    const filas: string[] = [];
+    for (const [nombre, f, topeBajo] of [["casa (muros)", casa, 400], ["torre", torre, 400], ["monumento", mon, 60]] as const) {
+      const a = solo(f, "alto"), b = solo(f, "bajo");
+      filas.push(`${nombre}: ${a}/${b}`);
+      expect(b, nombre).toBeLessThanOrEqual(a);
+      expect(b, nombre).toBeLessThanOrEqual(topeBajo);
+      expect(a, nombre).toBeLessThanOrEqual(700);
+    }
+    console.log(`[3D] muros alto/bajo: ${filas.join(" · ")}`);
+  });
+});

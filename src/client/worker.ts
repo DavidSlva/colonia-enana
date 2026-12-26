@@ -65,7 +65,7 @@ import { rarezasGuerraOf } from "../core/events/rarezas/guerra";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
 import { demoHecho } from "./hecho-demo";
-import { demoConstruir } from "./construir-demo";
+import { demoConstruir, demoMuros } from "./construir-demo";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
@@ -438,7 +438,7 @@ function snapshot(): void {
     // Vista 3D: los colonos de los niveles pedidos van aparte (`tres.agents`); `snap.agents` sigue siendo del nivel visible.
     const tz0 = Math.max(0, tres.z0), tz1 = Math.min(m.d - 1, tres.z1);
     const tAg = agentesEntre(tz0 * n, (tz1 + 1) * n);
-    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt);
+    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt, co?.muros);
     const dz = diosesOf(sim!); // MD1 → MD5: altares, luces y avatar del nivel pedido
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
     const mgz = magiaOf(sim!); // MD2 → MD5: marcas, lugares de poder y quienes usan lo arcano
@@ -1410,7 +1410,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "demo_construir":
       // Solo con `?demo=construir` (main.ts): losas, pulido y grabados para revisar el menú 🔨, tramo 2.
       if (!sim) break;
-      post({ type: "demo_agua", look: demoConstruir(sim) });
+      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : demoConstruir(sim) });
       dirty = true;
       lastSnap = 0;
       break;

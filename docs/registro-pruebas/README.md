@@ -9,8 +9,8 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 - ⚡ el plano en frío (cimiento 7) > la primera pasada de la partida, sin calentar, con 500 enanos y la ventana más grande, cuesta poco · `core/plano-frio.test.ts` · desde 2026-12-25
 - ⚡ eventos: rendimiento > 500 colonos: métricas + encargos + director < 0,1 ms por tick de media, mientras se excava · `core/events/perf.test.ts` · desde 2026-12-25
 - ⚡ 11g · guardado, huella y costo > cuesta poco por tick: un barrio sellado de 60 × 60 con 40 enanos, plantas y tanques (media ≤ 0,02 ms por tick) · `core/sellado/sellado.test.ts` · desde 2026-12-25
-- ⚡ 10i: las eras en 3D > una colonia de las eras en el celular: todo junto cuesta menos de 0,1 ms por cuadro · `tres/modelos/modelos.test.ts` · desde 2026-12-25
-- ⚡ 11j: las eras 7 a 9 en 3D > una ciudad industrial en el celular: todo junto cuesta menos de 0,1 ms por cuadro · `tres/modelos/modelos.test.ts` · desde 2026-12-25
+- ⚡ muros de verdad (parte 1) > cuesta poco: el bajo (celular) pone menos triángulos que los peñascos de antes y el alto cabe en su tope · `tres/modelos/muros.test.ts` · desde 2026-12-26
+- ⚡ vista 3D: el registro de marcas no cambia la partida > mirar en 3D, guardar y seguir es igual a no mirar ni guardar (stateHash) · `client/tres-worker.test.ts` · desde 2026-12-26
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -22,16 +22,16 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-26 02:13](corridas/2026-12-26_021339_rapidas-parcial.md) | ⚡ rápidas (parcial) | 2b19999* | 6 / **1** | 5.7 s | 1 fallas nuevas |
+| [12-26 02:13](corridas/2026-12-26_021311_rapidas-parcial.md) | ⚡ rápidas (parcial) | 2b19999* | 5 / **1** | 5.8 s | 1 fallas nuevas |
+| [12-26 02:13](corridas/2026-12-26_021301_rapidas-parcial.md) | ⚡ rápidas (parcial) | 2b19999* | 70 / **1** | 18.0 s | 1 fallas nuevas |
+| [12-26 02:04](corridas/2026-12-26_020443_rapidas-parcial.md) | ⚡ rápidas (parcial) | 2b19999* | 34 / 0 | 21.0 s | — |
+| [12-26 02:04](corridas/2026-12-26_020401_rapidas-parcial.md) | ⚡ rápidas (parcial) | 2b19999* | 3 / **1** | 1.2 s | 1 fallas nuevas |
+| [12-26 02:03](corridas/2026-12-26_020337_rapidas-parcial.md) | ⚡ rápidas (parcial) | 2b19999* | 3 / **1** | 1.1 s | 1 fallas nuevas |
 | [12-25 23:47](corridas/2026-12-25_234722_rapidas-parcial.md) | ⚡ rápidas (parcial) | ee6d807* | 19 / 0 | 12.0 s | — |
 | [12-25 22:46](corridas/2026-12-25_224611_rapidas-parcial.md) | ⚡ rápidas (parcial) | 8f8bfc4* | 21 / 0 | 32.7 s | — |
 | [12-25 22:44](corridas/2026-12-25_224422_rapidas-parcial.md) | ⚡ rápidas (parcial) | 8f8bfc4* | 59 / 0 | 30.8 s | — |
 | [12-25 22:38](corridas/2026-12-25_223809_rapidas-parcial.md) | ⚡ rápidas (parcial) | f417058 | 22 / 0 | 1 min 18 s | — |
-| [12-25 22:36](corridas/2026-12-25_223644_rapidas-parcial.md) | ⚡ rápidas (parcial) | f417058 | 10 / 0 | 17.3 s | — |
-| [12-25 22:36](corridas/2026-12-25_223622_rapidas-parcial.md) | ⚡ rápidas (parcial) | f417058 | 55 / 0 | 36.6 s | — |
-| [12-25 21:10](corridas/2026-12-25_211035_rapidas-parcial.md) | ⚡ rápidas (parcial) | dc3147f | 321 / **1** | 3 min 19 s | 1 fallas nuevas, 2 arregladas |
-| [12-25 20:36](corridas/2026-12-25_203614_rapidas-parcial.md) | ⚡ rápidas (parcial) | debedf2* | 18 / 0 | 21.6 s | — |
-| [12-25 20:35](corridas/2026-12-25_203526_rapidas-parcial.md) | ⚡ rápidas (parcial) | debedf2* | 21 / 0 | 22.6 s | — |
-| [12-25 20:34](corridas/2026-12-25_203446_rapidas-parcial.md) | ⚡ rápidas (parcial) | debedf2* | 2 / 0 | 5.5 s | — |
 | [12-25 00:56](corridas/2026-12-25_005647_rapidas.md) | ⚡ rápidas | 35002ab* | 1549 / **7** | 22 min 8 s | 7 fallas nuevas, +157 % |
 | [12-24 20:58](corridas/2026-12-24_205806_rapidas.md) | ⚡ rápidas | a0d92f9 | 1552 / 0 | 8 min 37 s | −14 % |
 | [12-24 20:25](corridas/2026-12-24_202531_rapidas.md) | ⚡ rápidas | 01d76ed | 1550 / 0 | 10 min 2 s | 1 arregladas, +11 % |

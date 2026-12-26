@@ -93,8 +93,11 @@ export type ToSim =
   /** 8e, tramo C2 (vista de la crianza), `?demo=crianza`: corral, criados, doma y velario de verdad (src/client/crianza-demo.ts). */
   | { type: "demo_crianza"; caso?: string }
   | { type: "demo_hecho" }
-  /** Solo con `?demo=construir` (main.ts): un cuarto con losas, paredes pulidas y grabados (construir-demo.ts). */
-  | { type: "demo_construir" }
+  /**
+   * Solo con `?demo=construir` (main.ts): un cuarto con losas, paredes pulidas y grabados (construir-demo.ts); con
+   * caso "muros", un pueblo arriba con casas, muralla, torre y monumento (muros de verdad, parte 1).
+   */
+  | { type: "demo_construir"; caso?: string }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   /**
@@ -1165,6 +1168,12 @@ export interface TresFoto {
   tiles: Uint8Array;
   mats: Uint8Array;
   marks: Uint8Array;
+  /**
+   * Muros de verdad, parte 1 (2026-12-26): por casilla de los mismos bloques, 0 si no es un muro levantado por la
+   * colonia (`Construir.muros`) y 1 + su estilo si lo es (estilo 0 = Piedra Viva; la era de cada muro llega con la
+   * parte 5). Ausente si ningún bloque de la foto tiene muros (entonces valen 0).
+   */
+  muros?: Uint8Array;
   /** Tramo 2: los colonos de los niveles pedidos (como `Snapshot.agents`, que sigue siendo solo del nivel visible). */
   agents: Int16Array;
   /** El nivel de cada colono de `agents`, en el mismo orden. */
