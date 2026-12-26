@@ -117,6 +117,8 @@ export class WorldModule {
   trato: TratoHook | null = null;
   /** Fase 8: el mundo exterior, si está instalado (rumores y huestes para el mapa). */
   exterior: { vista(): ExteriorView } | null = null;
+  /** Sequías, parte 3: clanes de los que no vienen llegadas (están secos). Sin guardar; lo pone `enlazarSequia`. */
+  origenVeda: ((c: number) => boolean) | null = null;
   /** Fase 9, tramo 9d (src/core/campana): huestes del mundo, los que marchan y rutas cortadas. */
   campana: { vista(): import("../campana").CampanaView } | null = null;
   /** Cohortes N2: por clan, [niños, adultos, ancianos]. */
@@ -415,6 +417,14 @@ export class WorldModule {
       }
     }
     if (!clan) return null;
+    // Sequías, parte 3: de un clan seco no viene nadie a quedarse por gusto. Si la tirada cae en uno, viene del de más
+    // peso que no lo está (sin azar de más: sin clanes secos la elección es la de siempre).
+    if (this.origenVeda?.(clan.id)) {
+      let best: ClanDef | null = null;
+      for (const c of this.world.clans) if (w[c.id] > 0 && !this.origenVeda(c.id) && (!best || w[c.id] > w[best.id])) best = c;
+      if (!best) return null;
+      clan = best;
+    }
     this.pop[clan.id * 3 + 1] -= n;
     this.migrants[clan.id] += n;
     this.relate(clan.id, 2);

@@ -10,6 +10,7 @@
  * cada clan aprecia y sus tabúes (por su cultura y su familia de lengua), los agravios y el depósito mudo.
  */
 import { MATERIALES, GRADOS, TRAMOS, Forma, MAT_HUESO, MAT_CRIATURA_DESDE, MAT_CRIATURA_HASTA } from "./formas";
+import { VECINOS } from "./sequia";
 
 /** Categorías comerciales del tramo 0 (lo que hay hoy en el almacén). El orden se guarda: agregar al final. */
 export const enum Cat {
@@ -141,7 +142,8 @@ export type ClausulaK =
   // Fase 7c, tramo 2: el precio de la estación (comida, leña y cuero).
   | "estacion"
   // Fase 8e, tramo C5b: lo raro de la materia de criatura (ninguna tierra la da).
-  | "rareza";
+  | "rareza"
+  | "sequia";
 
 /** Una cláusula: un porcentaje (o el valor base) y el dato del estado que la explica. */
 export interface Clausula {
@@ -215,6 +217,8 @@ export function clausulaTexto(c: Clausula, cat: Cat, clan: string, pz?: PiezaTex
       return `Lo cargaron ${c.n === 1 ? "1 día" : `${c.n} días`} de camino (${signo(c.p)})`;
     case "estacion":
       return `${ESTACION_TEXTO[cat]?.[c.n ?? 0] ?? "Por la estación"} (${por(c.p)})`;
+    case "sequia":
+      return `${c.n ? VECINOS.clausulaDamos(clan) : VECINOS.clausulaTraen(clan)} (${por(c.p)})`;
     case "rareza":
       return `${cap(MATERIALES[c.n ?? 0]?.nombre ?? "materia de bestia")}: ${rarezaPorque(c.n ?? 0)} (${por(c.p)})`;
   }
@@ -474,11 +478,11 @@ export function cuantosTabues(v: readonly number[], h: number): number {
 /** "viejo" (fase 8a): un rencor de la historia previa contra el propio pueblo, que la colonia hereda. */
 /** "profanacion" (MD6, magia y dioses): nos llevamos lo consagrado a un dios que su gente todavía honra; pesa como el de una guerra (sola, alcanza para mover una hueste). */
 /** "paso" (D6, caos/sorpresas.ts): una fiera atacó a su gente en nuestro camino; su peso lo pone la dificultad (lo ajusta el suceso). */
-export type AgravioK = "tabu" | "poco" | "deuda" | "viejo" | "profanacion" | "paso";
+export type AgravioK = "tabu" | "poco" | "deuda" | "viejo" | "profanacion" | "paso" | "hambre";
 /** Peso con que nace cada agravio (baja un cuarto por año; se olvida bajo 3). */
-export const AGRAVIO_PESO: Readonly<Record<AgravioK, number>> = { tabu: 15, poco: 8, deuda: 20, viejo: 12, profanacion: 30, paso: 12 };
+export const AGRAVIO_PESO: Readonly<Record<AgravioK, number>> = { tabu: 15, poco: 8, deuda: 20, viejo: 12, profanacion: 30, paso: 12, hambre: 14 };
 /** Cuánto baja la confianza en el momento. */
-export const AGRAVIO_CONFIANZA: Readonly<Record<AgravioK, number>> = { tabu: -10, poco: -3, deuda: -8, viejo: -6, profanacion: -15, paso: -6 };
+export const AGRAVIO_CONFIANZA: Readonly<Record<AgravioK, number>> = { tabu: -10, poco: -3, deuda: -8, viejo: -6, profanacion: -15, paso: -6, hambre: -6 };
 export const AGRAVIOS_MAX = 4;
 export const AGRAVIO_OLVIDO = 3;
 /** Lo que piden de más por los agravios vivos: la mitad del peso sumado, hasta +20 %. */
@@ -491,6 +495,7 @@ export function agravioFrase(k: AgravioK, x: string): string {
   if (k === "viejo") return `lo que les hicieron los de antes: ${x}`;
   if (k === "profanacion") return `profanamos lo de su dios: ${x}`;
   if (k === "paso") return `no cuidamos el paso: ${x}`;
+  if (k === "hambre") return VECINOS.agravio;
   return "no devolvimos lo que nos dieron";
 }
 

@@ -142,6 +142,50 @@ export const VOLVER = {
   cronicaNo: (g: Grupo, clan: string) => `${cap(g.q)} no ${v(g, "volvió", "volvieron")}: se ${v(g, "quedó", "quedaron")} con ${clan}.`,
 };
 
+// ------------------------------------------------------------------------------------------------------------------
+// Sequías, parte 3: "La región también se seca" (decisión "Sequías, parte 3" en docs/decisiones.md). A los clanes de
+// cerca también se les secan los campos: piden comida, la cambian cara y su gente llega a pedir refugio. Lo que la
+// colonia hace queda como confianza o agravio. Lo narrado va sin cifras (content/voz.ts).
+
+export const VECINOS = {
+  /** La causa del hecho de fuera (la hambruna del clan), dicha como verdad. */
+  causa: (region: string) => `la sequía: no llovió${region ? ` en ${region}` : ""} y se les secaron los campos`,
+  /** Lo que cuenta el mensajero que pide comida. */
+  pedido: "no llueve y se les secaron los campos; los viejos y los niños ya comen una vez al día",
+  /** De qué huyen los refugiados (con su "de"). */
+  huyen: "de la sequía, que les secó los campos",
+  ayudaTitulo: (clan: string) => `Los ${clan} piden comida`,
+  ayudaTexto: (clan: string, comida: number, queda: number) =>
+    `Un mensajero de los ${clan} sube flaco y polvoriento: a ellos tampoco les llovió y se les secaron los campos. ` +
+    `Piden ${comida} 🍄 para pasar la estación. Si se manda, quedan ${queda} en el almacén. Lo que decidamos lo van a recordar.`,
+  ayudaCausa: (rel: string) => `La sequía también es de ellos. La relación es «${rel}»: dar se recuerda como confianza, negar como agravio.`,
+  refugioTitulo: (clan: string) => `Llegan de los ${clan}`,
+  refugioTexto: (n: number, clan: string) =>
+    `${n === 1 ? "Llega una persona" : `Llegan ${n}`} de los ${clan}: la sequía les secó los campos y vienen adonde todavía hay comida. ` +
+    "Piden quedarse; cada boca come de lo guardado. Lo que decidamos lo van a recordar.",
+  refugioCausa: "No llovió tampoco en su tierra: la gente va adonde todavía hay comida.",
+  /** La barra al decidir (la carta ya dijo los números). */
+  dado: (clan: string) => `Mandamos comida a los ${clan}: no lo van a olvidar.`,
+  negado: (clan: string) => `Los ${clan} se fueron sin comida. Tampoco eso lo van a olvidar.`,
+  recibidos: (clan: string) => `Los de los ${clan} se quedan con nosotros.`,
+  rechazados: (clan: string) => `Los de los ${clan} siguieron camino, con hambre y sin techo.`,
+  /** El agravio de negar comida (comercio, tras "Los agravios"). */
+  agravio: "les negamos comida cuando pasaban hambre",
+  /** Cláusula del trato: la comida en tiempo de sequía (lo que nos traen y lo que les damos). */
+  clausulaTraen: (clan: string) => `A los ${clan} también les secó la sequía: la comida la dan cara`,
+  clausulaDamos: (clan: string) => `Los ${clan} pasan hambre por la sequía: nuestra comida les vale más`,
+  /** La crónica, en el hilo de la sequía. */
+  cronicaSeca: [
+    (clan: string) => `A los ${clan} también se les secaron los campos.`,
+    (clan: string) => `La sequía llegó hasta los ${clan}: se les quemó la cosecha en el campo.`,
+    (clan: string) => `Contaron que los ${clan} tampoco habían cosechado.`,
+  ],
+  cronicaDar: (clan: string) => `Los ${clan} pidieron comida en plena sequía y se la mandamos.`,
+  cronicaNegar: (clan: string) => `Los ${clan} pidieron comida en plena sequía y se fueron con las manos vacías.`,
+  cronicaRecibir: (clan: string, varios: boolean) => `Recibimos a ${varios ? "unos" : "uno"} de los ${clan}, que ${varios ? "huían" : "huía"} de la sequía.`,
+  cronicaRechazar: (clan: string, varios: boolean) => `${varios ? "Unos" : "Uno"} de los ${clan} ${varios ? "pidieron" : "pidió"} refugio de la sequía y no ${varios ? "los" : "lo"} recibimos.`,
+};
+
 function cap(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }

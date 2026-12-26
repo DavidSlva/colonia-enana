@@ -45,6 +45,11 @@ export class EventsCtx {
    * eras, siempre 1 (AUD5-07).
    */
   eraNum: () => number = () => 1;
+  /**
+   * Sequías, parte 3 (src/core/sequia/vecinos.ts): mientras devuelve true no salen las plantillas que traen gente a
+   * quedarse por gusto (BRINGS_PEOPLE salvo los rezagados), en todos los modos. Sin sequía, siempre false.
+   */
+  sinLlegadas: () => boolean = () => false;
 
   constructor(
     readonly sim: Sim,

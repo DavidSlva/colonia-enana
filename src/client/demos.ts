@@ -179,6 +179,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     // lluvia que se ve al terminar); demoSequia("lluvia") la termina ya. Parte 2: demoSequia("irse") (media ración, un
     // grupo que se va y, con la lluvia, los que vuelven). Sin consola, por enlace: `?demo=sequia&caso=sequia` o
     // `&caso=irse` empieza el caso apenas hay partida (la de la demo no se autoguarda: al recargar vuelve la tuya).
+    // Parte 3: `&caso=region` (al clan vecino también se le seca la cosecha: pide comida y llega su gente a pedir refugio).
     case "sequia": {
       const enviar = (d?: number | string) =>
         send(d === "lluvia" ? { type: "demo_sequia", lluvia: true } : typeof d === "string" ? { type: "demo_sequia", caso: d } : { type: "demo_sequia", dias: typeof d === "number" ? d : 3 });

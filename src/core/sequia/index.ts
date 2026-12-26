@@ -36,10 +36,11 @@ import { dificultadDeSim } from "../enfermeria/muerte";
 import { CRONICA_SEQUIA, LLUVIA } from "../../content/sequia";
 import type { DificultadId } from "../../content/dificultad";
 import { Irse, type IrseSaved } from "./irse";
+import { Vecinos, type VecinosSaved } from "./vecinos";
 
 export const SEQUIA_BLOB = "sequia";
-/** 2 desde la parte 2 (campo `i`: apretarse e irse); el 1 carga. */
-export const SEQUIA_FORMAT = 2;
+/** 2 desde la parte 2 (campo `i`: apretarse e irse); 3 desde la parte 3 (campo `v`: los vecinos); el 1 y el 2 cargan. */
+export const SEQUIA_FORMAT = 3;
 /** Fuente de la carta de cada primavera seca (la nueva reemplaza a la vieja). */
 export const SEQUIA_CARTA = "sequia:carta";
 
@@ -145,6 +146,8 @@ interface Saved {
   l: number;
   /** Parte 2 (irse.ts), desde el FORMAT 2. */
   i?: IrseSaved;
+  /** Parte 3 (vecinos.ts), desde el FORMAT 3. */
+  ve?: VecinosSaved;
 }
 
 const modules = new WeakMap<Sim, Sequia>();
@@ -173,12 +176,14 @@ export class Sequia {
   private registrado = false;
   /** Parte 2: apretarse, irse y volver (irse.ts). */
   readonly irse: Irse = new Irse(this);
+  /** Parte 3: la región también se seca (vecinos.ts). */
+  readonly vecinos: Vecinos = new Vecinos(this);
 
   constructor(
     readonly sim: Sim,
     /** Región de la colonia en el mundo. */
     readonly region: number,
-    private readonly nombreRegion: string,
+    readonly nombreRegion: string,
   ) {}
 
   get modo(): DificultadId {
@@ -292,6 +297,7 @@ export class Sequia {
     const a = this.act;
     const o: Saved = { v: SEQUIA_FORMAT, a: a ? [a.t0, a.anios, a.fin, a.r] : null, f: this.finAnio, h: this.hist, l: this.lluvia };
     if (!this.irse.vacio()) o.i = this.irse.guardar();
+    if (!this.vecinos.vacio()) o.ve = this.vecinos.guardar();
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
 
@@ -302,13 +308,14 @@ export class Sequia {
     this.hist = o.h.map((x) => [x[0], x[1]]);
     this.lluvia = o.l;
     this.irse.cargar(o.i);
+    this.vecinos.cargar(o.ve);
     this.registrar();
   }
 }
 
 export function parseSequiaBlob(buf: ArrayBuffer): Saved {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Saved;
-  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== SEQUIA_FORMAT) || !Array.isArray(o.h) || typeof o.f !== "number") throw new Error("bloque de la sequía inválido");
+  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2 && o.v !== SEQUIA_FORMAT) || !Array.isArray(o.h) || typeof o.f !== "number") throw new Error("bloque de la sequía inválido");
   return o;
 }
 
@@ -355,6 +362,14 @@ export function forzarSequia(sim: Sim, anios = 1, diaLluvia = 1, dias?: number):
   const a = s.act as SequiaActiva | null;
   if (dias !== undefined && a) a.fin = a.t0 + Math.max(1, dias) * TICKS_PER_DAY;
   return true;
+}
+
+/**
+ * Parte 3: engancha la sequía con el mundo exterior, el trato, las llegadas y el director (lo llama registerSystems
+ * después de instalar el mundo exterior). Sin sequía instalada no hace nada.
+ */
+export function enlazarSequia(sim: Sim): void {
+  modules.get(sim)?.vecinos.enlazar();
 }
 
 /** Para la demo: hace llover ya (termina la sequía en curso). */
