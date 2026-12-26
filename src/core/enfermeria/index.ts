@@ -1580,9 +1580,11 @@ function conectarMales(sim: Sim, e: Enfermeria): void {
   const ex = exteriorOf(sim);
   if (ex) {
     const prev = ex.llegadaHook;
-    ex.llegadaHook = (pids, clan) => {
-      prev?.(pids, clan);
+    ex.llegadaHook = (pids, clan, cz) => {
+      prev?.(pids, clan, cz);
       if (ex.pesteReciente(clan)) e.males.llegan(pids, ex.nombre(clan));
+      // Sequías, parte 5: los que huyen del hambre de la sequía también pueden traer algo.
+      else if (cz === "sequia") e.males.lleganConHambre(pids, ex.nombre(clan));
     };
   }
   const car = caravanasOf(sim);

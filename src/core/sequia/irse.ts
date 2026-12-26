@@ -108,11 +108,15 @@ export interface IrseSaved {
   n: number;
   pe: [number[], number, number, number] | null;
   id: [number[], number, number, number, number, number, number][];
+  /** Parte 5 (FORMAT 5): tick en que empezó la media ración en curso (−1). */
+  rd?: number;
 }
 
 export class Irse {
   /** 1 mientras dura la media ración. */
   racion = 0;
+  /** Parte 5: tick en que empezó la media ración en curso (−1: no hay). Lo lee `Males.hambriento`. */
+  racionDesde = -1;
   /** Carta de la media ración sin contestar (−1: ninguna). */
   racionCard = -1;
   /** Tick en que se dijo que no a la media ración (−1: nunca). */
@@ -149,7 +153,17 @@ export class Irse {
   /** Pone el hambre de la media ración en los sistemas (al empezar, al terminar y al cargar). */
   private aplicarRacion(): void {
     const st = systemsState(this.sim);
-    if (st) st.comerExtra = this.racion ? RACION_EXTRA : 0;
+    if (st) {
+      st.comerExtra = this.racion ? RACION_EXTRA : 0;
+      st.racionDesde = this.racion ? this.racionDesde : -1;
+    }
+  }
+
+  /** Parte 5, para pruebas y la demo: la colonia va a media ración desde el tick `desde` (como si se hubiera elegido). */
+  forzarRacion(desde: number): void {
+    this.racion = 1;
+    this.racionDesde = desde;
+    this.aplicarRacion();
   }
 
   /** Días de comida al ritmo de hoy (con media ración, si la hay). */
@@ -223,6 +237,7 @@ export class Irse {
       if (!this.sq.act) return;
       if (option === 0) {
         this.racion = 1;
+        this.racionDesde = sim.tick;
         this.aplicarRacion();
         this.animoRacion();
         sim.say(RACION.si);
@@ -315,6 +330,7 @@ export class Irse {
     const sim = this.sim;
     if (this.racion) {
       this.racion = 0;
+      this.racionDesde = -1;
       this.aplicarRacion();
     }
     for (const c of [this.racionCard, this.pend?.card ?? -1]) if (c >= 0) sim.cards = sim.cards.filter((k) => k.id !== c);
@@ -506,12 +522,15 @@ export class Irse {
       n: this.n,
       pe: this.pend ? [this.pend.p.slice(), this.pend.c, this.pend.card, this.pend.t] : null,
       id: this.idas.map((i) => [i.p.slice(), i.c, i.t, i.t0, i.v, i.r, i.e]),
+      ...(this.racion ? { rd: this.racionDesde } : {}),
     };
   }
 
   cargar(o: IrseSaved | undefined): void {
     if (o) {
       this.racion = o.r ? 1 : 0;
+      // Antes del FORMAT 5 no se guardaba cuándo empezó: cuenta desde que se carga.
+      this.racionDesde = this.racion ? (typeof o.rd === "number" ? o.rd : this.sim.tick) : -1;
       this.racionCard = o.rc;
       this.racionNo = o.rn;
       this.ultIda = o.u;

@@ -26,6 +26,12 @@
  * un hash sin estado (`hash3` de la semilla, el día y la persona): no gastan azar. El flujo "enfermeria" se pide solo con
  * enfermos (contagio, los dos momentos, la suerte de la atención). Lo que se guarda va en la clave `e4` del bloque
  * "enfermeria" solo si hubo un mal: SIN ENFERMEDAD NO HAY BLOQUE NUEVO NI CAMBIO DE `stateHash`.
+ * Sequías, parte 5 ("Hambre y enfermedad", 2026-12-26; decisión "Sequías, parte 5" en docs/decisiones.md): quien lleva
+ * días comiendo poco es débil como el mayor, el niño o el herido (`hambriento`: hambre ≥ HAMBRE_DEBIL, más de un día
+ * sin comer cuando tocaba; o media ración de la sequía desde hace RACION_DEBIL_DIAS o más). Se enferma más fácil (el
+ * frío y la charca por HAMBRE_X, el contagio por HAMBRE_X hasta CONTAGIO_MAX_HAMBRE), sana más lento (HAMBRE_SANA_PCT)
+ * y, como débil, el mal puede llevárselo donde la dificultad deja (calmo nunca). Los refugiados de un clan al que la
+ * sequía le secó la cosecha pueden traer la tos (`lleganConHambre`). `hambreHook` avisa a la sequía (el hilo).
  * Costo: una pasada por día por los colonos N0 (O(N) más, con enfermos de tos, O(enfermos × N)) y una mirada por enfermo
  * en la pasada de cada hora de E1.
  */
@@ -71,6 +77,16 @@ export const PODRIDO_PCT_MAX = 15;
 export const AGUA_BAJA_PCT = 4;
 /** De los que llegan de un clan con peste reciente, % de que el primero traiga la tos. */
 export const LLEGAN_PCT = 35;
+/** Sequías, parte 5: de los que llegan con hambre de un clan con la cosecha seca, % de que el primero traiga la tos. */
+export const LLEGAN_HAMBRE_PCT = 25;
+/** Parte 5, `hambriento`: hambre desde la que se lleva más de un día sin comer cuando tocaba (come a 120; muere a 255). */
+export const HAMBRE_DEBIL = 160;
+/** Parte 5, `hambriento`: días de media ración de la sequía desde los que se cuenta como débil. */
+export const RACION_DEBIL_DIAS = 7;
+/** Parte 5: el hambriento enferma más fácil (frío, charca y contagio por tanto) y sana más lento (% del tiempo). */
+export const HAMBRE_X = 2;
+export const CONTAGIO_MAX_HAMBRE = 40;
+export const HAMBRE_SANA_PCT = 150;
 /** Contagio: % por día = base + por cada otro en el cuarto, con tope; fuera de un cuarto, cerca es a tantas casillas. */
 export const CONTAGIO_BASE = 4;
 export const CONTAGIO_POR = 3;
@@ -134,6 +150,9 @@ export interface MalesCtx {
   atiende(p: number): number;
 }
 
+/** Sequías, parte 5: qué pasó con hambre (un hambriento enfermó, o llegaron con hambre y trajeron el mal). */
+export type HambreMal = "enfermo" | "llegan";
+
 export type GuardadoE4 = { e: unknown[]; inm: number[]; b: [string, number, number, number][]; um: number };
 
 const primer = (sim: Sim, p: number) => (p >= 0 ? (sim.names[p] ?? "Alguien") : "Alguien").split(" ")[0];
@@ -146,6 +165,9 @@ export class Males {
   brotes = new Map<Mal, Brote>();
   /** Tick de la última muerte por un mal (una por día como mucho). */
   ultMuerte = -DIA;
+  /** Sequías, parte 5: avisa que `p` enfermó de `mal` con hambre (el hilo de la sequía). No se guarda: lo pone la sequía. */
+  hambreHook: ((p: number, mal: Mal, k: HambreMal, causa: string) => void) | null = null;
+  private llegando = false;
 
   constructor(readonly c: MalesCtx) {}
 
@@ -210,6 +232,7 @@ export class Males {
     }
     b.n++;
     sim.say(T.dice[mal](n));
+    if (this.hambreHook && !this.llegando && this.hambriento(p)) this.hambreHook(p, mal, "enfermo", causa);
     this.c.cambio();
     return true;
   }
@@ -217,13 +240,32 @@ export class Males {
   // ---------------------------------------------------------------- débil y reposo
 
   /** ¿Es débil? (lo único que el mal puede matar). Devuelve el porqué o "". */
-  debil(p: number): "anciano" | "nino" | "herido" | "" {
+  debil(p: number): "anciano" | "nino" | "herido" | "hambriento" | "" {
     const pe = this.people;
     if (!pe) return "";
     if ((pe.lifeStage?.(p) ?? 1) === 2) return "anciano";
     if (pe.ageOf(p) < CHILD_WORK_AGE) return "nino";
     if (eventsOf(this.sim)?.ctx.injured(p)) return "herido";
+    if (this.hambriento(p)) return "hambriento";
     return "";
+  }
+
+  /**
+   * Sequías, parte 5: ¿lleva días comiendo poco? Medible y sin estado propio: su hambre pasó HAMBRE_DEBIL (más de un día
+   * sin comer cuando le tocaba: solo pasa sin comida en la despensa), o la colonia va a media ración de la sequía desde
+   * hace RACION_DEBIL_DIAS o más (`SystemsState.racionDesde`, que pone irse.ts).
+   */
+  hambriento(p: number): boolean {
+    const a = this.c.agente(p);
+    if (a < 0) return false;
+    if (this.sim.agents.hunger[a] >= HAMBRE_DEBIL) return true;
+    const st = this.c.st;
+    return st.comerExtra > 0 && this.sim.tick - st.racionDesde >= RACION_DEBIL_DIAS * DIA;
+  }
+
+  /** Días que tarda en sanar `p` del todo (`dias` de base): más con hambre. */
+  private sanaEn(p: number, dias: number): number {
+    return Math.round((this.hambriento(p) ? (dias * HAMBRE_SANA_PCT) / 100 : dias) * DIA);
   }
 
   /** El motivo para no trabajar (People.restHook): guarda cama o está aislado. */
@@ -267,7 +309,7 @@ export class Males {
         if (roll < riesgoComplica(pct, x.q >= 0 ? x.q : null)) this.agravar(p, x, deb);
         else {
           x.fase = 2;
-          x.hasta = now + Math.round(d.sanaDias * DIA);
+          x.hasta = now + this.sanaEn(p, d.sanaDias);
           sim.say(T.mejora(n));
         }
         this.c.cambio();
@@ -327,7 +369,7 @@ export class Males {
     if ((deb || sano) && now - this.ultMuerte >= DIA && ev?.ctx.hooks.kill) muere = this.c.muerte.desenlaceMal(horas, x.q >= 0 ? x.q : null);
     if (!muere || !ev?.ctx.hooks.kill) {
       x.fase = 2;
-      x.hasta = now + 2 * DIA;
+      x.hasta = now + this.sanaEn(p, 2);
       sim.say(T.vencio(n, MAL_ART[x.mal]));
       this.c.cambio();
       return;
@@ -350,7 +392,7 @@ export class Males {
     } else partes.push(T.muerte.nadie);
     if (MAL_DEF[x.mal].contagia && x.ais < 0) partes.push(T.muerte.sinAislar);
     const b = this.brotes.get(x.mal);
-    const fin = deb === "anciano" ? T.muerte.edad : deb === "nino" ? T.muerte.nino : deb === "herido" ? T.muerte.herido : T.muerte.sano;
+    const fin = deb === "anciano" ? T.muerte.edad : deb === "nino" ? T.muerte.nino : deb === "herido" ? T.muerte.herido : deb === "hambriento" ? T.muerte.hambriento : T.muerte.sano;
     return `${mayus(partes.join("; "))}${b ? ` (${T.brote(MAL_ART[x.mal], b.anio)})` : ""}. ${fin}`;
   }
 
@@ -593,13 +635,15 @@ export class Males {
       const p = ag.nameId[a];
       if (this.e.has(p)) continue;
       const pos = ag.pos[a];
+      // Parte 5: con hambre, el frío y la charca prenden más fácil (la misma tirada, el umbral por HAMBRE_X).
+      const xh = this.hambriento(p) ? HAMBRE_X : 1;
       // El frío: durmiendo a la intemperie en invierno, lejos del fuego.
-      if (frio && m.zOf(pos) === 0 && ag.activity[a] === Activity.Sleeping && !caliente(pos) && this.hash(p, SAL.frio) < FRIO_PM) {
+      if (frio && m.zOf(pos) === 0 && ag.activity[a] === Activity.Sleeping && !caliente(pos) && this.hash(p, SAL.frio) < FRIO_PM * xh) {
         if (this.enfermar(p, "tos", MAL_CAUSA_DE.frio)) nuevos++;
         continue;
       }
       // La charca: la cama (o donde duerme) a dos casillas de agua quieta, fuera del invierno.
-      if (!frio && agua && this.hash(p, SAL.charca) < CHARCA_PM) {
+      if (!frio && agua && this.hash(p, SAL.charca) < CHARCA_PM * xh) {
         const bed = ob?.puestoDe(a) ?? -1;
         const k = this.charcaCerca(bed >= 0 ? bed : pos);
         if (k && this.enfermar(p, "charca", MAL_CAUSA_DE.charca(k))) nuevos++;
@@ -673,7 +717,9 @@ export class Males {
       const pct = Math.min(CONTAGIO_MAX, CONTAGIO_BASE + CONTAGIO_POR * cand.length);
       for (const q of cand) {
         if (!this.cabe()) return;
-        if (rng.int(100) < pct) this.enfermar(q, "tos", MAL_CAUSA_DE.contagio(primer(sim, p)), p);
+        // Parte 5: con hambre se pega más (la misma tirada: el azar que se gasta no cambia).
+        const pq = this.hambriento(q) ? Math.min(CONTAGIO_MAX_HAMBRE, pct * HAMBRE_X) : pct;
+        if (rng.int(100) < pq) this.enfermar(q, "tos", MAL_CAUSA_DE.contagio(primer(sim, p)), p);
       }
     }
   }
@@ -683,6 +729,21 @@ export class Males {
     if (!pids.length) return;
     const p = pids[0];
     if (this.hash(p, SAL.llegan) % 100 < LLEGAN_PCT) this.enfermar(p, "tos", MAL_CAUSA_DE.refugiados(clan));
+  }
+
+  /**
+   * Sequías, parte 5: llegan refugiados de un clan al que la sequía le secó la cosecha (vienen flacos y del camino): el
+   * primero puede traer la tos. Hash sin estado, como `llegan`.
+   */
+  lleganConHambre(pids: readonly number[], clan: string): void {
+    if (!pids.length) return;
+    const p = pids[0];
+    if (this.hash(p, SAL.llegan) % 100 >= LLEGAN_HAMBRE_PCT) return;
+    const causa = MAL_CAUSA_DE.refugiadosHambre(clan);
+    this.llegando = true;
+    const prendio = this.enfermar(p, "tos", causa);
+    this.llegando = false;
+    if (prendio) this.hambreHook?.(p, "tos", "llegan", causa);
   }
 
   /** Vuelve una caravana propia de un clan con peste reciente: uno de los que van puede traer la tos. */

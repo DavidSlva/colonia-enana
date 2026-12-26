@@ -261,7 +261,7 @@ export class Exterior {
   /** Desde qué tick llegan refugiados (el primer año, no: la colonia es nueva). No se guarda; las pruebas lo bajan. */
   refugioDesde = TICKS_PER_YEAR;
   /** Enfermería E4: llegaron a quedarse personas del clan `clan` (los refugiados recibidos). Sin guardar. */
-  llegadaHook: ((pids: readonly number[], clan: number) => void) | null = null;
+  llegadaHook: ((pids: readonly number[], clan: number, cz?: string) => void) | null = null;
 
   /** Enfermería E4: ¿hubo peste en el clan `c` en el último medio año? (solo mira) */
   pesteReciente(c: number): boolean {
@@ -1052,7 +1052,7 @@ export class Exterior {
         llegan.push(sim.names.length - 1);
         n++;
       }
-      this.llegadaHook?.(llegan, o.c); // enfermería E4: los de un clan con peste pueden traer la tos
+      this.llegadaHook?.(llegan, o.c, h?.cz); // enfermería E4: los de un clan con peste pueden traer la tos (sequías, parte 5: y los del hambre de la sequía)
       this.w.relate(o.c, 8);
       if (seca) {
         seca.trato(o.c, "recibir", n);

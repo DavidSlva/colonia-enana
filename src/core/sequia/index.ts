@@ -33,17 +33,26 @@ import { ponerSequiaClima } from "../systems/clima";
 import { ponerSequiaDia, cartaSequia, diasDeComida, SEQUIA_HORIZONTE_DIAS } from "../systems/seasons";
 import { aguaOf } from "../systems/agua";
 import { dificultadDeSim } from "../enfermeria/muerte";
-import { CRONICA_SEQUIA, LLUVIA } from "../../content/sequia";
+import { enfermeriaOf } from "../enfermeria";
+import type { Mal } from "../enfermeria/api";
+import type { HambreMal } from "../enfermeria/males";
+import { CRONICA_SEQUIA, LLUVIA, ENFERMOS } from "../../content/sequia";
+import { MAL_ART } from "../../content/males";
+import { RACION_DEBIL_DIAS } from "../enfermeria/males";
+import { Activity, Tier } from "../agents";
+import { ADULT_AGE } from "../people/life";
+import { People } from "../people/people";
 import type { DificultadId } from "../../content/dificultad";
-import { Irse, type IrseSaved } from "./irse";
+import { Irse, ULTIMO_TRAS_LLUVIA, type IrseSaved } from "./irse";
 import { Vecinos, type VecinosSaved } from "./vecinos";
 
 export const SEQUIA_BLOB = "sequia";
 /**
  * 2 desde la parte 2 (campo `i`: apretarse e irse); 3 desde la parte 3 (campo `ve`: los vecinos); 4 desde la parte 4
- * (cada trato de `ve` suma las negativas que nadie eligió y el tick de la última elegida). Del 1 al 3 cargan.
+ * (cada trato de `ve` suma las negativas que nadie eligió y el tick de la última elegida); 5 desde la parte 5 (`rd` en
+ * `i`: cuándo empezó la media ración; `e5`: el hilo ya contó que el hambre trajo males). Del 1 al 4 cargan.
  */
-export const SEQUIA_FORMAT = 4;
+export const SEQUIA_FORMAT = 5;
 /** Fuente de la carta de cada primavera seca (la nueva reemplaza a la vieja). */
 export const SEQUIA_CARTA = "sequia:carta";
 
@@ -151,6 +160,8 @@ interface Saved {
   i?: IrseSaved;
   /** Parte 3 (vecinos.ts), desde el FORMAT 3. */
   ve?: VecinosSaved;
+  /** Parte 5, desde el FORMAT 5: tick de inicio de la sequía cuyo hilo ya dice que el hambre trajo males (solo si lo hay). */
+  e5?: number;
 }
 
 const modules = new WeakMap<Sim, Sequia>();
@@ -177,6 +188,8 @@ export class Sequia {
   readonly alEmpezar: ((s: SequiaActiva) => void)[] = [];
   readonly alTerminar: ((s: SequiaActiva) => void)[] = [];
   private registrado = false;
+  /** Parte 5: tick de inicio de la sequía cuyo hilo ya contó que con el hambre llegaron los males (−1). */
+  enf5 = -1;
   /** Parte 2: apretarse, irse y volver (irse.ts). */
   readonly irse: Irse = new Irse(this);
   /** Parte 3: la región también se seca (vecinos.ts). */
@@ -296,11 +309,31 @@ export class Sequia {
     for (const f of this.alTerminar) f(a);
   }
 
+  /**
+   * Parte 5: un mal entró con el hambre (`Males.hambreHook`). Mientras dura la sequía o en los días de después de la
+   * lluvia (ULTIMO_TRAS_LLUVIA), la primera vez de cada sequía queda una línea en su hilo, en pasado y sin cifras.
+   */
+  alEnfermarConHambre(p: number, mal: Mal, k: HambreMal): void {
+    const sim = this.sim;
+    const t0 = this.act ? this.act.t0 : this.lluvia >= 0 && sim.tick - this.lluvia < ULTIMO_TRAS_LLUVIA * TICKS_PER_DAY ? (this.hist[this.hist.length - 1]?.[0] ?? -1) : -1;
+    if (t0 < 0 || this.enf5 === t0) return;
+    this.enf5 = t0;
+    this.registrar();
+    const n = (sim.names[p] ?? "Alguien").split(" ")[0];
+    let x: string;
+    if (k === "llegan") {
+      const ap = (sim.names[p] ?? "").split(" ").slice(1).join(" ");
+      x = ENFERMOS.cronicaLlegan(ap || "de afuera", MAL_ART[mal]);
+    } else x = pick(ENFERMOS.cronica, this.hist.length)(n, MAL_ART[mal]);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: p, s: "sequia:enfermos", n: t0, x });
+  }
+
   serialize(): ArrayBuffer {
     const a = this.act;
     const o: Saved = { v: SEQUIA_FORMAT, a: a ? [a.t0, a.anios, a.fin, a.r] : null, f: this.finAnio, h: this.hist, l: this.lluvia };
     if (!this.irse.vacio()) o.i = this.irse.guardar();
     if (!this.vecinos.vacio()) o.ve = this.vecinos.guardar();
+    if (this.enf5 >= 0) o.e5 = this.enf5;
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
 
@@ -312,13 +345,14 @@ export class Sequia {
     this.lluvia = o.l;
     this.irse.cargar(o.i);
     this.vecinos.cargar(o.ve);
+    this.enf5 = typeof o.e5 === "number" ? o.e5 : -1;
     this.registrar();
   }
 }
 
 export function parseSequiaBlob(buf: ArrayBuffer): Saved {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Saved;
-  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2 && o.v !== 3 && o.v !== SEQUIA_FORMAT) || !Array.isArray(o.h) || typeof o.f !== "number") throw new Error("bloque de la sequía inválido");
+  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2 && o.v !== 3 && o.v !== 4 && o.v !== SEQUIA_FORMAT) || !Array.isArray(o.h) || typeof o.f !== "number") throw new Error("bloque de la sequía inválido");
   return o;
 }
 
@@ -375,6 +409,21 @@ export function enlazarSequia(sim: Sim): void {
   modules.get(sim)?.vecinos.enlazar();
 }
 
+/**
+ * Parte 5: engancha la sequía con las enfermedades (lo llama registerSystems después de instalar la enfermería). Sin
+ * sequía o sin enfermería no hace nada. El gancho solo escribe en el hilo: no cambia la partida.
+ */
+export function enlazarSequiaEnfermeria(sim: Sim): void {
+  const s = modules.get(sim);
+  const e = enfermeriaOf(sim);
+  if (!s || !e) return;
+  const prev = e.males.hambreHook;
+  e.males.hambreHook = (p, mal, k, causa) => {
+    prev?.(p, mal, k, causa);
+    s.alEnfermarConHambre(p, mal, k);
+  };
+}
+
 /** Para la demo: hace llover ya (termina la sequía en curso). */
 export function terminarSequia(sim: Sim): boolean {
   const s = modules.get(sim);
@@ -387,4 +436,27 @@ export function terminarSequia(sim: Sim): boolean {
 export function fechaSequia(t: number): string {
   const d = dateOf(t);
   return `año ${d.year}`;
+}
+
+/**
+ * Parte 5, para pruebas y la demo (`?demo=sequia&caso=enfermos`): sequía de `dias` días con la media ración desde hace
+ * más de RACION_DEBIL_DIAS (todos cuentan como débiles por hambre) y uno de los adultos ya tose. Con el contagio por
+ * dos, la tos se pega más; en clásico y Desquiciado el agravado puede morir (en calmo no). Al clan vecino también se le
+ * seca la cosecha: su gente llega con hambre y puede traer la tos. Devuelve quién enfermó (persona) o −1.
+ */
+export function enfermosDeSequia(sim: Sim, dias = 20): number {
+  const s = modules.get(sim);
+  const e = enfermeriaOf(sim);
+  if (!s || !e) return -1;
+  if (!s.act) forzarSequia(sim, 1, 1, dias);
+  s.irse.forzarRacion(sim.tick - (RACION_DEBIL_DIAS + 1) * TICKS_PER_DAY);
+  const ag = sim.agents;
+  const pe = sim.people instanceof People ? sim.people : null;
+  for (let a = 0; a < ag.count; a++) {
+    if (ag.activity[a] === Activity.Dead || ag.tier[a] !== Tier.Detailed) continue;
+    const p = ag.nameId[a];
+    if (pe && pe.ageOf(p) < ADULT_AGE) continue;
+    if (e.males.enfermar(p, "tos", ENFERMOS.causaDemo)) return p;
+  }
+  return -1;
 }

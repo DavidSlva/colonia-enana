@@ -230,6 +230,20 @@ export const ASALTO = {
   cronicaGuerra: (clan: string) => `El hambre de los ${clan} encendió el pleito que nos tenían.`,
 };
 
+/**
+ * Sequías, parte 5: hambre y enfermedad. Una línea en el hilo de la sequía, la primera vez que el hambre abre la puerta
+ * a un mal (en pasado y sin cifras). {n} quien enfermó, {mal} el mal con su artículo ("la tos"), {clan} de dónde venían.
+ */
+export const ENFERMOS = {
+  cronica: [
+    (n: string, mal: string) => `Con el hambre llegaron los males: ${n}, que llevaba días comiendo poco, cayó con ${mal}.`,
+    (n: string, mal: string) => `La sequía no mató solo de hambre: ${n}, flaco de tantos días a media ración, enfermó de ${mal}.`,
+  ],
+  /** La causa del primer enfermo de la demo (`?demo=sequia&caso=enfermos`). */
+  causaDemo: "Lleva días a media ración y el hambre le bajó las defensas",
+  cronicaLlegan: (clan: string, mal: string) => `Los ${clan} llegaron flacos de hambre y con ellos entró ${mal}.`,
+};
+
 function cap(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
