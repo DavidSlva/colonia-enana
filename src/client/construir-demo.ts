@@ -10,6 +10,7 @@ import { Activity, Tier } from "../core/agents";
 import { Mat } from "../core/materials";
 import { construirOf, TemaDe } from "../core/systems/construir";
 import { cavaOf } from "../core/systems/cava";
+import { renovarOf } from "../core/systems/renovar";
 import { SalaTipo } from "../content/cava";
 
 export function demoConstruir(sim: Sim): [number, number, number] | null {
@@ -139,10 +140,12 @@ export function demoMuros(sim: Sim): [number, number, number] | null {
  * Muros de verdad, parte 2 ("Casas con techo y puerta"): `demoConstruir("casas")` o, sin consola, `?demo=casas&era=0|1`.
  * Un pueblo de cinco casas de 5 × 5 alrededor de una plaza de losas, arriba (nivel 0) junto al primer colono, cada una
  * con su puerta hacia la plaza y uno de los colonos adentro (para ver quién está cuando el techo se abre). Son muros
- * hechos (`Construir.muros`), como los de una partida. Devuelve adónde mirar. La era del dibujo la pone el worker
- * (`era` del mensaje: solo vista, la partida no cambia de era).
+ * hechos (`Construir.muros`), como los de una partida. Devuelve adónde mirar. Parte 5: `era` es la de cada muro y losa de
+ * la demo (`Construir.eraDe`; la partida no cambia de era). Con `renovar` (`?demo=casas&renovar=1`), las casas quedan de
+ * eras viejas (Piedra Viva, Asentamiento y Bronce) y la renovación trabaja como si la colonia ya estuviera en la era
+ * `max(era, 3)`, sin el freno de la comida (solo en la demo): al darle ▶ se ven renovarse una por una.
  */
-export function demoCasas(sim: Sim, pisos = false): [number, number, number] | null {
+export function demoCasas(sim: Sim, pisos = false, era = 0, renovar = false, muralla = false): [number, number, number] | null {
   const c = construirOf(sim);
   if (!c) return null;
   const m = sim.map;
@@ -150,7 +153,8 @@ export function demoCasas(sim: Sim, pisos = false): [number, number, number] | n
   const vivos: number[] = [];
   for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) vivos.push(a);
   if (!vivos.length) return null;
-  const R = 13;
+  // Con la muralla (parte 5, `&muralla=1`) se despeja más: la muralla va a 17 casillas de la plaza.
+  const R = muralla ? 18 : 13;
   const cx = Math.max(R + 2, Math.min(m.w - R - 3, m.xOf(ag.pos[vivos[0]]))), cy = Math.max(R + 2, Math.min(m.h - R - 3, m.yOf(ag.pos[vivos[0]])));
   for (let y = cy - R - 1; y <= cy + R + 1; y++)
     for (let x = cx - R - 1; x <= cx + R + 1; x++) {
@@ -160,16 +164,20 @@ export function demoCasas(sim: Sim, pisos = false): [number, number, number] | n
       m.setMat(i, 29);
       if (m.marks[i]) m.clearMark(i);
     }
+  // La era de cada obra: la de la demo, o en la de renovar, una vieja por casa (la plaza y los caminos, de la Piedra Viva).
+  let eraAhora = renovar ? 0 : era;
   const muro = (x: number, y: number, mat: number) => {
     const i = m.idx(x, y, 0);
     m.setTile(i, Tile.Rock);
     m.setMat(i, mat);
     c.muros.add(i);
+    c.ponerEra(i, eraAhora);
   };
   const losa = (x: number, y: number, mat: number) => {
     const i = m.idx(x, y, 0);
     c.losas.set(i, [m.mats[i], mat]);
     m.setMat(i, mat);
+    c.ponerEra(i, eraAhora);
   };
   const adentro: number[] = [];
   const puertas: [number, number][] = [];
@@ -186,14 +194,36 @@ export function demoCasas(sim: Sim, pisos = false): [number, number, number] | n
       }
     adentro.push(m.idx(ccx, ccy, 0));
   };
-  casa(cx - 12, cy - 2, Mat.Granito);
-  casa(cx + 8, cy - 2, Mat.Caliza);
-  casa(cx - 2, cy - 12, Mat.Arenisca);
-  casa(cx - 9, cy + 6, Mat.Basalto);
-  casa(cx + 5, cy + 6, Mat.Granito);
+  const viejas = [0, 1, 2, 0, 1];
+  const casaDe = (k: number, x0: number, y0: number, mat: number) => {
+    if (renovar) eraAhora = viejas[k];
+    casa(x0, y0, mat);
+    if (renovar) eraAhora = 0;
+  };
+  casaDe(0, cx - 12, cy - 2, Mat.Granito);
+  casaDe(1, cx + 8, cy - 2, Mat.Caliza);
+  casaDe(2, cx - 2, cy - 12, Mat.Arenisca);
+  casaDe(3, cx - 9, cy + 6, Mat.Basalto);
+  casaDe(4, cx + 5, cy + 6, Mat.Granito);
+  if (renovar) {
+    const r = renovarOf(sim);
+    if (r) r.demo = { era: Math.max(3, era) };
+    sim.stock.stone += 200;
+  }
   // La plaza: losas de caliza.
   for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) losa(x, y, Mat.Caliza);
   if (pisos) caminosYSala(sim, cx, cy, puertas, losa);
+  if (muralla) {
+    // Muros, parte 5: la muralla alrededor (con su paso de dos al sur), una torre y un monumento, de la era de la demo.
+    const M = 17;
+    for (let k = -M; k <= M; k++) {
+      muro(cx + k, cy - M, Mat.Granito);
+      if (k < -1 || k > 0) muro(cx + k, cy + M, Mat.Granito);
+      if (k > -M && k < M) { muro(cx - M, cy + k, Mat.Granito); muro(cx + M, cy + k, Mat.Granito); }
+    }
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) muro(cx + 11 + x, cy - 13 + y, Mat.Caliza);
+    muro(cx - 11, cy - 12, Mat.Arenisca);
+  }
   // Uno adentro de cada casa; el resto, en la plaza (nadie queda adentro de la piedra).
   const libre = m.idx(cx, cy, 0);
   vivos.forEach((a, k) => { if (k < adentro.length) ag.pos[a] = adentro[k]; });

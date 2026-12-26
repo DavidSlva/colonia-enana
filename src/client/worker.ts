@@ -139,8 +139,6 @@ let pf: PathFinder | null = null;
 let paused = true;
 /** Sequías, parte 2: una demo abierta por enlace (`?demo=sequia&caso=…`) no se autoguarda (no pisa la partida de verdad). */
 let sinAutoguardar = false;
-/** Muros, parte 2: la era con que se dibujan los muros en `?demo=casas&era=N` (solo vista), o null: la de la partida. */
-let eraVistaDemo: number | null = null;
 let tps = BASE_TPS;
 let viewZ = 0;
 /** Prototipo 3D (tres.html): bloques ya enviados a la pantalla 3D, o null si no la hay. */
@@ -466,7 +464,7 @@ function snapshot(): void {
     const tAg = agentesEntre(tz0 * n, (tz1 + 1) * n);
     // Muros, parte 4: pulidas, grabados y la boca de cada sala hecha (su marco de madera).
     const cv = cavaOf(sim!);
-    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt, co?.muros, eraVistaDemo ?? erasOf(sim!)?.st.era ?? 0, co?.losas, co?.version,
+    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt, co?.muros, co?.eraDe ?? 0, co?.losas, co?.version,
       { pulidas: co?.pulidas, grabados: co?.grabados, puertas: puertasDeSalas(cv) }, cv?.version ?? -1);
     const dz = diosesOf(sim!); // MD1 → MD5: altares, luces y avatar del nivel pedido
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
@@ -1488,12 +1486,10 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "demo_construir":
       // Solo con `?demo=construir` (main.ts): losas, pulido y grabados para revisar el menú 🔨, tramo 2.
       if (!sim) break;
-      // Muros, parte 2: `caso` "casas" (cinco casas con su techo; `era` solo cambia el dibujo y la demo no se autoguarda).
-      if (msg.caso === "casas" || msg.caso === "salas3d") {
-        sinAutoguardar = true;
-        eraVistaDemo = typeof msg.era === "number" ? msg.era : null;
-      }
-      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : msg.caso === "casas" ? demoCasas(sim, !!msg.pisos) : msg.caso === "salas3d" ? demoSalas3d(sim) : demoConstruir(sim) });
+      // Muros, parte 2: `caso` "casas" (cinco casas con su techo; la demo no se autoguarda). Parte 5: `era` es la de cada
+      // obra de la demo (solo vista: la partida no cambia de era) y `renovar` las deja viejas para verlas renovarse.
+      if (msg.caso === "casas" || msg.caso === "salas3d") sinAutoguardar = true;
+      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : msg.caso === "casas" ? demoCasas(sim, !!msg.pisos, typeof msg.era === "number" ? msg.era : 0, !!msg.renovar, !!msg.muralla) : msg.caso === "salas3d" ? demoSalas3d(sim) : demoConstruir(sim) });
       dirty = true;
       lastSnap = 0;
       break;
