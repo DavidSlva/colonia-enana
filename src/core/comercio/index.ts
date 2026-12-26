@@ -794,7 +794,7 @@ export class Comercio {
       return !e || e.tiene >= e.reserva + YA_SOBRA_LOTES * CATS[cat].lote;
     };
     const season = Math.floor((this.sim.tick % TICKS_PER_YEAR) / TICKS_PER_SEASON);
-    const crowd = Math.floor((this.world.total(c) * 100) / Math.max(1, clan.capacity));
+    const crowd = Math.floor((this.world.total(c) * 100) / Math.max(1, this.world.capacidad(c)));
     const comidaOk = (season === 1 || season === 2 || crowd < 70) && this.comidaQuePuedeEntrar() >= CATS[Cat.Comida].lote;
     const PREF0 = [Cat.Herramienta, Cat.Cuero, Cat.Mena, Cat.Comida, Cat.Hueso, Cat.Vasija, Cat.Combustible, Cat.Piedra];
     const PREF1 = [Cat.Herramienta, Cat.Piedra, Cat.Mena, Cat.Cuero, Cat.Hueso, Cat.Vasija, Cat.Combustible];

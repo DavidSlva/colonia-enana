@@ -1,0 +1,836 @@
+/**
+ * Ciudades vecinas, parte 1: "Vecinos que cambian" (diseño "Colonia Enana: ciudades vecinas que se visitan", aprobado
+ * por David el 2026-12-26 con sus cinco decisiones como se recomendaban; anexo técnico y contrato con la guerra en el
+ * artifact de anexos; decisión "Ciudades vecinas, parte 1" en docs/decisiones.md).
+ *
+ * Cada clan del mundo (cohortes N2 de world/) tiene ahora una CIUDAD con su ficha (`FichaCiudad`): su era, el avance
+ * hacia la siguiente, la tierra cansada, su pico de gente, su muralla y hasta 8 hitos. Una vez por estación, después de
+ * `runSeason` del mundo y de la estación del exterior, clanes en orden de id y todo en enteros:
+ *
+ *  1. La tierra sostiene `capacity × MULT[era] × (100 − cansada) / 10000` (`WorldModule.capacidadHook`): una ciudad de
+ *     una era más alta sostiene más gente, y una tierra cansada, menos. Lo leen el crecimiento de siempre del mundo, las
+ *     pestes y hambrunas del exterior y el trato (todos por `WorldModule.capacidad`).
+ *  2. Llena al 85 % o más, la tierra se cansa (+4); bajo el 60 % descansa (−2); tope 65.
+ *  3. Llena al 110 % o más, a veces una mala cosecha se lleva una parte de su gente (hambre y gente que se va).
+ *  4. QUIEBRA: con la tierra muy cansada y un golpe (esa mala cosecha, o guerra, peste o hambre de hace dos estaciones o
+ *     menos), se va casi la mitad. Una cada seis años como mucho. Probabilidad por modo.
+ *  5. AVANCE: un poco cada estación, más con mucha gente y con vecinos más adelantados cerca (la colonia cuenta); nada
+ *     en un año con guerra, peste o hambre. A los 100 sube de era, hasta `ADELANTO` eras por encima de la colonia
+ *     (calmo 0, clásico 1, Desquiciado 2: decisión 2 de David).
+ *  6. OLVIDO: si su gente cae bajo el 45 % de su pico, baja una era (una vez cada cinco años).
+ *  7. CAÍDA: con menos de 50 personas, por modo, los últimos se van con el clan vivo más cercano y queda la ruina en el
+ *     mapa (decisión 3: puede caer en los tres modos). Un clan nuevo tiene cuatro años de gracia.
+ *  8. HIJA: una ciudad llena de la era 1 o más manda una familia a poblar una ruina de clan cercana o tierra buena libre
+ *     (`sumarClan`, como las hijas de la 9e), hasta 14 clanes vivos. Hereda lengua, cultura, espíritu y su era − 1.
+ *
+ * LO QUE SE OYE: cuatro hechos (pasó de era, se quebró, cayó, la volvieron a poblar) más la ciudad nueva, como hechos
+ * `Clase.Ciudad` del mundo exterior: corren como los rumores de siempre (fidelidad por distancia, caravanas, visitas),
+ * se olvidan a los dos años y viajan entre ciudades con `mezclarExterior`. Sin cartas nuevas que pausen; la caída de un
+ * clan del círculo (a 12 celdas o menos) da una carta informativa. La crónica cuenta el rumor en pasado, sin cifras.
+ *
+ * CONTRATO CON LA GUERRA (guerra parte 5 y ciudades 2, 3 y 5): `fichaDe(sim, c)` y `eraDeClan(sim, c)` (la era del
+ * vecino: reemplaza la de la colonia en `grupoClan` de campana/) y `golpear(c)`, por donde un golpe de guerra puede
+ * quebrar una ciudad de tierra cansada. La batalla nunca escribe la ficha: lo hará `aplicarHuella` (parte 3). La
+ * muralla (`m`: año y casas que encierra) ya se anota aquí, para que la ciudad de la parte 2 la levante donde estaba.
+ *
+ * Determinismo: azar solo de `sim.stream("vecinos")`; no toca los flujos "mundo" ni "exterior" (lo que cambia en ellos
+ * es consecuencia: más o menos gente). Bloque "vecinos" (JSON, FORMAT 1), del pueblo (`BLOQUES_DEL_PUEBLO`). Solo con
+ * mundo y exterior: una partida sin mundo no cambia. Una partida guardada sin el bloque recibe las eras según lo que su
+ * pueblo ya sabía, sin tierra cansada ni muralla (nadie se quiebra el día de la actualización).
+ * Costo: una pasada por estación sobre ≤ 14 clanes (con un barrido de vecinos: < 0,1 ms).
+ */
+import type { Sim } from "../sim";
+import { TICKS_PER_DAY, TICKS_PER_SEASON, TICKS_PER_YEAR } from "../calendar";
+import { worldOf, sumarClan, type WorldModule, type ClanDef } from "../world";
+import { cellDistance } from "../world/eval";
+import { exteriorOf, type Exterior } from "../exterior";
+import { historiaOf, puebloDeClan } from "../historia";
+import { erasOf } from "../eras";
+import { comercioOf, crecerClanesComercio } from "../comercio";
+import { caravanasOf, crecerClanesCaravanas } from "../comercio/caravana";
+import { peligroExtra } from "../ciudades/caravanas";
+import { BLOQUES_DEL_PUEBLO } from "../ciudades";
+import { DESCUBRIMIENTOS } from "../../content/saber";
+import { Clase, Portador } from "../../content/exterior";
+import type { DificultadId } from "../../content/dificultad";
+import {
+  Hito,
+  eraCiudad,
+  ESTADO_CIUDAD,
+  VECINOS_TXT,
+  RUMOR_CIUDAD,
+  CAUSA_CIUDAD,
+  CAIDA_CERCA,
+  type EstadoCiudad,
+} from "../../content/vecinos";
+
+export const VECINOS_BLOB = "vecinos";
+export const VECINOS_STREAM = "vecinos";
+const FORMAT = 1;
+const PERIOD = TICKS_PER_DAY;
+/** Corre al empezar la estación, después del exterior (607), las caravanas (611) y el mundo (613). */
+const OFFSET = TICKS_PER_DAY - 617;
+
+// --- números [M] del prototipo del anexo (puntos de partida) ---
+/** Cuánto sostiene la tierra según la era (%, índice = era). */
+export const MULT = [75, 100, 115, 130, 145, 160, 175, 190, 205] as const;
+export const ERA_MAX = MULT.length - 1;
+export const CANSA_SUBE = 4;
+export const CANSA_BAJA = 2;
+export const CANSA_MAX = 65;
+export const LLENA = 85;
+export const DESCANSA = 60;
+/** Mala cosecha: llena a este % o más, con esta probabilidad, se lleva este % de su gente. */
+export const COSECHA_LLENA = 110;
+export const COSECHA_PCT = 35;
+export const COSECHA_QUITA = 14;
+/** Quiebra: tierra cansada desde aquí, % por modo, gente que se va y años entre una y otra. */
+export const QUIEBRA_CANSA = 40;
+export const QUIEBRA_PCT: Readonly<Record<DificultadId, number>> = {
+  calmo: 8,
+  clasico: 20,
+  caotico: 30,
+};
+export const QUIEBRA_QUITA = 45;
+export const QUIEBRA_CADA = 6 * TICKS_PER_YEAR;
+/** Avance: base, con muchos adultos, por vecino más adelantado (tope por contacto) y a cuántas celdas. */
+export const AVANCE_BASE = 1;
+export const AVANCE_ADULTOS = 110;
+export const AVANCE_CONTACTO = 2;
+export const AVANCE_CONTACTO_MAX = 3;
+export const CONTACTO_DIST = 8;
+export const CONTACTO_COLONIA = 12;
+/** Eras que un vecino puede adelantar a la colonia (decisión 2 de David). */
+export const ADELANTO: Readonly<Record<DificultadId, number>> = {
+  calmo: 0,
+  clasico: 1,
+  caotico: 2,
+};
+/** Olvido: bajo este % de su pico, una vez cada tantos años. */
+export const OLVIDO_PCT = 45;
+export const OLVIDO_CADA = 5 * TICKS_PER_YEAR;
+/** Caída: con menos de esta gente, % por estación según el modo; gracia de un clan nuevo. */
+export const CAE_GENTE = 50;
+export const CAE_PCT: Readonly<Record<DificultadId, number>> = {
+  calmo: 15,
+  clasico: 35,
+  caotico: 50,
+};
+export const CAE_GRACIA = 4 * TICKS_PER_YEAR;
+/** Hija: llena a este %, desde esta era, % por estación, tope de clanes vivos, distancias. */
+export const HIJA_LLENA = 92;
+export const HIJA_ERA = 1;
+export const HIJA_PCT = 5;
+export const CLANES_MAX = 14;
+export const HIJA_RUINA_DIST = 6;
+export const HIJA_TIERRA_DIST = 6;
+/** La familia que sale: niños (tope), % de los adultos, ancianos (tope). */
+export const HIJA_NINOS = 12;
+export const HIJA_ADULTOS_PCT = 22;
+export const HIJA_ANCIANOS = 3;
+/** Una ciudad del círculo (para la carta de la caída). */
+export const CIRCULO = 12;
+/** Hitos que guarda la ficha. */
+export const HITOS_MAX = 8;
+/** Casas por persona en la ciudad de la parte 2 (la muralla encierra las de su año). */
+export const GENTE_POR_CASA = 7;
+export const CASAS_MAX = 48;
+/** Saberes del Asentamiento que su pueblo sabía para empezar en esa era. */
+export const SABERES_ASENTAMIENTO = 8;
+/** "Todavía no" (eras/): cada vez, los clanes del círculo avanzan esto (se arman más, como antes). */
+export const TODAVIA_AVANCE = 30;
+
+/** La ciudad de un clan. Unos 60 bytes en JSON; 14 clanes, menos de 2 KB. */
+export interface FichaCiudad {
+  /** Era (índice de ERAS). */
+  e: number;
+  /** Avance hacia la próxima, 0..100. */
+  a: number;
+  /** Tierra cansada, 0..CANSA_MAX. */
+  c: number;
+  /** Pico de gente. */
+  p: number;
+  /** Muralla: tick en que la levantaron y cuántas casas había (encierra esas). */
+  m?: [number, number];
+  /** Tick de la última quiebra. */
+  q?: number;
+  /** Tick del último olvido. */
+  o?: number;
+  /** Hasta HITOS_MAX hitos: [tick, Hito, clan relacionado o −1]. */
+  h: [number, number, number][];
+  /** Tick en que nació (hija o ruina repoblada) y de qué clan salió. */
+  nace?: number;
+  de?: number;
+  /** Clan caído: tick de la caída y quién volvió a poblar su ruina. */
+  cae?: number;
+  ru?: number;
+  /** Ciudades 2 y 3 (aún no): cómo la vimos la última vez [tick, gente, casas] y la huella de guerra. Se guardan si existen. */
+  v?: [number, number, number];
+}
+
+/** Lo que la ficha del clan muestra de su ciudad (va en `ClanView.ciudad`). */
+export interface CiudadView {
+  era: number;
+  eraNombre: string;
+  estado: EstadoCiudad;
+  /** "Era del Bronce · unas 250 personas · creciendo". */
+  linea: string;
+  /** "Según cuentan…" mientras nadie la vio (hasta la parte 2, siempre). */
+  segun: string;
+  /** Eras que nos lleva (0 si no nos adelanta). */
+  adelante: number;
+  hitos: string[];
+  muralla: boolean;
+}
+
+const idiv = (a: number, b: number) => Math.trunc(a / b);
+const anioDe = (t: number) => Math.floor(t / TICKS_PER_YEAR) + 1;
+
+/** Saberes del Asentamiento (por id), para la era de partida. */
+let asentamiento: ReadonlySet<string> | null = null;
+function saberesAsentamiento(): ReadonlySet<string> {
+  return (asentamiento ??= new Set(
+    DESCUBRIMIENTOS.filter((d) => d.era === "asentamiento").map((d) => d.id),
+  ));
+}
+
+export class Vecinos {
+  fichas: FichaCiudad[] = [];
+  /** Lo último que se vio de "Todavía no" (eras/): cuando sube, los clanes del círculo avanzan. */
+  tv = 0;
+  /** Golpes de guerra por clan (tick), para la quiebra (contrato con la guerra). Se guardan. */
+  golpes: [number, number][] = [];
+  version = 0;
+  /** Solo vista (la demo por enlace): la ficha muestra los hitos sin esperar a que llegue la noticia. No se guarda. */
+  verTodo = false;
+
+  constructor(
+    readonly sim: Sim,
+    readonly w: WorldModule,
+    readonly modo: DificultadId,
+  ) {}
+
+  private get rng() {
+    return this.sim.stream(VECINOS_STREAM);
+  }
+
+  private ex(): Exterior | undefined {
+    return exteriorOf(this.sim);
+  }
+
+  /** Era de la colonia (índice de ERAS). */
+  eraColonia(): number {
+    return erasOf(this.sim)?.st.era ?? 0;
+  }
+
+  /** Era de partida de un clan: la de lo que su pueblo sabía (8 o más saberes del Asentamiento: Asentamiento). */
+  eraInicial(c: number): number {
+    const h = historiaOf(this.sim)?.h;
+    const p = h ? puebloDeClan(h, c) : undefined;
+    const as = saberesAsentamiento();
+    const n = p ? p.saber.filter((s) => as.has(s)).length : 0;
+    return (
+      (n >= SABERES_ASENTAMIENTO ? 1 : 0) + Math.max(0, this.eraColonia() - 2)
+    );
+  }
+
+  /** Fichas de todos los clanes de la semilla (partida nueva o vieja sin bloque). `nueva`: con avance y cansancio al azar. */
+  iniciar(nueva: boolean): void {
+    const r = this.rng;
+    this.fichas = [];
+    // Nadie empieza más adelante de lo que el modo deja (calmo: ninguno por delante de la colonia).
+    const tope = Math.min(ERA_MAX, this.eraColonia() + ADELANTO[this.modo]);
+    for (const cl of this.w.world.clans) {
+      const f: FichaCiudad = {
+        e: Math.min(tope, this.eraInicial(cl.id)),
+        a: 0,
+        c: 0,
+        p: this.w.total(cl.id),
+        h: [],
+      };
+      if (nueva) {
+        f.a = r.int(60);
+        f.c = r.int(25);
+      }
+      if (this.w.gone[cl.id]) f.cae = this.sim.tick;
+      this.fichas.push(f);
+    }
+    this.tv = erasOf(this.sim)?.st.vecinos ?? 0;
+    this.version++;
+  }
+
+  /** Los clanes que sumó otro (las hijas de la 9e) reciben su ficha con la era de la colonia. */
+  private asegurar(): void {
+    for (let c = this.fichas.length; c < this.w.world.clans.length; c++)
+      this.fichas.push({
+        e: Math.min(ERA_MAX, this.eraColonia()),
+        a: 0,
+        c: 0,
+        p: this.w.total(c),
+        h: [],
+        nace: this.sim.tick,
+      });
+  }
+
+  ficha(c: number): FichaCiudad | undefined {
+    return this.fichas[c];
+  }
+
+  /** La era del vecino (contrato con la guerra), o null si no tiene ficha. */
+  eraDe(c: number): number | null {
+    const f = this.fichas[c];
+    return f ? f.e : null;
+  }
+
+  /** Cuánta gente sostiene hoy su tierra (regla 1). */
+  capacidad(c: number): number {
+    const cl = this.w.world.clans[c];
+    const f = this.fichas[c];
+    if (!f) return cl.capacity;
+    return Math.max(
+      20,
+      idiv(cl.capacity * MULT[Math.min(ERA_MAX, f.e)] * (100 - f.c), 10000),
+    );
+  }
+
+  private crowd(c: number): number {
+    return idiv(this.w.total(c) * 100, Math.max(1, this.capacidad(c)));
+  }
+
+  /** Contrato con la guerra: un golpe de guerra al clan `c` (cuenta para la quiebra como una guerra de fuera). */
+  golpear(c: number): void {
+    this.golpes = this.golpes.filter((g) => g[0] !== c);
+    this.golpes.push([c, this.sim.tick]);
+    this.version++;
+  }
+
+  hito(c: number, k: Hito, otro = -1): void {
+    const f = this.fichas[c];
+    f.h.push([this.sim.tick, k, otro]);
+    if (f.h.length > HITOS_MAX) f.h.splice(0, f.h.length - HITOS_MAX);
+  }
+
+  /** Un hecho de la ciudad para el mundo exterior: corre como rumor (y, en el círculo, se sabe ya si `yaSabido`). */
+  contar(c: number, q: string, cx: string, yaSabido = false): void {
+    const ex = this.ex();
+    if (!ex) return;
+    const h = ex.nuevoHecho(Clase.Ciudad, c, -1, 0, "ciudad", cx);
+    h.q = q;
+    if (yaSabido)
+      ex.saber(
+        h.id,
+        Portador.Boca,
+        -1,
+        ex.fidelidadBoca(Math.max(1, this.w.distance(this.w.world.clans[c]))),
+      );
+  }
+
+  // ------------------------------------------------------------------ la estación
+
+  estacion(): void {
+    const sim = this.sim;
+    const w = this.w;
+    this.asegurar();
+    const r = this.rng;
+    const ex = this.ex();
+    const now = sim.tick;
+    const col = this.eraColonia();
+    const tope = Math.min(ERA_MAX, col + ADELANTO[this.modo]);
+    // "Todavía no" (eras/): los clanes del círculo que se asentaron sin nosotros se adelantan.
+    const tv = erasOf(sim)?.st.vecinos ?? 0;
+    if (tv > this.tv) {
+      for (const cl of w.world.clans)
+        if (!w.gone[cl.id] && w.distance(cl) <= CIRCULO)
+          this.fichas[cl.id].a = Math.min(
+            100,
+            this.fichas[cl.id].a + TODAVIA_AVANCE * (tv - this.tv),
+          );
+    }
+    this.tv = tv;
+    const hechos = ex?.hechos ?? [];
+    const conGolpe = (c: number, desde: number): string | null => {
+      for (const h of hechos) {
+        if (h.t < desde || (h.a !== c && h.b !== c)) continue;
+        if (h.k === Clase.Guerra) return CAUSA_CIUDAD.golpeGuerra;
+        if (h.a === c && h.k === Clase.Peste) return CAUSA_CIUDAD.golpePeste;
+        if (h.a === c && h.k === Clase.Hambruna)
+          return CAUSA_CIUDAD.golpeHambre;
+      }
+      for (const g of this.golpes)
+        if (g[0] === c && g[1] >= desde) return CAUSA_CIUDAD.golpeGuerra;
+      return null;
+    };
+    const anioMalo = (c: number) =>
+      hechos.some(
+        (h) =>
+          (h.k === Clase.Guerra && h.fin < 0 && (h.a === c || h.b === c)) ||
+          (h.a === c &&
+            (h.k === Clase.Peste || h.k === Clase.Hambruna) &&
+            now - h.t < TICKS_PER_YEAR),
+      );
+    const n0 = w.world.clans.length;
+    for (let id = 0; id < n0; id++) {
+      const cl = w.world.clans[id];
+      const f = this.fichas[id];
+      if (w.gone[id]) {
+        if (f.cae === undefined) f.cae = now; // se dispersó por lo de siempre (menos de 8)
+        continue;
+      }
+      const cap = this.capacidad(id);
+      const cr = idiv(w.total(id) * 100, Math.max(1, cap));
+      // 2. La tierra se cansa o descansa.
+      if (cr >= LLENA) f.c = Math.min(CANSA_MAX, f.c + CANSA_SUBE);
+      else if (cr < DESCANSA) f.c = Math.max(0, f.c - CANSA_BAJA);
+      // 3. Mala cosecha.
+      let golpe: string | null = null;
+      if (cr >= COSECHA_LLENA && r.int(100) < COSECHA_PCT) {
+        w.quitarPct(id, COSECHA_QUITA);
+        golpe = CAUSA_CIUDAD.golpeCosecha;
+      }
+      f.p = Math.max(f.p, w.total(id));
+      // 4. Quiebra.
+      golpe ??= conGolpe(id, now - 2 * TICKS_PER_SEASON);
+      if (
+        f.c >= QUIEBRA_CANSA &&
+        golpe &&
+        (f.q === undefined || now - f.q >= QUIEBRA_CADA) &&
+        r.int(100) < QUIEBRA_PCT[this.modo]
+      ) {
+        f.q = now;
+        w.quitarPct(id, QUIEBRA_QUITA);
+        this.hito(id, Hito.Quiebra);
+        this.contar(
+          id,
+          RUMOR_CIUDAD.quiebra(cl.name),
+          CAUSA_CIUDAD.quiebra(golpe),
+        );
+      }
+      // Muralla (para la ciudad de la parte 2): belicosos, atacados o desde el Hierro.
+      if (
+        !f.m &&
+        (cl.warlike ||
+          f.e >= 3 ||
+          hechos.some((h) => h.k === Clase.Guerra && h.b === id))
+      ) {
+        f.m = [now, Math.min(CASAS_MAX, idiv(w.total(id), GENTE_POR_CASA))];
+        this.hito(id, Hito.Muralla);
+      }
+      // 5. Avance.
+      if (!anioMalo(id)) {
+        let v = AVANCE_BASE + (w.pop[id * 3 + 1] >= AVANCE_ADULTOS ? 1 : 0);
+        let m = 0;
+        for (const d of w.world.clans)
+          if (
+            d.id !== id &&
+            !w.gone[d.id] &&
+            this.fichas[d.id] &&
+            this.fichas[d.id].e > f.e &&
+            cellDistance(cl.x, cl.y, d.x, d.y) <= CONTACTO_DIST
+          )
+            m++;
+        if (col > f.e && w.distance(cl) <= CONTACTO_COLONIA) m++;
+        v += Math.min(AVANCE_CONTACTO_MAX, m * AVANCE_CONTACTO);
+        f.a += v;
+        if (f.a >= 100 && f.e < tope) {
+          f.a = 0;
+          f.e++;
+          this.hito(id, Hito.SubeEra);
+          this.contar(
+            id,
+            RUMOR_CIUDAD.era(cl.name, eraCiudad(f.e)),
+            m > 0 ? CAUSA_CIUDAD.eraContacto : CAUSA_CIUDAD.eraSola,
+          );
+        }
+        f.a = Math.min(100, f.a);
+      }
+      // 6. Olvido.
+      if (
+        f.e > 0 &&
+        w.total(id) * 100 < f.p * OLVIDO_PCT &&
+        (f.o === undefined || now - f.o >= OLVIDO_CADA)
+      ) {
+        f.e--;
+        f.a = 50;
+        f.o = now;
+        f.p = idiv(w.total(id) * 13, 10);
+        this.hito(id, Hito.Olvida);
+      }
+      // 7. Caída.
+      if (
+        w.total(id) < CAE_GENTE &&
+        (f.nace === undefined || now - f.nace >= CAE_GRACIA) &&
+        r.int(100) < CAE_PCT[this.modo]
+      ) {
+        this.caer(id);
+        continue;
+      }
+      // 8. Hija.
+      if (
+        cr >= HIJA_LLENA &&
+        f.e >= HIJA_ERA &&
+        this.vivos() < CLANES_MAX &&
+        r.int(100) < HIJA_PCT
+      )
+        this.hija(id);
+    }
+    this.golpes = this.golpes.filter((g) => now - g[1] < 2 * TICKS_PER_SEASON);
+    this.version++;
+  }
+
+  vivos(): number {
+    let n = 0;
+    for (let c = 0; c < this.w.world.clans.length; c++)
+      if (!this.w.gone[c]) n++;
+    return n;
+  }
+
+  /** El clan cae: los últimos se van con el vivo más cercano y queda la ruina. */
+  caer(id: number): void {
+    const w = this.w;
+    const cl = w.world.clans[id];
+    let con: ClanDef | null = null;
+    for (const d of w.world.clans)
+      if (
+        d.id !== id &&
+        !w.gone[d.id] &&
+        (!con ||
+          cellDistance(d.x, d.y, cl.x, cl.y) <
+            cellDistance(con.x, con.y, cl.x, cl.y))
+      )
+        con = d;
+    if (con) w.mudarGente(id, con.id);
+    else w.quitarPct(id, 100);
+    w.dejarClan(id);
+    const f = this.fichas[id];
+    f.cae = this.sim.tick;
+    this.hito(id, Hito.Cae, con ? con.id : -1);
+    const cerca = w.distance(cl) <= CIRCULO;
+    this.contar(
+      id,
+      con ? RUMOR_CIUDAD.cae(cl.name, con.name) : RUMOR_CIUDAD.caeSola(cl.name),
+      CAUSA_CIUDAD.cae,
+      cerca,
+    );
+    if (cerca)
+      this.sim.addCard({
+        title: corto(CAIDA_CERCA.titulo(cl.name), 32),
+        text: corto(CAIDA_CERCA.texto(cl.name, con?.name ?? null), 230),
+        options: [],
+        gravity: "neutra",
+        cause: CAIDA_CERCA.causa,
+        source: "vecinos:cae",
+      });
+  }
+
+  /** La ciudad llena manda una familia: a una ruina de clan cercana o a tierra buena libre (`ruinaPedida`: la demo). */
+  hija(id: number, ruinaPedida = -1): number {
+    const sim = this.sim;
+    const w = this.w;
+    const W = w.world;
+    const cl = W.clans[id];
+    const f = this.fichas[id];
+    const libre = (x: number, y: number, d: number) =>
+      x >= 0 &&
+      y >= 0 &&
+      x < W.w &&
+      y < W.h &&
+      cellDistance(x, y, w.x, w.y) >= 3 &&
+      !W.clans.some((k) => !w.gone[k.id] && cellDistance(k.x, k.y, x, y) < d);
+    let ruina: ClanDef | null =
+      ruinaPedida >= 0 &&
+      w.gone[ruinaPedida] &&
+      this.fichas[ruinaPedida]?.ru === undefined
+        ? W.clans[ruinaPedida]
+        : null;
+    if (!ruina)
+      for (const k of W.clans)
+        if (
+          w.gone[k.id] &&
+          this.fichas[k.id]?.ru === undefined &&
+          cellDistance(k.x, k.y, cl.x, cl.y) <= HIJA_RUINA_DIST &&
+          libre(k.x, k.y, 3) &&
+          (!ruina ||
+            cellDistance(k.x, k.y, cl.x, cl.y) <
+              cellDistance(ruina.x, ruina.y, cl.x, cl.y))
+        )
+          ruina = k;
+    let x = -1,
+      y = -1;
+    if (ruina) ((x = ruina.x), (y = ruina.y));
+    else {
+      const r = this.rng;
+      let best = -1;
+      for (
+        let yy = cl.y - HIJA_TIERRA_DIST;
+        yy <= cl.y + HIJA_TIERRA_DIST;
+        yy++
+      )
+        for (
+          let xx = cl.x - HIJA_TIERRA_DIST;
+          xx <= cl.x + HIJA_TIERRA_DIST;
+          xx++
+        ) {
+          if (!libre(xx, yy, 4)) continue;
+          const i = yy * W.w + xx;
+          const wt = W.water[i];
+          if (
+            wt === 1 ||
+            wt === 2 ||
+            W.life[i] < 30 ||
+            W.clans.some((k) => k.x === xx && k.y === yy)
+          )
+            continue;
+          const v = W.life[i] * 32 + r.int(20 * 32);
+          if (v > best) ((best = v), (x = xx), (y = yy));
+        }
+    }
+    if (x < 0) return -1;
+    const sale = w.quitarGente(id, [
+      Math.min(w.pop[id * 3], HIJA_NINOS),
+      idiv(w.pop[id * 3 + 1] * HIJA_ADULTOS_PCT, 100),
+      Math.min(w.pop[id * 3 + 2], HIJA_ANCIANOS),
+    ]);
+    const i = y * W.w + x;
+    const viejo = W;
+    const nuevo = sumarClan(
+      w,
+      {
+        name: this.nombreHija(cl),
+        x,
+        y,
+        values: cl.values,
+        spirit: cl.spirit,
+        warlike: cl.warlike,
+        pop: sale,
+        lang: cl.lang,
+        capacity: 60 + W.life[i] * 3 + (W.river[i] >= 0 ? 60 : 0),
+      },
+      { relacion: w.relation[id] },
+    );
+    const co = comercioOf(sim);
+    if (co) crecerClanesComercio(co);
+    const car = caravanasOf(sim);
+    if (car) crecerClanesCaravanas(car);
+    const pe = peligroExtra.get(viejo);
+    if (pe) peligroExtra.set(w.world, pe);
+    this.fichas[nuevo] = {
+      e: Math.max(0, f.e - 1),
+      a: 0,
+      c: 0,
+      p: w.total(nuevo),
+      h: [],
+      nace: sim.tick,
+      de: id,
+    };
+    const nn = w.world.clans[nuevo].name;
+    if (ruina) {
+      this.fichas[ruina.id].ru = nuevo;
+      this.hito(ruina.id, Hito.Repoblada, nuevo);
+      this.hito(nuevo, Hito.Refundada, id);
+      this.contar(
+        nuevo,
+        RUMOR_CIUDAD.refundada(ruina.name, cl.name),
+        CAUSA_CIUDAD.hija,
+      );
+    } else {
+      this.hito(nuevo, Hito.Nace, id);
+      this.contar(nuevo, RUMOR_CIUDAD.nace(nn, cl.name), CAUSA_CIUDAD.hija);
+    }
+    return nuevo;
+  }
+
+  /** Nombre de la familia nueva en la lengua de su clan (puro: `name`, no `fresh`), sin repetir uno del mundo. */
+  private nombreHija(cl: ClanDef): string {
+    const usados = new Set(this.w.world.clans.map((k) => k.name.toLowerCase()));
+    const lengua = this.sim.lengua;
+    if (lengua) {
+      for (let k = 0; k < 12; k++) {
+        const n = lengua
+          .name(
+            cl.id + 1,
+            "clan",
+            (this.w.world.seed ^
+              (this.w.world.clans.length * 7919) ^
+              (k * 104729)) >>>
+              0,
+          )
+          .word.split(" ")[0];
+        if (n && !usados.has(n.toLowerCase())) return n;
+      }
+    }
+    return `${cl.name}${this.w.world.clans.length}`;
+  }
+
+  // ------------------------------------------------------------------ vista
+
+  vista(c: number): CiudadView | null {
+    const f = this.fichas[c];
+    if (!f) return null;
+    const w = this.w;
+    const now = this.sim.tick;
+    const gente = w.total(c);
+    const col = this.eraColonia();
+    let estado: EstadoCiudad;
+    if (w.gone[c]) estado = "ruina";
+    else if (f.q !== undefined && now - f.q < 2 * TICKS_PER_YEAR)
+      estado = "crisis";
+    else {
+      const cr = this.crowd(c);
+      if (cr >= LLENA && f.c >= QUIEBRA_CANSA) estado = "cansada";
+      else if (gente * 100 < f.p * 70) estado = "menguando";
+      else if (cr >= LLENA) estado = "llena";
+      else estado = "creciendo";
+    }
+    const nombre = (k: number) => w.world.clans[k]?.name ?? "";
+    const lineas: string[] = [];
+    for (const [t, k, otro] of f.h) {
+      // Se sabe lo que pudo llegar de boca en boca (dos días por celda).
+      if (
+        !this.verTodo &&
+        now < t + Math.max(1, w.distance(w.world.clans[c])) * 2 * TICKS_PER_DAY
+      )
+        continue;
+      lineas.push(
+        VECINOS_TXT.hito(
+          k as Hito,
+          anioDe(t),
+          eraCiudad(k === Hito.Olvida ? f.e : this.eraEnHito(f, t)),
+          nombre(otro),
+        ),
+      );
+    }
+    const linea = w.gone[c]
+      ? `${VECINOS_TXT.ruinaLinea(anioDe(f.cae ?? now))}${f.ru !== undefined ? ` · ${VECINOS_TXT.repoblada(nombre(f.ru))}` : ""}`
+      : VECINOS_TXT.linea(eraCiudad(f.e), gente, ESTADO_CIUDAD[estado]);
+    return {
+      era: f.e,
+      eraNombre: eraCiudad(f.e),
+      estado,
+      linea,
+      segun: VECINOS_TXT.segun,
+      adelante: w.gone[c] ? 0 : Math.max(0, f.e - col),
+      hitos: lineas.reverse(),
+      muralla: !!f.m,
+    };
+  }
+
+  /** La era a la que llegaron en un hito de subida: la de hoy menos las subidas posteriores más los olvidos posteriores. */
+  private eraEnHito(f: FichaCiudad, t: number): number {
+    let e = f.e;
+    for (const [tt, k] of f.h)
+      if (tt > t) e += k === Hito.SubeEra ? -1 : k === Hito.Olvida ? 1 : 0;
+    return Math.max(0, e);
+  }
+
+  // ------------------------------------------------------------------ guardado
+
+  serialize(): ArrayBuffer {
+    const d: VecinosBlob = {
+      f: FORMAT,
+      tv: this.tv,
+      g: this.golpes.map((g) => [g[0], g[1]]),
+      c: this.fichas.map((f) => ({
+        ...f,
+        h: f.h.map((x) => [x[0], x[1], x[2]]),
+      })),
+    };
+    return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
+  }
+
+  restore(d: VecinosBlob): void {
+    this.tv = d.tv;
+    this.golpes = d.g.map((g) => [g[0], g[1]]);
+    this.fichas = d.c.map((f) => {
+      const o: FichaCiudad = {
+        e: f.e,
+        a: f.a,
+        c: f.c,
+        p: f.p,
+        h: f.h.map((x) => [x[0], x[1], x[2]]),
+      };
+      for (const k of ["q", "o", "nace", "de", "cae", "ru"] as const)
+        if (Number.isInteger(f[k])) o[k] = f[k];
+      if (Array.isArray(f.m)) o.m = [f.m[0], f.m[1]];
+      if (Array.isArray(f.v)) o.v = [f.v[0], f.v[1], f.v[2]];
+      return o;
+    });
+  }
+}
+
+const corto = (s: string, max: number) =>
+  s.length <= max ? s : `${s.slice(0, max - 1)}…`;
+
+interface VecinosBlob {
+  f: number;
+  tv: number;
+  g: number[][];
+  c: FichaCiudad[];
+}
+
+/** Lee y valida un bloque "vecinos" (lanza Error si está dañado; null si es de otro formato: empieza de cero). */
+export function parseVecinosBlob(buf: ArrayBuffer): VecinosBlob | null {
+  const d = JSON.parse(
+    new TextDecoder().decode(new Uint8Array(buf)),
+  ) as VecinosBlob;
+  if (d.f !== FORMAT) return null;
+  const int = (v: unknown) => typeof v === "number" && Number.isInteger(v);
+  if (!int(d.tv) || !Array.isArray(d.g) || !Array.isArray(d.c))
+    throw new Error("vecinos: bloque dañado");
+  for (const f of d.c)
+    if (
+      !f ||
+      ![f.e, f.a, f.c, f.p].every(int) ||
+      f.e < 0 ||
+      f.e > ERA_MAX ||
+      !Array.isArray(f.h) ||
+      f.h.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int))
+    )
+      throw new Error("vecinos: ficha dañada");
+  return d;
+}
+
+const modules = new WeakMap<Sim, Vecinos>();
+
+export function vecinosOf(sim: Sim): Vecinos | undefined {
+  return modules.get(sim);
+}
+
+/** Contrato con la guerra: la ficha de la ciudad del clan `c` (solo lectura; null sin ciudades vecinas). */
+export function fichaDe(sim: Sim, c: number): Readonly<FichaCiudad> | null {
+  return modules.get(sim)?.ficha(c) ?? null;
+}
+
+/** Contrato con la guerra: la era del vecino `c` (null sin ciudades vecinas: entonces vale la de antes). */
+export function eraDeClan(sim: Sim, c: number): number | null {
+  return modules.get(sim)?.eraDe(c) ?? null;
+}
+
+/**
+ * Instala las ciudades vecinas (lo llama registerSystems después del exterior y la sequía). Sin mundo o sin exterior no
+ * hace nada. El modo es el del exterior (la dificultad de la partida).
+ */
+export function installVecinos(sim: Sim): Vecinos | null {
+  const blob = sim.restoreBlobs?.[VECINOS_BLOB];
+  if (blob) delete sim.restoreBlobs![VECINOS_BLOB];
+  const w = worldOf(sim);
+  const ex = exteriorOf(sim);
+  if (!w || !ex) return null;
+  const v = new Vecinos(sim, w, ex.dif.id);
+  const d = blob ? parseVecinosBlob(blob) : null;
+  if (d) v.restore(d);
+  else v.iniciar(sim.tick === 0);
+  modules.set(sim, v);
+  w.capacidadHook = (c) => v.capacidad(c);
+  w.ciudadHook = (c) => v.vista(c);
+  sim.addSystem({
+    name: "vecinos",
+    period: PERIOD,
+    offset: OFFSET,
+    run: () => {
+      if (sim.tick % TICKS_PER_SEASON < TICKS_PER_DAY) v.estacion();
+    },
+  });
+  sim.saveHooks.set(VECINOS_BLOB, () => v.serialize());
+  BLOQUES_DEL_PUEBLO.add(VECINOS_BLOB);
+  return v;
+}

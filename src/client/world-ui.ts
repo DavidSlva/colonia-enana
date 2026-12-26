@@ -236,6 +236,20 @@ export class WorldMap {
     for (const c of v.clans) {
       const name: WorldIconName = c.gone ? "ruin" : c.warlike ? "fort" : "clan";
       drawIcon(name, st.mode === "game" ? relationColor(c.relation) : "#c4b296", c.x, c.y);
+      // Ciudades vecinas, parte 1: la era de su ciudad (número chico abajo a la derecha; rojo en crisis, dorado si nos lleva).
+      if (st.mode === "game" && c.ciudad && !c.gone) {
+        const q = placed[placed.length - 1];
+        const r = Math.max(5, Math.round(5 * d));
+        ctx.beginPath();
+        ctx.arc(q.x1 - r * 0.4, q.y1 - r * 0.4, r, 0, Math.PI * 2);
+        ctx.fillStyle = c.ciudad.estado === "crisis" ? "#a8322b" : c.ciudad.adelante > 0 ? "#b8892a" : "rgba(21,16,12,.8)";
+        ctx.fill();
+        ctx.fillStyle = "#f4ead8";
+        ctx.font = `bold ${Math.round(r * 1.4)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(c.ciudad.era + 1), q.x1 - r * 0.4, q.y1 - r * 0.35);
+      }
     }
     // La colonia y los visitantes acampados.
     if (v.colony) {
@@ -478,8 +492,8 @@ const days = (n: number) => (n === 1 ? "1 día" : `${n} días`);
 function clanRow(c: ClanView, members: string[]): string {
   const icon = c.gone ? "🏚" : c.warlike ? "🏰" : "🏠";
   const sub = c.gone
-    ? "Se dispersó"
-    : `${relationMark(c.relation)} ${c.relationLabel} · a ${days(c.distance)}${members.length ? ` · ${members.length} ${members.length === 1 ? "vino" : "vinieron"} de aquí` : ""}`;
+    ? c.ciudad?.linea ?? "Se dispersó"
+    : `${relationMark(c.relation)} ${c.relationLabel} · a ${days(c.distance)}${c.ciudad ? ` · ${c.ciudad.eraNombre}` : ""}${members.length ? ` · ${members.length} ${members.length === 1 ? "vino" : "vinieron"} de aquí` : ""}`;
   return (
     `<button class="clan-row" data-clan="${c.id}" style="--rel:${relationColor(c.relation)}"><span class="ci">${icon}</span>` +
     `<span class="cw"><b>Clan ${esc(c.name)}</b><small>${esc(sub)}</small></span><span class="chev">›</span></button>`
@@ -531,6 +545,10 @@ export function clanCardHtml(c: ClanView, members: string[], recuerdan?: string[
   row("Población", c.gone ? "Se dispersó" : `${c.population}: ${kids} niños, ${adults} adultos, ${old} ancianos`);
   if (c.distance >= 0) row("Camino", `a ${days(c.distance)} de la colonia`);
   row("Tierra", `${esc(c.biome)} · ${esc(c.region)}`);
+  if (c.ciudad) {
+    row("Ciudad", `${esc(c.ciudad.linea)}${c.ciudad.muralla && !c.gone ? " · con muralla" : ""}<br><small>${esc(c.ciudad.segun)}</small>`);
+    if (c.ciudad.hitos.length) row("Contaron", c.ciudad.hitos.map((t) => `· ${esc(t)}`).join("<br>"));
+  }
   if (c.migrants || members.length) row("Migrantes", `${c.migrants} llegaron a la colonia${members.length ? `: ${members.map(esc).join(", ")}` : ""}`);
   if (c.trades) row("Tratos", `${c.trades} con la colonia`);
   // Fase 7c: la cuenta de favores (lo dado menos lo recibido), en palabras; con "Muescas de cuenta", también el número.

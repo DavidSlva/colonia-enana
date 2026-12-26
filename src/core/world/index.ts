@@ -121,6 +121,13 @@ export class WorldModule {
   origenVeda: ((c: number) => boolean) | null = null;
   /** Fase 9, tramo 9d (src/core/campana): huestes del mundo, los que marchan y rutas cortadas. */
   campana: { vista(): import("../campana").CampanaView } | null = null;
+  /**
+   * Ciudades vecinas, parte 1 (src/core/vecinos): la gente que de verdad sostiene la tierra de un clan hoy (su era y la
+   * tierra cansada). Sin guardar; lo pone `installVecinos`. Sin él, la capacidad de la semilla (lo de siempre).
+   */
+  capacidadHook: ((c: number) => number) | null = null;
+  /** Ciudades vecinas, parte 1: lo que la ficha del clan sabe de su ciudad (era, estado, hitos). Sin guardar. */
+  ciudadHook: ((c: number) => import("../vecinos").CiudadView | null) | null = null;
   /** Cohortes N2: por clan, [niños, adultos, ancianos]. */
   readonly pop: Int32Array;
   /** Relación de cada clan con la colonia (−100..100). */
@@ -168,6 +175,53 @@ export class WorldModule {
     return this.pop[c * 3] + this.pop[c * 3 + 1] + this.pop[c * 3 + 2];
   }
 
+  /** Cuánta gente sostiene hoy la tierra del clan `c` (ciudades vecinas: su era y la tierra cansada). */
+  capacidad(c: number): number {
+    return this.capacidadHook ? this.capacidadHook(c) : this.world.clans[c].capacity;
+  }
+
+  /**
+   * Ciudades vecinas, parte 1: quita `pct` % de cada cohorte del clan (hambre, gente que se va), hacia abajo y sin azar.
+   * Devuelve cuántos. Quien mueve gente de un clan pasa por aquí, `quitarGente` o `mudarGente`, no escribe `pop`.
+   */
+  quitarPct(c: number, pct: number): number {
+    let n = 0;
+    for (let b = 0; b < 3; b++) {
+      const i = c * 3 + b;
+      const k = Math.floor((this.pop[i] * pct) / 100);
+      this.pop[i] -= k;
+      n += k;
+    }
+    return n;
+  }
+
+  /** Quita hasta [niños, adultos, ancianos] del clan; devuelve lo que de verdad salió. */
+  quitarGente(c: number, n: readonly [number, number, number]): [number, number, number] {
+    const out: [number, number, number] = [0, 0, 0];
+    for (let b = 0; b < 3; b++) {
+      const i = c * 3 + b;
+      out[b] = Math.max(0, Math.min(this.pop[i], n[b] | 0));
+      this.pop[i] -= out[b];
+    }
+    return out;
+  }
+
+  /** Todos los del clan `de` se van con el clan `a` (cohorte por cohorte). Devuelve cuántos. */
+  mudarGente(de: number, a: number): number {
+    let n = 0;
+    for (let b = 0; b < 3; b++) {
+      n += this.pop[de * 3 + b];
+      this.pop[a * 3 + b] += this.pop[de * 3 + b];
+      this.pop[de * 3 + b] = 0;
+    }
+    return n;
+  }
+
+  /** El clan deja su lugar (se fue toda su gente): queda como ruina en el mapa. Sin carta ni crónica: las pone quien llama. */
+  dejarClan(c: number): void {
+    this.gone[c] = 1;
+  }
+
   regionName(x: number, y: number): string {
     return this.world.regions[this.world.region[y * this.world.w + x]]?.name ?? "tierras lejanas";
   }
@@ -191,7 +245,7 @@ export class WorldModule {
       if (this.gone[c.id]) continue;
       const b = c.id * 3;
       const tot = this.total(c.id);
-      const crowd = Math.floor((tot * 100) / Math.max(1, c.capacity));
+      const crowd = Math.floor((tot * 100) / Math.max(1, this.capacidad(c.id)));
       const birthP = crowd < 70 ? 9 : crowd < 100 ? 5 : 1;
       const births = part(this.pop[b + 1], birthP);
       const grow = part(this.pop[b], 6);
@@ -322,7 +376,7 @@ export class WorldModule {
     if (!others.length) return "";
     const c = others[r.int(others.length)];
     const region = this.regionName(c.x, c.y);
-    const crowd = Math.floor((this.total(c.id) * 100) / Math.max(1, c.capacity));
+    const crowd = Math.floor((this.total(c.id) * 100) / Math.max(1, this.capacidad(c.id)));
     if (c.warlike && r.int(2)) return NOTICIAS.belicoso(c.name);
     if (crowd >= 95) return NOTICIAS.crece(c.name, region);
     if (crowd < 40) return NOTICIAS.mengua(c.name, region);
@@ -401,7 +455,7 @@ export class WorldModule {
     for (const c of this.world.clans) {
       const adults = this.pop[c.id * 3 + 1];
       const ok = !this.gone[c.id] && this.relation[c.id] >= -30 && adults >= n + 5;
-      const crowd = Math.floor((this.total(c.id) * 100) / Math.max(1, c.capacity));
+      const crowd = Math.floor((this.total(c.id) * 100) / Math.max(1, this.capacidad(c.id)));
       const v = ok ? Math.max(1, 30 - this.distance(c)) * (40 + crowd) * (this.relation[c.id] + 60) : 0;
       w.push(v);
       sum += v;
@@ -613,6 +667,8 @@ export interface ClanView {
   trato?: { aprecian: string[]; tabues: string[]; agravios: string[]; mudo: boolean };
   /** Fase 7c, tramo 2: "Ir a tratar" (si se puede y por qué no). */
   ir?: { ok: boolean; causa: string };
+  /** Ciudades vecinas, parte 1: su era, cómo le va y lo que se cuenta de su ciudad. */
+  ciudad?: import("../vecinos").CiudadView;
 }
 
 export interface WorldView {
@@ -672,6 +728,7 @@ function clanView(world: World, c: ClanDef, mod?: WorldModule): ClanView {
     ...(mod?.trato ? { cuenta: mod.trato.cuentaDe(c.id) } : {}),
     ...(mod?.trato?.fichaDe ? { trato: mod.trato.fichaDe(c.id) } : {}),
     ...(mod?.trato?.irDe && !(mod.gone[c.id] === 1) ? { ir: mod.trato.irDe(c.id) } : {}),
+    ...(mod?.ciudadHook ? ((v) => (v ? { ciudad: v } : {}))(mod.ciudadHook(c.id)) : {}),
   };
 }
 

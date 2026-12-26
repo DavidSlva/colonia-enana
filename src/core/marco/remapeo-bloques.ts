@@ -33,6 +33,8 @@ export const SIN_CASILLAS: readonly string[] = [
   "zona-cantera",
   // Sequías, parte 1 (src/core/sequia): ticks, años y una región del mundo; ninguna casilla.
   "sequia",
+  // Ciudades vecinas, parte 1 (src/core/vecinos): la ciudad de cada clan por id (era, avance, gente, hitos); ninguna casilla.
+  "vecinos",
 ];
 
 /** Los sucesos raros de las eras (edades/rarezas.ts y industria/rarezas.ts, el mismo estado): la casilla del hecho. */
