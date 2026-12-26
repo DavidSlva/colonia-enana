@@ -22,6 +22,8 @@ import { NONE, type HechoStore } from "./store";
 const DIA = TICKS_PER_DAY;
 const CAUSA_HAMBRE = (DEATH_CAUSES as readonly string[]).indexOf("hambre");
 const CAUSA_HERIDAS = (DEATH_CAUSES as readonly string[]).indexOf("sus heridas");
+/** Sequías, parte 5: la muerte por un mal durante una sequía va en su hilo (con el hambre llegan los males). */
+const CAUSA_ENFERMEDAD = (DEATH_CAUSES as readonly string[]).indexOf("enfermedad");
 const CAUSA_VEJEZ = (DEATH_CAUSES as readonly string[]).indexOf("vejez");
 /** Una muerte por heridas se ata al golpe que la antecede a esta distancia o menos. */
 const ATA_HERIDA = 40 * DIA;
@@ -199,6 +201,9 @@ export function clavesDe(st: HechoStore, cx: ContextoHilos, r: number): string[]
         if (q) out.push(q);
         const h = hambreEn(cx, t);
         if (h) out.push(h);
+      } else if (st.n[r] === CAUSA_ENFERMEDAD) {
+        const q = sequiaEn(cx, t);
+        if (q) out.push(q);
       } else if (st.n[r] === CAUSA_HERIDAS && a >= 0) {
         const g = golpeDe(st, cx, r, a);
         // Si no hubo golpe anotado, la causa guardada dice quién hirió ("Lo hirió Gojok…").

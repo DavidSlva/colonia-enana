@@ -315,6 +315,11 @@ export class SystemsState {
    * siempre). No se guarda: lo pone el bloque "sequia" al cargar.
    */
   comerExtra = 0;
+  /**
+   * Sequías, parte 5 (enfermeria/males.ts, `hambriento`): tick en que empezó la media ración en curso (vale solo con `comerExtra` > 0; −1 sin ración).
+   * No se guarda: lo pone el bloque "sequia" al cargar, como `comerExtra`.
+   */
+  racionDesde = -1;
   comioHook: ((a: number) => void) | null = null;
   /**
    * El fuego (src/core/caos/esquivar.ts): ¿puede el colono `a` dar el paso de `desde` a `hacia`? false = espera donde

@@ -55,7 +55,7 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
     {
       deep: ["jobs", "extra"],
       // Enfermería (EZ0): `enfermeria` es un gancho (ENFERMERIA_NULA o el de E1), no estado: su estado va en su bloque.
-      skip: ["syncedTier", "syncedTierVersion", "enfermeria", "pasoHook", "puestoHook", "libreHook", "libreLabelHook", "puestoNombreHook", "comerExtra"], // comerExtra: la media ración de la sequía (parte 2), la pone su bloque "sequia"; pasoHook: gancho del fuego (caos), se rehace desde su bloque; los del tramo 5 (puestos.ts), igual
+      skip: ["syncedTier", "syncedTierVersion", "enfermeria", "pasoHook", "puestoHook", "libreHook", "libreLabelHook", "puestoNombreHook", "comerExtra", "racionDesde"], // comerExtra: la media ración de la sequía (parte 2), la pone su bloque "sequia"; pasoHook: gancho del fuego (caos), se rehace desde su bloque; los del tramo 5 (puestos.ts), igual
       nested: { jobs: { refs: ["map"], skip: ["jobAt", "custom"] } },
     },
     () => {

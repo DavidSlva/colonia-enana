@@ -77,6 +77,8 @@ export const MAL_DEF: Readonly<Record<Mal, MalDef>> = {
 export const MAL_CAUSA_DE = {
   caravana: (d: string) => `La trajo la caravana que volvió de ${d}, donde hubo peste`,
   refugiados: (d: string) => `La trajeron los ${d} que llegaron huyendo; en su tierra hubo peste`,
+  /** Sequías, parte 5: los que llegan de un clan al que la sequía le secó la cosecha. */
+  refugiadosHambre: (d: string) => `La trajeron los ${d} que llegaron flacos de hambre; la sequía les secó los campos`,
   contagio: (n: string) => `Se la pegó ${n}, que tose y duerme cerca`,
   frio: "Se enfrió durmiendo a la intemperie en pleno invierno",
   charca: (k: string) => `Duerme a dos pasos de ${k}, agua quieta que no corre`,
@@ -117,7 +119,7 @@ export const MALES_T = {
   },
   reposo: { agravado: "Guarda cama por el mal", aislado: "Aislado para que no la pegue" },
   /** Por qué es débil (lo que dice la carta). */
-  debil: { anciano: "es mayor", nino: "es muy chico", herido: "está herido" },
+  debil: { anciano: "es mayor", nino: "es muy chico", herido: "está herido", hambriento: "lleva días comiendo poco" },
   /** Desquiciado (caos en tres): el adulto sano que nadie atiende también puede morir; lo que dice la carta. */
   sinCuidar: "si nadie lo cuida",
   /** La muerte: la frase entera, con cláusulas verdaderas. */
@@ -130,6 +132,7 @@ export const MALES_T = {
     edad: "A su edad, el mal pega más fuerte.",
     nino: "Era muy chico para aguantarlo.",
     herido: "Ya estaba herido y no tenía fuerzas.",
+    hambriento: "Llevaba días comiendo poco y no le quedaban fuerzas.",
     sano: "Era fuerte, pero sin nadie que lo cuidara el mal pudo más.",
   },
   brote: (malArt: string, anio: number) => `${malArt} del año ${anio}`,
