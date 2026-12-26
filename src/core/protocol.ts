@@ -1171,6 +1171,17 @@ export const FLAG_CURTE = 0x20, FLAG_ABARCAS = 0x40, FLAG_TELA = 0x80;
 export const TRES_B = 16;
 /** Muros, parte 3: en `TresFoto.muros`, los valores desde aquí son losas (TRES_LOSA + era); los de abajo, muros (1 + era). */
 export const TRES_LOSA = 128;
+/**
+ * Muros, parte 4 ("Salas bajo tierra"): bits de más en `TresFoto.muros`. En una casilla abierta, TRES_MARCO es la boca
+ * de una sala de la colonia (marco de madera; con o sin losa: la losa queda en TRES_LOSA + era, era < 64). En una roca
+ * o mena bajo tierra, TRES_PULIDA (pared pulida, con zócalo y cornisa) y TRES_GRABADA (con su friso grabado); el muro
+ * levantado sigue en 1 + era (era < 64) en los seis bits de abajo.
+ */
+export const TRES_MARCO = 64;
+export const TRES_PULIDA = 64;
+export const TRES_GRABADA = 128;
+/** Los seis bits de abajo: la era (+ 1) del muro levantado o de la losa. */
+export const TRES_ERA = 63;
 export interface TresFoto {
   /** Tramo 2: ids en 32 bits (mapas grandes) y solo de los niveles pedidos (ToSim "tres" z0–z1). */
   bloques: Uint32Array;

@@ -62,6 +62,7 @@ import { vistaGanchos } from "../core/systems/vista-ganchos";
 import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
 import { cavaOf } from "../core/systems/cava";
+import { SalaTipo } from "../content/cava";
 import { demoCava } from "./cava-demo";
 import { demoCaos } from "./caos-demo";
 import { construirOf, ACTS_CONSTRUIR } from "../core/systems/construir";
@@ -70,7 +71,7 @@ import { rarezasGuerraOf } from "../core/events/rarezas/guerra";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
 import { demoHecho } from "./hecho-demo";
-import { demoCasas, demoConstruir, demoMuros } from "./construir-demo";
+import { demoCasas, demoConstruir, demoMuros, demoSalas3d } from "./construir-demo";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
@@ -143,6 +144,20 @@ let tps = BASE_TPS;
 let viewZ = 0;
 /** Prototipo 3D (tres.html): bloques ya enviados a la pantalla 3D, o null si no la hay. */
 let tres: TresEstado | null = null;
+/** Muros, parte 4: las bocas de las salas hechas (para su marco en la vista 3D), rehechas cuando cambia la cava. */
+let puertasCache: number[] = [];
+let puertasVer = -1;
+let puertasCava: unknown = null;
+/** Salas con marco: todas las de la cava menos la bajada, las columnas, la cantera y la galería (no son cuartos). */
+const SIN_MARCO: ReadonlySet<number> = new Set([SalaTipo.Escalera, SalaTipo.Columnas, SalaTipo.Cantera, SalaTipo.Galeria]);
+function puertasDeSalas(cv: ReturnType<typeof cavaOf>): number[] {
+  if (!cv) return [];
+  if (cv === puertasCava && cv.version === puertasVer) return puertasCache;
+  puertasCava = cv; puertasVer = cv.version;
+  puertasCache = [];
+  for (const s of cv.salas) if (!SIN_MARCO.has(s.t) && s.celdas.length && cv.estadoSala(s.id) === "hecha") puertasCache.push(s.celdas[0]);
+  return puertasCache;
+}
 let acc = 0;
 let last = performance.now();
 let lastSnap = 0;
@@ -448,7 +463,10 @@ function snapshot(): void {
     // Vista 3D: los colonos de los niveles pedidos van aparte (`tres.agents`); `snap.agents` sigue siendo del nivel visible.
     const tz0 = Math.max(0, tres.z0), tz1 = Math.min(m.d - 1, tres.z1);
     const tAg = agentesEntre(tz0 * n, (tz1 + 1) * n);
-    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt, co?.muros, eraVistaDemo ?? erasOf(sim!)?.st.era ?? 0, co?.losas, co?.version);
+    // Muros, parte 4: pulidas, grabados y la boca de cada sala hecha (su marco de madera).
+    const cv = cavaOf(sim!);
+    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt, co?.muros, eraVistaDemo ?? erasOf(sim!)?.st.era ?? 0, co?.losas, co?.version,
+      { pulidas: co?.pulidas, grabados: co?.grabados, puertas: puertasDeSalas(cv) }, cv?.version ?? -1);
     const dz = diosesOf(sim!); // MD1 → MD5: altares, luces y avatar del nivel pedido
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
     const mgz = magiaOf(sim!); // MD2 → MD5: marcas, lugares de poder y quienes usan lo arcano
@@ -1452,11 +1470,11 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Solo con `?demo=construir` (main.ts): losas, pulido y grabados para revisar el menú 🔨, tramo 2.
       if (!sim) break;
       // Muros, parte 2: `caso` "casas" (cinco casas con su techo; `era` solo cambia el dibujo y la demo no se autoguarda).
-      if (msg.caso === "casas") {
+      if (msg.caso === "casas" || msg.caso === "salas3d") {
         sinAutoguardar = true;
         eraVistaDemo = typeof msg.era === "number" ? msg.era : null;
       }
-      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : msg.caso === "casas" ? demoCasas(sim, !!msg.pisos) : demoConstruir(sim) });
+      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : msg.caso === "casas" ? demoCasas(sim, !!msg.pisos) : msg.caso === "salas3d" ? demoSalas3d(sim) : demoConstruir(sim) });
       dirty = true;
       lastSnap = 0;
       break;

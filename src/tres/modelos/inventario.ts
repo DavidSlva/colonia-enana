@@ -16,7 +16,7 @@ import { Tile, Mark } from "../../core/map";
 import { HAND_NAMES } from "../../art/dwarf";
 import { SPECIES, NUM_SPECIES_BASE, NUM_SPECIES } from "../../core/systems/fauna";
 import { ESPECIES_3D } from "./fauna";
-import { FA_CRIADO, TRES_LOSA } from "../../core/protocol";
+import { FA_CRIADO, TRES_LOSA, TRES_MARCO } from "../../core/protocol";
 import {
   CUI_ARRODILLA, CUI_CARGA, CUI_ACOSTADO, CUI_CARGADO, CUI_MANO_SHIFT, CUI_MANO_CUENCO, CUI_MANO_HILO, CUI_MANO_VARAS,
   CUI_VENDA_CABEZA, CUI_VENDA_BRAZO, CUI_VENDA_PIERNA, CUI_TABLILLA_BRAZO, CUI_TABLILLA_PIERNA, CUI_CABESTRILLO, CUI_FIEBRE, CUI_EN_CAMA,
@@ -402,6 +402,14 @@ PI("Asentamiento: losas de granito", (e, x, y) => { for (let k = -1; k <= 1; k++
 PI("Bronce: losas de arenisca", (e, x, y) => { for (let k = -1; k <= 1; k++) e.losaMalla(x + k, y, 1, 2); });
 PI("Hierro: adoquín de basalto con cordón", (e, x, y) => e.losaMalla(x, y, 8, 3));
 PI("Hierro: camino de adoquín de mármol", (e, x, y) => { for (let k = -1; k <= 1; k++) e.losaMalla(x + k, y, 12, 3); });
+// Muros, parte 4 ("Salas bajo tierra"): el marco de madera en la boca de una sala (bit TRES_MARCO en la casilla abierta,
+// con roca a los dos lados). Las paredes de roca viva, pulida y levantada van en el mallador (bajo tierra, z > 0).
+add(TE, "Marco de sala", "boca de una sala de la cava", "pieza:marco", "muro (TRES_MARCO)", (e, x, y) => {
+  e.casilla(x - 1, y, Tile.Rock, 7);
+  e.casilla(x + 1, y, Tile.Rock, 7);
+  e.casilla(x, y, Tile.Open, 7);
+  (e.mapa.muro ??= new Uint8Array(e.mapa.tiles.length))[y * e.w + x] = TRES_MARCO;
+});
 const RESTO = ["tiestos", "escoria", "pesas de telar", "tabla de muescas", "huesos", "tumba", "ceniza"];
 RESTO.forEach((n, j) => pieza(`Ruina: ${n}`, `mat ${42 + j}`, "restos", Tile.Open, 42 + j));
 pieza("Ruina: marcas de garras", "mat 49 (8e: la bestia que la hizo caer)", "restos", Tile.Open, 49);

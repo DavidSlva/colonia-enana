@@ -27,7 +27,10 @@ describe("prototipo 3D: mallado por caras visibles", () => {
     const b = mallarBloque(m, 0, 0, 1);
     expect(quads(b.arriba.idx.length)).toBe(255);
     expect(quads(b.tapa.idx.length)).toBe(255);
-    expect(quads(b.opaca.idx.length)).toBe(64 + 4 + 5); // bordes + paredes del hueco + losa (no hay nivel debajo)
+    // Bordes + paredes del hueco + losa (no hay nivel debajo). Muros, parte 4 ("Salas bajo tierra"): cada pared de roca
+    // viva va en facetas, 8 triángulos en alto (4 cuadriláteros de esta cuenta) y 4 en bajo; antes, 2 (un cuadrilátero).
+    expect(quads(b.opaca.idx.length)).toBe(64 + 4 * 4 + 5);
+    expect(quads(mallarRegion(m, 0, 0, 16, 16, 1, [], "bajo").opaca.idx.length)).toBe(64 + 4 * 2 + 5);
     for (const v of b.opaca.pos) expect(Number.isFinite(v)).toBe(true);
   });
 
