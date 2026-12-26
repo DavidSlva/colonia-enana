@@ -28,6 +28,7 @@ import {
   LLEGADA_SIN_FUEGO,
   type BiografiaView,
   type CapituloView,
+  HECHOS_CON_APODO,
   type ClaseNombre,
   type ConsultaHechos,
   type HechoView,
@@ -1708,6 +1709,14 @@ export class Lector {
       const e = this.palabra("epiteto", `epiteto:${this.sim.seed}:${p}`, "");
       // La traducción en castellano ("el Eco del Río"), no la glosa literal palabra por palabra.
       if (e.gen) view.epithet = { word: e.gen.word, gloss: e.gen.spanish ?? e.gen.gloss };
+      // Peleas, parte 7: el apodo de su hazaña más nueva (el `s2` del hecho), con lo que cuenta ese hecho.
+      for (let j = rows.length - 1; j >= 0 && !view.apodo; j--) {
+        const r = rows[j];
+        if (st.a[r] !== p || st.s2[r] < 0) continue;
+        const s = st.getStr(st.s[r]);
+        const ap = st.getStr(st.s2[r]);
+        if (s && ap && HECHOS_CON_APODO.includes(s)) view.apodo = { texto: ap, por: st.getStr(st.x[r]) ?? "" };
+      }
     }
     const valid = !!pe && p >= 0 && p < pe.count;
     const fem = this.female(p);

@@ -13,6 +13,7 @@ import { TICKS_PER_DAY, TICKS_PER_SEASON } from "../../calendar";
 import { stateHash } from "../../hash";
 import { saveSim, loadSim } from "../../save";
 import { HechoTipo } from "../../cronica/api";
+import { cronicaOf } from "../../cronica";
 import { generateWorld, suggestSites, siteAt, worldOf } from "../../world";
 import { erasOf } from "../../eras";
 import { guerraOf } from "../../guerra";
@@ -202,6 +203,33 @@ describe("los choques: batalla con nombre, la que ganaron los dos, el que huyó 
     const { h } = llegan(sim);
     mod.alChoque(resultado("ellos", [golpe(1), golpe(1)], 5), h);
     expect(hechos(sim, "guerra:epiteto:heroe")).toBe(1);
+  });
+
+  it("peleas, parte 7: la fama dice con qué arma sostuvo la boca y a quién cubrió, y de ahí sale el apodo", () => {
+    const sim = valle(14, 20);
+    const mod = rarezasGuerraOf(sim)!;
+    const { d, h } = llegan(sim);
+    const caido = d.guardia[1];
+    expect(caido).toBeDefined();
+    const antes = stateHash(sim);
+    mod.alChoque(resultado("ellos", [golpe(1), golpe(0, caido, "grave")], 5), h);
+    const st = cronicaOf(sim)!.store;
+    let fila = -1;
+    for (let r = st.len - 1; r >= 0 && fila < 0; r--) if (st.getStr(st.s[r]) === "guerra:epiteto:heroe") fila = r;
+    expect(fila).toBeGreaterThanOrEqual(0);
+    const p = st.a[fila];
+    const x = st.getStr(st.x[fila])!;
+    const apodo = st.getStr(st.s2[fila])!;
+    expect(x).toMatch(/sostuvo la boca/);
+    expect(x, "dice a quién cubrió").toMatch(/cubrió a .+ cuando cayó/);
+    expect(apodo, "a quien cubre a otro le dicen Escudo de…").toMatch(/^Escudo de /);
+    // La biografía lo muestra (solo leer: el stateHash no cambia por mirarla).
+    const h1 = stateHash(sim);
+    const bio = sim.cronica!.biography(p);
+    expect(bio.apodo?.texto).toBe(apodo);
+    expect(bio.apodo?.por).toBe(x);
+    expect(stateHash(sim)).toBe(h1);
+    expect(antes).not.toBe(h1);
   });
 });
 

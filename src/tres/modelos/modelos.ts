@@ -93,3 +93,7 @@ MODELOS.push(asalto);
 // (src/tres/modelos/caza.ts; las poses van en colono.ts y los gestos de los animales en fauna.ts).
 import { caza } from "./caza";
 MODELOS.push(caza);
+// Peleas, parte 7 ("Huellas y fama", 2026-12-26): el pasto revuelto, las armas rotas, la marca que se borra y los huesos
+// de la Grande (src/tres/modelos/huellas.ts; la Grande tendida la dibuja criaturas.ts con su cuerpo caído).
+import { huellas } from "./huellas";
+MODELOS.push(huellas);

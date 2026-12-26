@@ -71,6 +71,8 @@ import {
 } from "./grandes-gen";
 import { faunaFantasticaOf } from "./fauna";
 import { claseDeArmaGrande } from "../enfermeria/clases";
+import { armaDeFama, cubiertoEn, esMujer } from "../guerra/fama";
+import { FAMA } from "../../content/fama";
 
 export const GRANDES_FORMAT = 1;
 /** Celdas del mundo desde su guarida hasta donde mira la colonia (la historia: "salen a lo que tienen a 6 celdas"). */
@@ -1202,7 +1204,17 @@ export class Grandes implements CriaturasApi {
       sim.say(GRANDE.caceriaGana(n, this.persona(quien)));
       for (const p of van) sim.people?.addThought(p, "cazo_grande");
       this.morir(e, g, quien, "en la gran cacería");
-      this.hecho("caza", GRANDE.cronica.caza(nombreCompleto(g), this.persona(quien)), 2, quien);
+      // Peleas, parte 7 ("Huellas y fama"): cómo cayó (dónde, con qué arma) y quién cubrió a quién; el apodo de quien la
+      // tumbó va en `s2` (lo muestra la biografía). Solo cambia el texto del mismo hecho (src/core/guerra/fama.ts).
+      const cubierto = cubiertoEn(res.golpes, -1, van);
+      let cubre = -1;
+      if (cubierto >= 0) {
+        const tocados = new Set(res.golpes.filter((x) => x.bando === 0 && x.grado !== "leve").map((x) => x.persona));
+        cubre = van.find((p) => p !== cubierto && !tocados.has(p)) ?? -1;
+      }
+      const corto1 = (p: number) => this.persona(p).split(" ")[0];
+      const x = FAMA.grande(nombreCompleto(g), this.persona(quien), armaDeFama(sim, quien), donde === "foso", cubre >= 0 && cubre !== quien ? corto1(cubre) : null, cubierto >= 0 && cubre >= 0 ? corto1(cubierto) : null);
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: `${PREFIJO_BESTIA}caza`, x: corto(x, 230), a: quien, s2: FAMA.apodoGrande(esMujer(sim, quien)) });
     } else if (res.cede === "ellos") {
       sim.say(GRANDE.caceriaHuye(n));
       if (this.ent && this.ent.g === id) this.ent = null;

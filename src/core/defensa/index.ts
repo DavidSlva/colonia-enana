@@ -286,6 +286,11 @@ export class Defensa {
   muroHook: ((boca: number) => 0 | 1 | 2) | null = null;
   /** Oyentes del resultado de cada choque (9a `registrarChoque`, 9g la crónica). */
   alChoque: ((r: ChoqueResultado, h: Hostil) => void)[] = [];
+  /**
+   * Peleas, parte 7 ("Huellas y fama"): dónde fue el choque que acaba de terminar (la casilla del frente: el campamento
+   * en el campo, la boca o la puerta), para quien escucha `alChoque`. Transitorio: no se guarda ni decide nada.
+   */
+  ultimoChoque: { donde: "campo" | "boca" | "puerta"; pos: number } | null = null;
   private marchas = new Map<number, Marcha>();
   private hechas = 0;
 
@@ -1359,6 +1364,7 @@ export class Defensa {
     const res: ChoqueResultado = { golpes: cv.golpes, cede: quien, lances: cv.lance, botin, aguante: cv.ag, puerta: this.cerradas.find((c) => c.pos === cv.boca)?.hp ?? 0, causas: cv.causas };
     // 9a: el choque cuenta en el peso de la guerra (y en sus ganas).
     if (h.guerra >= 0) guerraOf(sim)?.registrarChoque(res, h.guerra);
+    this.ultimoChoque = { donde: cv.donde, pos: cv.donde === "campo" ? h.frente : cv.boca };
     for (const f of this.alChoque) f(res, h);
     this.version++;
   }

@@ -284,6 +284,11 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     // que acecha y salta sobre un enano, el ganado que se espanta y el garrón criado que ladra, y la riña con quien los
     // separa. Solo vista (`globalThis.__cazaDemo`, src/tres/modelos/caza.ts); `&vel=2|4` la velocidad, `&quieta=1` la
     // misma escena sin nada de esto (para medir).
+    // Peleas, parte 7 ("Huellas y fama"): `?demo=huellas`, sin consola: un choque y una gran cacería de ejemplo que
+    // envejecen un día por segundo (la Grande tendida, sus huesos, el pasto revuelto, las armas rotas y la marca que se
+    // borra). `&dia=N` la deja quieta en el día N, `&restos=reliquia|pieza|venta|nunca`, `&cual=0..7` el cuerpo. Solo
+    // vista (`globalThis.__huellasDemo`, src/tres/modelos/huellas.ts).
+    case "huellas":
     case "caza":
     case "asalto3d":
     case "llegada":
@@ -301,7 +306,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         const libre = (x: number, y: number) => x >= 0 && y >= 0 && x < s.w && y < s.h && (s.tiles[y * s.w + x] === 0 || s.tiles[y * s.w + x] === 6);
         // Un claro de 6 × 6 lejos de los colonos (la pelea de ejemplo no se mezcla con la partida).
         const claro = (x: number, y: number) => {
-          for (let dy = demo === "asalto3d" || demo === "caza" ? -8 : -3; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if (!libre(x + dx, y + dy)) return false;
+          for (let dy = demo === "asalto3d" || demo === "caza" || demo === "huellas" ? -8 : -3; dy <= (demo === "huellas" ? 5 : 2); dy++) for (let dx = -3; dx <= 3; dx++) if (!libre(x + dx, y + dy)) return false;
           for (let k = 0; k + AGENT_STRIDE <= s.agents.length; k += AGENT_STRIDE) if (Math.abs(s.agents[k + A_X] - x) < 5 && Math.abs(s.agents[k + A_Y] - y) < 5) return false;
           return true;
         };
@@ -314,6 +319,12 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
               if (claro(cx + dx, cy + dy)) { hallado = [cx + dx, cy + dy]; break; }
             }
         const [x, y] = hallado ?? [cx, cy];
+        if (demo === "huellas") {
+          const dia = q.get("dia");
+          (globalThis as { __huellasDemo?: unknown }).__huellasDemo = { x, y, z: s.z, cual: Number(q.get("cual") ?? 1) | 0, restos: q.get("restos") ?? "nunca", ...(dia !== null ? { dia: Number(dia) } : {}) };
+          if (mover && hallado) c.goTile(x, y, s.z);
+          return true;
+        }
         if (demo === "caza") {
           (globalThis as { __cazaDemo?: unknown }).__cazaDemo = { x, y, z: s.z, caso: q.get("caso") ?? "caza", vel: Number(q.get("vel")) || 1, quieta: q.get("quieta") === "1" };
           if (mover && hallado) c.goTile(x, y + 1, s.z);

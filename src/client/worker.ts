@@ -13,6 +13,7 @@ import { guerraTres } from "./guerra-vista";
 import { llegadaTres } from "./llegada-vista"; // Peleas, parte 3
 import { asaltoTres } from "./asalto-vista"; // Peleas, parte 4
 import { cazaTres } from "./caza-vista"; // Peleas, parte 5
+import { huellasTres } from "./huellas-vista"; // Peleas, parte 7
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
@@ -490,6 +491,9 @@ function snapshot(): void {
   // Peleas, parte 5: la caza, las fieras chicas y las riñas (src/client/caza-vista.ts).
   const c3 = cazaTres(sim);
   if (c3) snap.caza3d = c3;
+  // Peleas, parte 7: la Grande tendida, sus huesos y las huellas de las peleas (src/client/huellas-vista.ts).
+  const h3 = huellasTres(sim);
+  if (h3) snap.huellas3d = h3;
   // Enfermería E5: camas de curar y cuidado de cada colono para el 3D (src/client/enfermeria-vista.ts), en cada foto.
   const e3 = enfermeriaTres(sim);
   if (e3) snap.enfermeria3d = e3;

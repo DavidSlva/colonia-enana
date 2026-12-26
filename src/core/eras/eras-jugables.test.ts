@@ -322,8 +322,12 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // Salas equipadas, parte 5 (2026-12-26, rama salas-5, "Del Bronce en adelante"): el bloque "salas" pasa a FORMAT 6
     // (escalones nuevos que una versión anterior no conoce). Estas partidas no saben aún el bronce ni lo demás, así que
     // la partida es la misma: con FORMAT 5 la huella da los valores de antes; cambia solo ese byte.
+    // Peleas, parte 7 (2026-12-26, rama peleas-7, "Huellas y fama"): la semilla 2026 tiene un choque en la boca antes
+    // del día 30, y desde esta parte el lugar del choque queda en el bloque "huellas" (solo vista; nadie lo lee para
+    // decidir). Comparado por partes con `{ huellas: false }`: solo difiere `bloque.huellas`; las semillas 7 y 31, sin
+    // choque, dan lo mismo (decisión "Peleas, parte 7" en docs/decisiones.md).
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [330722241, 2692421729, 596112395];
+const HASHES_DE_HOY = [867196430, 2692421729, 596112395];

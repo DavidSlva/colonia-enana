@@ -6,6 +6,7 @@
  * ronda entra a la 9 como amenaza válida, su territorio pesa en el camino, guardar a mitad y seguir es igual a no
  * guardar (con la Grande en el mapa), el mismo azar da la misma partida y el costo cabe.
  */
+import { cronicaOf } from "../cronica";
 import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
 import { registerSystems, stoneAgeOf } from "../systems";
@@ -210,6 +211,13 @@ describe("las Grandes en la partida (C4)", () => {
     expect(sim.cards.some((c) => c.source === "bestia:restos")).toBe(true);
     sim.apply({ type: "criatura", act: "restos", id: e.id, opcion: "pieza" });
     expect(sim.cronica!.count({ prefijo: "bestia:caza" })).toBe(1);
+    // Peleas, parte 7: la crónica dice quién le dio el último golpe y con qué, y le da el apodo de Tumbabestias.
+    const st = cronicaOf(sim)!.store;
+    let fila = -1;
+    for (let r = st.len - 1; r >= 0 && fila < 0; r--) if (st.getStr(st.s[r]) === "bestia:caza") fila = r;
+    expect(st.getStr(st.x[fila])).toMatch(/mató a .+ en la gran cacería.*le dio el último golpe/);
+    expect(st.getStr(st.s2[fila])).toMatch(/^(el|la) Tumbabestias$/);
+    expect(sim.cronica!.biography(st.a[fila]).apodo?.texto).toMatch(/Tumbabestias/);
   }, 60_000);
 
   it("su territorio pesa en el camino con la causa 'bestia' y la vista la muestra", () => {

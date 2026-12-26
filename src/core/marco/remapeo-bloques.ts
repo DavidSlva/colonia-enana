@@ -457,6 +457,8 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       r.filas(o.uso, [0]);
     },
   },
+  // Peleas, parte 7 (defensa/huellas.ts): [tick, casilla del frente, dónde, golpes, caídos, bajas, quién cedió].
+  huellas: { claves: ["v", "h"], f: (r, o) => r.filas(o.h, [1]) },
   dioses: {
     // dioses/estado.ts: la casilla de cada ofensa, la de los efectos (la luz) y los altares profanados [casilla, tinta, hasta].
     claves: [

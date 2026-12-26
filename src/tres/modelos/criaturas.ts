@@ -27,6 +27,8 @@ import { FORMAS, HUESO } from "./grandes-forma";
 import { clave, lim, NEUTRO, nuevaPostura, posar, type Canales } from "./grandes-mueve";
 import { llegadaDe } from "./llegada";
 import { peleaDe } from "./pelea";
+import { cuerposTendidos } from "./huellas";
+import { hashH } from "../huellas";
 
 const PI = Math.PI;
 const r = (k: (typeof RASTROS)[number]) => RASTROS.indexOf(k);
@@ -627,6 +629,8 @@ interface Ranura {
   brillo: THREE.BufferGeometry;
   clave: string;
   usada: number;
+  /** Peleas, parte 7: posada quieta (la Grande tendida): no se vuelve a posar mientras guarde la misma. */
+  quieta?: boolean;
 }
 /** Las ranuras del último `partes(d)` de cada detalle (el motor y la galería piden uno; las pruebas, varios). */
 const ranurasDe: Partial<Record<Detalle, Ranura[]>> = {};
@@ -646,7 +650,7 @@ const planosDe = (g: THREE.BufferGeometry): Planos => ({
 });
 
 /** La ranura de una Grande (la que ya la tiene, o la menos usada hace más tiempo), posada con estos canales. */
-function ranuraDe(id: number, f: FormaGrande, d: Detalle, ahora: number, c: Canales): number {
+function ranuraDe(id: number, f: FormaGrande, d: Detalle, ahora: number, c: Canales, quieta = false): number {
   const ranuras = ranurasDe[d] ?? [];
   const key = `${id}|${claveGrande(f, d)}`;
   let k = -1, libre = 0;
@@ -659,6 +663,9 @@ function ranuraDe(id: number, f: FormaGrande, d: Detalle, ahora: number, c: Cana
   const rn = ranuras[k];
   if (!rn) return -1;
   if (rn.usada === ahora && !nueva) return k; // ya posada en este cuadro
+  // Peleas, parte 7: la que está quieta (la Grande tendida) no se vuelve a posar mientras siga en su ranura.
+  if (quieta && !nueva && rn.quieta) { rn.usada = ahora; return k; }
+  rn.quieta = quieta;
   const e = esqueleto(f, d);
   const [to, tb] = posarEsqueleto(e, c, planosDe(rn.opaca), planosDe(rn.brillo), nueva);
   for (const [g, t] of [[rn.opaca, to], [rn.brillo, tb]] as const) {
@@ -802,8 +809,8 @@ function partes(d: Detalle): ParteModelo[] {
 }
 
 /** Dibuja una Grande posada en (X, Y, Z) del mundo (el centro de su lado), con su rumbo y su escala. */
-function dibujar(id: number, f: FormaGrande, fm: FotoModelos, emitir: Emitir, X: number, Y: number, Z: number, yaw: number, c: Canales): void {
-  const k = ranuraDe(id, f, fm.detalle, fm.ahora, c);
+function dibujar(id: number, f: FormaGrande, fm: FotoModelos, emitir: Emitir, X: number, Y: number, Z: number, yaw: number, c: Canales, quieta = false): void {
+  const k = ranuraDe(id, f, fm.detalle, fm.ahora, c, quieta);
   if (k < 0) return;
   const s = escalaGrande(f.tamano);
   emitir(N_PIEZAS + k, X, Y, Z, yaw, s, undefined, -1000 - id);
@@ -844,6 +851,18 @@ function enMapa(gv: GrandeVista, L: NonNullable<GrandeVista["local"]>, fm: FotoM
     if (ll.ruge > 0) conRugido(canal, ll.ruge, t);
   }
   dibujar(gv.id, formaDe(gv), fm, emitir, a.x, y, a.z, a.yaw, canal);
+}
+/**
+ * Peleas, parte 7 ("Huellas y fama"): la Grande que la colonia mató queda tendida unos días donde cayó, con su cuerpo
+ * caído de lado (el canal `cae` de la parte 2, quieto: no se vuelve a posar mientras no cambie). Después la dibujan
+ * como huesos src/tres/modelos/huellas.ts y src/tres/huellas.ts.
+ */
+function tendidas(f: FotoModelos, emitir: Emitir): void {
+  for (const c of cuerposTendidos(f)) {
+    const yaw = (hashH(c.g, c.t, 3) % 628) / 100;
+    Object.assign(canal, NEUTRO, { t: 0, cae: 1, alza: 0, boca: 0.35, herido: c.herido, lado: c.g & 1 ? -1 : 1 });
+    dibujar(c.g, { cuerpo: c.cuerpo, piel: c.piel, arma: c.arma, tamano: c.tamano, herida: null }, f, emitir, c.x + 0.5, -c.z, c.y + 0.5, yaw, canal, true);
+  }
 }
 /** Cuánto se hunde una Grande "grande" antes de salir (lo que mide de alto, más o menos). */
 const ALTO_SALE = 1.6;
@@ -897,7 +916,7 @@ export const criaturas: Modelo3D = {
       if (gd.ruge > 0) conRugido(canal, gd.ruge, gd.t);
       if (gd.sube > 0.001) dibujar(gv.id, formaDe(gv), f, emitir, gd.X, gd.Y - (1 - gd.sube) * ALTO_SALE * escalaGrande(gv.tamano), gd.Z, gd.yaw, canal);
     }
-    if (!v) return;
+    if (!v) return tendidas(f, emitir);
     if (zUltima >= f.corte && zUltima <= f.hasta) {
       const Y = -zUltima;
       cadaUno(v.rastros, RASTRO_STRIDE, (o) => {
@@ -934,6 +953,7 @@ export const criaturas: Modelo3D = {
       if (!gv.local || gv.vida === "muerta" || gv.id === enPelea) continue;
       enMapa(gv, gv.local, f, emitir);
     }
+    tendidas(f, emitir);
   },
   luces(f, luz) {
     // La piedra caliente da una luz chica en alto (las demás brillan por su color).

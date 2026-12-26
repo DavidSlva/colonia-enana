@@ -37,6 +37,7 @@ import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
 import { ENFERMERIA_BLOB } from "../enfermeria/api";
 import { installCampana } from "../campana";
 import { installDefensa } from "../defensa";
+import { installHuellas } from "../defensa/huellas";
 import { dificultadDe, type DificultadId } from "../../content/dificultad";
 import type { Sim } from "../sim";
 import { PathFinder } from "../path";
@@ -301,6 +302,8 @@ export interface RegisterOptions {
   sequia?: false;
   /** Autonomía, tramo 8 (systems/ocurrencias.ts): false no instala las ocurrencias (la partida es la de antes). */
   ocurrencias?: false;
+  /** Peleas, parte 7 (src/core/defensa/huellas.ts): false no anota dónde hubo choque (la prueba de "todo lo demás igual"). */
+  huellas?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -547,6 +550,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 9, tramo 9b (src/core/defensa): la guardia, la defensa que se prepara sola y el choque en la ciudad (bloque
   // "defensa", flujo "choque"). Antes del estado vivo: su trabajo JOB_DEFENSA tiene que existir al restaurarlo.
   installDefensa(sim, st);
+  // Peleas, parte 7 (src/core/defensa/huellas.ts): dónde hubo choque, para las huellas de la vista (bloque "huellas"
+  // solo desde el primer choque; nadie lo lee para decidir).
+  if (opts.huellas !== false) installHuellas(sim);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

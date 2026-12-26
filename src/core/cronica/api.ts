@@ -161,11 +161,19 @@ export interface RelatoView {
   paragraphs: Parrafo[];
 }
 
+/** Peleas, parte 7: los `Hecho.s` cuyo `s2` es un apodo que la biografía muestra (los escribe src/core/guerra/fama.ts). */
+export const HECHOS_CON_APODO: readonly string[] = ["guerra:epiteto:heroe", "bestia:caza"];
+
 export interface BiografiaView {
   person: number;
   name: string;
   /** Nombre en la lengua del clan con su traducción, si lo tiene ("Hilda «la que guarda el fuego»"). */
   epithet?: { word: string; gloss: string };
+  /**
+   * Peleas, parte 7 ("Huellas y fama", 2026-12-26): el apodo que le dio una hazaña ("Escudo de Dor", "el de la Maza",
+   * "el Tumbabestias") y el hecho que lo cuenta. Sale del `s2` de su hecho más nuevo con apodo (`HECHOS_CON_APODO`).
+   */
+  apodo?: { texto: string; por: string };
   /** Párrafos de la vida, en pasado si murió. */
   paragraphs: Parrafo[];
   /** Hechos de la vida, cronológicos. */

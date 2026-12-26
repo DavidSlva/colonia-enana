@@ -47,6 +47,8 @@ import { RAREZAS_GUERRA_POR_DIFICULTAD, type DificultadId } from "../../../conte
 import { eventsOf } from "..";
 import { addMoodThought } from "../effects";
 import { rarezasOf, type Rarezas } from ".";
+import { armaDeFama, cubiertoEn, esMujer } from "../../guerra/fama";
+import { FAMA } from "../../../content/fama";
 
 export const FLUJO_RAREZAS_GUERRA = "rarezas-guerra";
 const DAY = TICKS_PER_DAY;
@@ -1072,7 +1074,15 @@ export class RarezasGuerra {
     }
     if (p < 0) return;
     const ep = this.epiteto(p);
-    this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "guerra:epiteto:heroe", a: p, x: corto(EPITETO.heroe(this.corto(p), ep, bat), 100) });
+    // Peleas, parte 7 ("Huellas y fama"): con qué arma sostuvo la boca y a quién de la guardia cubrió cuando cayó; de
+    // ahí sale su apodo (`s2`, lo muestra la biografía). Solo cambia el texto del mismo hecho (src/core/guerra/fama.ts).
+    const arma = armaDeFama(this.sim, p);
+    const cub = cubiertoEn(res.golpes, p, de.guardia);
+    const cubN = cub >= 0 ? this.corto(cub) : null;
+    this.sim.cronica?.record({
+      t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "guerra:epiteto:heroe", a: p,
+      x: corto(FAMA.heroe(this.corto(p), ep, bat, arma, cubN), 180), s2: FAMA.apodoHeroe(arma, esMujer(this.sim, p), cubN),
+    });
     this.pensar(p, EPITETO.animoHeroe, 6, 20);
   }
 

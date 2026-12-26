@@ -347,6 +347,8 @@ export function biografiaHtml(b: BiografiaView, opts: { registro?: boolean } = {
   const ep = b.epithet
     ? `<p class="bio-ep"><button class="ref r-palabra" data-ref="palabra" data-id="${esc(b.epithet.word)}" data-gloss="${esc(b.epithet.gloss)}">${esc(b.epithet.word)}</button> <small>«${esc(b.epithet.gloss)}»</small></p>`
     : "";
+  // Peleas, parte 7: el apodo que le dio una hazaña, con lo que la crónica cuenta de ella.
+  const apodo = b.apodo ? `<p class="bio-ep bio-apodo">Le dicen <b>${esc(b.apodo.texto)}</b>${b.apodo.por ? ` <small>${esc(b.apodo.por)}</small>` : ""}</p>` : "";
   const paras = b.paragraphs.length
     ? b.paragraphs.map((p) => parrafoHtml(p, "p", "rd-p")).join("")
     : `<p class="empty">Su historia todavía no tiene nada que contar.</p>`;
@@ -356,7 +358,7 @@ export function biografiaHtml(b: BiografiaView, opts: { registro?: boolean } = {
       `</details>`
     : "";
   const reg = opts.registro ? `<button class="wide-btn" data-bio-registro="${b.person}" data-name="${esc(b.name)}">📜 Ver sus hechos en la Crónica</button>` : "";
-  return `<div class="bio reading">${ep}${paras}${facts}${reg}</div>`;
+  return `<div class="bio reading">${ep}${apodo}${paras}${facts}${reg}</div>`;
 }
 
 // --- Resumen al volver y fin de la partida ---
