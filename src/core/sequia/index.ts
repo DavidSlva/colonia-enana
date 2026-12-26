@@ -39,8 +39,11 @@ import { Irse, type IrseSaved } from "./irse";
 import { Vecinos, type VecinosSaved } from "./vecinos";
 
 export const SEQUIA_BLOB = "sequia";
-/** 2 desde la parte 2 (campo `i`: apretarse e irse); 3 desde la parte 3 (campo `v`: los vecinos); el 1 y el 2 cargan. */
-export const SEQUIA_FORMAT = 3;
+/**
+ * 2 desde la parte 2 (campo `i`: apretarse e irse); 3 desde la parte 3 (campo `ve`: los vecinos); 4 desde la parte 4
+ * (cada trato de `ve` suma las negativas que nadie eligió y el tick de la última elegida). Del 1 al 3 cargan.
+ */
+export const SEQUIA_FORMAT = 4;
 /** Fuente de la carta de cada primavera seca (la nueva reemplaza a la vieja). */
 export const SEQUIA_CARTA = "sequia:carta";
 
@@ -315,7 +318,7 @@ export class Sequia {
 
 export function parseSequiaBlob(buf: ArrayBuffer): Saved {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Saved;
-  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2 && o.v !== SEQUIA_FORMAT) || !Array.isArray(o.h) || typeof o.f !== "number") throw new Error("bloque de la sequía inválido");
+  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2 && o.v !== 3 && o.v !== SEQUIA_FORMAT) || !Array.isArray(o.h) || typeof o.f !== "number") throw new Error("bloque de la sequía inválido");
   return o;
 }
 

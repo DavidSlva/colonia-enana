@@ -337,12 +337,17 @@ export interface GuerraDificultad {
   esperaEnviado: number;
   /** Días como mínimo entre dos cartas de "recelo" del mismo clan. */
   receloCada: number;
+  /**
+   * Sequías, parte 4: cuándo el hambre de un clan por la sequía suma a sus ganas de guerra. 0 nunca (calmo: piden y
+   * cambian); 1 si además hay agravio, sangre o rencor (negarle comida es un agravio); 2 también si es belicoso.
+   */
+  hambreVecino: 0 | 1 | 2;
 }
 
 export const GUERRA_POR_DIFICULTAD: Readonly<Record<DificultadId, GuerraDificultad>> = {
-  calmo: { subePct: 50, codiciaPct: 25, riquezaMax: 20, ocasionPct: 50, pesoPct: 200, avisoDias: 15, mudoSinEnviado: false, esperaEnviado: 3, receloCada: 30 },
-  clasico: { subePct: 100, codiciaPct: 100, riquezaMax: 20, ocasionPct: 100, pesoPct: 100, avisoDias: 10, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 30 },
-  caotico: { subePct: 100, codiciaPct: 200, riquezaMax: 40, ocasionPct: 200, pesoPct: 50, avisoDias: 6, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 20 },
+  calmo: { subePct: 50, codiciaPct: 25, riquezaMax: 20, ocasionPct: 50, pesoPct: 200, avisoDias: 15, mudoSinEnviado: false, esperaEnviado: 3, receloCada: 30, hambreVecino: 0 },
+  clasico: { subePct: 100, codiciaPct: 100, riquezaMax: 20, ocasionPct: 100, pesoPct: 100, avisoDias: 10, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 30, hambreVecino: 1 },
+  caotico: { subePct: 100, codiciaPct: 200, riquezaMax: 40, ocasionPct: 200, pesoPct: 50, avisoDias: 6, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 20, hambreVecino: 2 },
 };
 
 /**

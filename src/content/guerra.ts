@@ -18,6 +18,9 @@ export const GANAS = {
   belicoso: 12,
   ansia: 4,
   hambre: 8,
+  /** Sequías, parte 4: el hambre de ellos (con agravio, sangre o rencor; en Desquiciado también belicosos) y lo que suma haberles negado comida (× su peso). */
+  hambreSuya: 12,
+  hambreNegada: 10,
   otraGuerra: 8,
   marchan: 6,
   confianzaMax: 25,

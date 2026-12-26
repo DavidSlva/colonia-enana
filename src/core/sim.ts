@@ -317,6 +317,8 @@ export class Sim {
   restoreBlobs: Record<string, ArrayBuffer> | null = null;
   /** Opción que se elige sola en una carta sin respuesta (lo instala el director; sin él, la primera). */
   autoOption: ((cardId: number) => number) | null = null;
+  /** True mientras se aplica la opción de una carta que nadie contestó (`expireCards`); no se guarda. */
+  eligiendoSolo = false;
   /** Serializadores de módulos para el guardado: nombre → función que devuelve su bloque. */
   readonly saveHooks = new Map<string, () => ArrayBuffer>();
   /**
@@ -489,7 +491,12 @@ export class Sim {
       // "Solo lo importante" (autopause.ts): la carta no pausó; esto es lo que queda dicho de lo que se eligió solo.
       this.say(`Se eligió por defecto: «${option}» en «${c.title}» (podías cambiarlo hasta el día ${d.day} de ${SEASONS[d.season]}).`);
       this.emit({ type: "default_choice", card: c.id, title: c.title, option, until });
-      this.resolve({ type: "choose", card: c.id, option: k });
+      this.eligiendoSolo = true;
+      try {
+        this.resolve({ type: "choose", card: c.id, option: k });
+      } finally {
+        this.eligiendoSolo = false;
+      }
     }
   }
 

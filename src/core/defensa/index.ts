@@ -206,6 +206,8 @@ export interface LlegadaOpts {
   razon?: string;
   piedra?: number;
   mineral?: number;
+  /** Sequías, parte 4: comida que piden (la hueste del hambre). */
+  pideComida?: number;
   /** Días de comida (si falta, el de la dificultad). */
   comida?: number;
   /** Borde de entrada (0 N, 1 E, 2 S, 3 O); si falta, sale del bando. */
@@ -675,7 +677,7 @@ export class Defensa {
   /** La hueste de la 8c a la que no se le dio nada (9a, `DefensaHook.hueste`): entra al mapa y pide la postura. */
   hueste(q: HuesteALaPuerta): boolean {
     const nombre = guerraOf(this.sim)?.nombre(q.clan) ?? worldOf(this.sim)?.world.clans[q.clan]?.name ?? "Los de afuera";
-    this.llega({ k: "clan", clan: q.clan }, q.guerra, Math.max(1, q.n), { nombre, razon: q.razon, piedra: q.pide.piedra ?? 0, mineral: q.pide.mineral ?? 0 });
+    this.llega({ k: "clan", clan: q.clan }, q.guerra, Math.max(1, q.n), { nombre, razon: q.razon, piedra: q.pide.piedra ?? 0, mineral: q.pide.mineral ?? 0, ...(q.pide.comida ? { pideComida: q.pide.comida } : {}) });
     return true;
   }
 
@@ -700,7 +702,7 @@ export class Defensa {
     const id = this.sig++;
     this.marchas.set(id, mar);
     const h: Hostil = {
-      id, bando, guerra, nombre: o.nombre, razon: o.razon ?? "", piedra: o.piedra ?? 0, mineral: o.mineral ?? 0, grupo: g,
+      id, bando, guerra, nombre: o.nombre, razon: o.razon ?? "", piedra: o.piedra ?? 0, mineral: o.mineral ?? 0, ...(o.pideComida ? { pideComida: o.pideComida } : {}), grupo: g,
       comida: (o.comida ?? this.D.diasComida) * 24, fase: FaseHostil.Llegan, t0: sim.tick, tCamp: sim.tick + ticksAlCamp(mar), tFase: sim.tick,
       borde, boca: destino, camp: campDe(mar), frente: frenteDe(mar), card: -1, postura: "", diaChoque: -1, choques: 0, dias: 0, bajas: 0, llevan: { comida: 0, piedra: 0, mineral: 0 },
       bestia: bando.k === "bestia",
@@ -724,7 +726,7 @@ export class Defensa {
     const out: Postura[] = [];
     if (this.bocas().length) out.push("cerrar");
     out.push("salir");
-    if (!h.bestia && (h.piedra > 0 || h.mineral > 0 || this.tratarHook)) out.push("tratar");
+    if (!h.bestia && (h.piedra > 0 || h.mineral > 0 || (h.pideComida ?? 0) > 0 || this.tratarHook)) out.push("tratar");
     return out;
   }
 
@@ -760,7 +762,7 @@ export class Defensa {
     const nos = cabezas(e.nuestros);
     const bocas = this.bocas();
     const piden = this.piden(h);
-    const alcanza = this.sim.stock.stone >= h.piedra && this.sim.stock.ore >= h.mineral;
+    const alcanza = this.sim.stock.stone >= h.piedra && this.sim.stock.ore >= h.mineral && this.sim.stock.food >= (h.pideComida ?? 0);
     return {
       sal,
       cerrar: DEF.esperaCerrar(Math.ceil(h.comida / 24), this.aguantePuerta(), bocas.length === 0),
@@ -773,6 +775,7 @@ export class Defensa {
     const p: string[] = [];
     if (h.piedra) p.push(`${h.piedra} de piedra`);
     if (h.mineral) p.push(`${h.mineral} de mineral`);
+    if (h.pideComida) p.push(`${h.pideComida} de comida`);
     return p.join(" y ");
   }
 
@@ -1003,9 +1006,11 @@ export class Defensa {
       }
       return false;
     }
-    if (sim.stock.stone < h.piedra || sim.stock.ore < h.mineral) return false;
+    const comida = h.pideComida ?? 0;
+    if (sim.stock.stone < h.piedra || sim.stock.ore < h.mineral || sim.stock.food < comida) return false;
     sim.stock.stone -= h.piedra;
     sim.stock.ore -= h.mineral;
+    sim.stock.food -= comida;
     if (h.bando.k === "clan") worldOf(sim)?.relate(h.bando.clan, 3);
     this.irse(h, DEF.pagaron);
     return true;
@@ -1014,7 +1019,8 @@ export class Defensa {
   private saquear(h: Hostil): void {
     const sim = this.sim;
     const pct = this.D.saqueoDiaPct;
-    const arriba = (huertosOf(sim)?.plots(0).length ?? 0) > 0;
+    // Sequías, parte 4: los que vienen por la despensa la buscan también abajo.
+    const arriba = (huertosOf(sim)?.plots(0).length ?? 0) > 0 || (h.pideComida ?? 0) > 0;
     const comida = arriba ? Math.min(idiv(Math.floor(sim.stock.food) * pct, 100), 6 * h.grupo.n) : 0;
     const piedra = Math.min(idiv(Math.floor(sim.stock.stone) * pct, 100), Math.max(h.piedra, 2 * h.grupo.n));
     sim.stock.food -= comida;
