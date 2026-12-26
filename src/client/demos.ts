@@ -269,6 +269,12 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     // heridas, una caída y la huida. Solo vista (`globalThis.__peleaDemo`, src/tres/modelos/pelea.ts): no toca la
     // partida ni se guarda. En la dirección: `&vel=4` (como a 4x), `&cortas=1` (peleas cortas), `&quieta=1` (la misma
     // escena sin moverse, para medir). peleaDemo() la vuelve a poner frente a la cámara.
+    // Peleas, parte 3 ("La llegada"): `?demo=llegada&cual=0..7`, una Grande que llega junto a cuatro enanos, sola y sin
+    // consola: tiembla el suelo seis veces cada vez más fuerte (polvo, piedritas, pájaros que se van, los enanos se
+    // paran a mirar), sale de la tierra, ruge y cada uno reacciona por su valentía (se planta, mira, retrocede, se
+    // cubre). Ciclo de 22 s. Solo vista (`globalThis.__llegadaDemo`, src/tres/modelos/llegada.ts). `&quieta=1`: la
+    // misma escena sin nada de esto (para medir). llegadaDemo() la vuelve a poner frente a la cámara.
+    case "llegada":
     case "grande":
     case "pelea": {
       const q = new URLSearchParams(location.search);
@@ -296,6 +302,12 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
               if (claro(cx + dx, cy + dy)) { hallado = [cx + dx, cy + dy]; break; }
             }
         const [x, y] = hallado ?? [cx, cy];
+        if (demo === "llegada") {
+          const [piel, arma] = q.get("sola") === "1" ? [undefined, undefined] : PIEL_ARMA[cual];
+          (globalThis as { __llegadaDemo?: unknown }).__llegadaDemo = { x, y, z: s.z, cual, piel, arma, quieta: q.get("quieta") === "1" };
+          if (mover && hallado) c.goTile(x, y + 1, s.z);
+          return true;
+        }
         if (demo === "grande") {
           const [piel, arma] = q.get("sola") === "1" ? [undefined, undefined] : PIEL_ARMA[cual];
           (globalThis as { __grandeDemo?: unknown }).__grandeDemo = { x, y, z: s.z, cual, pelea: conPelea, piel, arma };
@@ -311,7 +323,8 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         return true;
       };
       w.peleaDemo = () => poner(false) || "Todavía no hay partida.";
-      w.sinPeleaDemo = () => { delete (globalThis as { __peleaDemo?: unknown }).__peleaDemo; delete (globalThis as { __grandeDemo?: unknown }).__grandeDemo; };
+      w.llegadaDemo = w.peleaDemo;
+      w.sinPeleaDemo = () => { delete (globalThis as { __peleaDemo?: unknown }).__peleaDemo; delete (globalThis as { __grandeDemo?: unknown }).__grandeDemo; delete (globalThis as { __llegadaDemo?: unknown }).__llegadaDemo; };
       const espera = setInterval(() => { if (poner(true)) clearInterval(espera); }, 500);
       break;
     }

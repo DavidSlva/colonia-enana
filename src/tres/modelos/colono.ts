@@ -33,6 +33,7 @@ import {
 } from "../../core/protocol";
 import { giroContraPared } from "./comun";
 import { peleaDe, type Actor, type Cuerpo } from "./pelea";
+import { llegadaDe } from "./llegada";
 import { gearArma } from "../../core/protocol";
 
 /** Las partes del enano usan su material (piso de luz y borde cálido) salvo que pidan otro (lo que brilla). */
@@ -734,9 +735,11 @@ export const colono: Modelo3D = {
     prendas.clear();
     if (g3) for (const p of g3.prendas) prendas.set(p.persona, p);
     const pf = peleaDe(f);
+    // Peleas, parte 3: el gesto de la llegada de una Grande (si no pelea ni lo están cuidando).
+    const lf = llegadaDe(f);
     for (const c00 of f.colonos) {
       if (c00.z < f.corte || c00.z > f.hasta) continue;
-      const pa = pf.actores.size ? pf.actores.get(c00.id) : undefined;
+      const pa = (pf.actores.size ? pf.actores.get(c00.id) : undefined) ?? (lf.actores.size && !(cu.size && cu.get(c00.id)) ? lf.actores.get(c00.id) : undefined);
       const c0 = pa ? conPelea(c00, pa) : c00;
       pel = pa ?? null;
       golpeTun = pa && pa.golpe > 0 && pf.marcas ? pa.golpe : 0;
@@ -765,6 +768,11 @@ export const colono: Modelo3D = {
       pel = pa ?? null;
       const g = pa && pa.golpe > 0 && pf.marcas ? pa.golpe : 0;
       emitirColono(pa ? conPelea(c, pa) : c, t, f.detalle, estilo, emitir, g ? mezcla(lookDe(c.person).tunica, DESTELLO, g * 0.55) : undefined);
+    }
+    // Peleas, parte 3: los cuatro de la demo de la llegada.
+    for (const c of lf.demo) {
+      pel = lf.actores.get(c.id) ?? null;
+      emitirColono(pel ? conPelea(c, pel) : c, t, f.detalle, estilo, emitir);
     }
     for (const cu of pf.cuerpos) {
       const pa = pf.actores.get(cu.clave);

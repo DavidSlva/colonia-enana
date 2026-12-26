@@ -25,6 +25,7 @@ import {
 import { ESPECIES_3D } from "./fauna";
 import { FORMAS, HUESO } from "./grandes-forma";
 import { clave, lim, NEUTRO, nuevaPostura, posar, type Canales } from "./grandes-mueve";
+import { llegadaDe } from "./llegada";
 import { peleaDe } from "./pelea";
 
 const PI = Math.PI;
@@ -835,7 +836,24 @@ function enMapa(gv: GrandeVista, L: NonNullable<GrandeVista["local"]>, fm: FotoM
   andares.set(gv.id, a);
   const lento = gv.piel === "vieja" || gv.piel === "dormidora" ? 0.5 : 1;
   Object.assign(canal, NEUTRO, { t: t * lento + gv.id, paso: a.paso, anda: a.anda, mira: a.mira, boca: 0.1 + 0.05 * Math.sin(t * 1.7), herido: gv.herida?.lado === "izquierda" ? 1 : gv.herida?.lado === "derecha" ? -1 : 0 });
-  dibujar(gv.id, formaDe(gv), fm, emitir, a.x, a.y, a.z, a.yaw, canal);
+  // Peleas, parte 3: al llegar sale de la tierra y ruge (src/tres/llegada.ts).
+  const ll = llegadaDe(fm).grande;
+  let y = a.y;
+  if (ll && ll.id === gv.id) {
+    y -= (1 - ll.sube) * ALTO_SALE * escalaGrande(gv.tamano);
+    if (ll.ruge > 0) conRugido(canal, ll.ruge, t);
+  }
+  dibujar(gv.id, formaDe(gv), fm, emitir, a.x, y, a.z, a.yaw, canal);
+}
+/** Cuánto se hunde una Grande "grande" antes de salir (lo que mide de alto, más o menos). */
+const ALTO_SALE = 1.6;
+/** El rugido de la llegada sobre lo que estaba haciendo: se alza, abre la boca y deja de andar. */
+function conRugido(c: Canales, r: number, t: number): void {
+  c.ruge = Math.max(c.ruge, r);
+  c.alza = Math.max(c.alza, r);
+  c.boca = Math.max(c.boca, 0.1 + r * (0.85 + 0.1 * Math.sin(t * 23)));
+  c.anda *= 1 - r;
+  c.mira *= 1 - r;
 }
 const formaDe = (gv: GrandeVista): FormaGrande => ({ cuerpo: gv.cuerpo, piel: gv.piel, arma: gv.arma, tamano: gv.tamano, herida: gv.herida ?? null });
 const heridoDe = (gv: GrandeVista) => (gv.herida?.lado === "izquierda" ? 1 : gv.herida?.lado === "derecha" ? -1 : 0);
@@ -870,6 +888,14 @@ export const criaturas: Modelo3D = {
       canal.herido = heridoDe(gv);
       const p = canalesDemo((f.ahora - dm.t0) / 1000, canal);
       dibujar(gv.id, formaDe(gv), f, emitir, dm.x + 0.5 + p.ox, -dm.z, dm.y + 0.5 + p.oz, p.yaw, canal);
+    }
+    // Peleas, parte 3: la Grande de la demo de la llegada (`?demo=llegada&cual=n`).
+    const gd = llegadaDe(f).grandeDemo;
+    if (gd) {
+      const gv = grandeDeDemo({ x: 0, y: 0, z: 0, cual: gd.cual, piel: gd.piel, arma: gd.arma });
+      Object.assign(canal, NEUTRO, { t: gd.t + gd.cual, herido: heridoDe(gv), boca: 0.1 + 0.05 * Math.sin(gd.t * 1.7), mira: Math.sin(gd.t * 0.6) * 0.3 });
+      if (gd.ruge > 0) conRugido(canal, gd.ruge, gd.t);
+      if (gd.sube > 0.001) dibujar(gv.id, formaDe(gv), f, emitir, gd.X, gd.Y - (1 - gd.sube) * ALTO_SALE * escalaGrande(gv.tamano), gd.Z, gd.yaw, canal);
     }
     if (!v) return;
     if (zUltima >= f.corte && zUltima <= f.hasta) {
