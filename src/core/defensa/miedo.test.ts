@@ -150,7 +150,9 @@ describe("el miedo en el choque", () => {
     // guerra-1, cambio de diseño "sin combate táctico" → batalla de verdad, docs/decisiones.md): el choque pasa casilla
     // a casilla también en Calmo, así que esta partida cambia a propósito; sigue sin helados ni huidas ni muertes. La
     // guerra, parte 2 (rama guerra-2): los cabos arman escuadras con papel y plan, la fila cerrada anda más lento y en
-    // Calmo vuelven con la mitad de caídos: esta partida cambia otra vez a propósito.
+    // Calmo vuelven con la mitad de caídos: esta partida cambia otra vez a propósito. La guerra, parte 3 (rama
+    // guerra-3): ellos miran y deciden con lo que vieron (la creencia va en el hostil) y su fila cerrada cuenta: cambia
+    // otra vez a propósito; sigue sin helados ni huidas.
     expect(stateHash(r.sim)).toBe(HASH_CALMO_ANTES);
   }, 120_000);
   it("Clásico: los temerosos se hielan o huyen, se dice en pasado con la causa y quien huye sale del choque", () => {
@@ -182,4 +184,4 @@ describe("el miedo en el choque", () => {
   }, 120_000);
 });
 
-const HASH_CALMO_ANTES = 3708415462; // antes de la guerra, parte 1: 1818519842; antes de la parte 2: 2646740676
+const HASH_CALMO_ANTES = 3241405787; // antes de la guerra, parte 1: 1818519842; antes de la parte 2: 2646740676; antes de la parte 3: 3708415462

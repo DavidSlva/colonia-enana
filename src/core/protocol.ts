@@ -1473,4 +1473,7 @@ export interface BatallaVista {
   plan: number;
   esperan: boolean;
   escuadras: import("./batalla/escuadras").EscuadraVista[];
+  /** La guerra, parte 3: las escuadras de ellos que los nuestros ven (no se tocan) y el último grito de su jefe. */
+  ellos?: import("./batalla/escuadras").EscuadraEllos[];
+  grito?: string;
 }

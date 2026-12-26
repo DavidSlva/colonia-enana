@@ -8,6 +8,7 @@
  */
 import type { GameMap } from "../map";
 import type { BandoId, GrupoResumido } from "../guerra/api";
+import type { Creencia, Decision } from "../batalla/pensar";
 
 /** Fases de un grupo hostil. */
 export const enum FaseHostil {
@@ -75,6 +76,20 @@ export interface Hostil {
   llevan: { comida: number; piedra: number; mineral: number };
   /** Bestia: sin enviado ni términos (no se trata). */
   bestia: boolean;
+  /**
+   * La guerra, parte 3 (el enemigo piensa; solo los que no son bestias, desde su llegada; una partida guardada antes
+   * sigue sin ellos, como en la parte 2): lo que saben (`cr`), su plan de ahora (`pl`: plan, boca, desde qué tick, y
+   * `g` = 1 tras un golpe grave, que los hace pensar de nuevo), lo que decidieron (`dec`, tope `PENSAR.decisionesMax`),
+   * desde cuándo exploran (`tx`, −1 nadie), el último grito (`gr`), cuántos eran al llegar (`n0`) y las trampas que les
+   * saltaron sin saber (`ts`).
+   */
+  cr?: Creencia;
+  pl?: { plan: number; obj: number; t: number; g: number };
+  dec?: Decision[];
+  tx?: number;
+  gr?: number;
+  n0?: number;
+  ts?: string[];
 }
 
 /** Un camino de marcha: casillas desde el borde hasta la boca (inclusive). */

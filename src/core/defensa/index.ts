@@ -43,7 +43,7 @@
  */
 import { salasOf } from "../systems/salas";
 import { Activity, Tier } from "../agents";
-import { Tile } from "../map";
+import { Tile, type GameMap } from "../map";
 import type { Sim, Command } from "../sim";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { HechoTipo } from "../cronica/api";
@@ -101,8 +101,10 @@ import { decidirMiedo } from "./miedo";
 import { Rng } from "../rng";
 import { pathfinderOf } from "../systems/index";
 import { Est, Plan, nuevaBatalla, agregar, tamEscuadra, pasos, pulso, esPulso, animoLado, local, asegurar, type Batalla } from "../batalla/motor";
-import { planCabos, ordenar, vistaEscuadras, type OrdenBatalla, type EscuadraVista } from "../batalla/escuadras";
-import { BATALLA, BATALLA_DIF, BATALLA_TX, Tiro } from "../../content/batalla";
+import { planCabos, ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla, type EscuadraVista, type EscuadraEllos } from "../batalla/escuadras";
+import { BATALLA, BATALLA_DIF, BATALLA_TX, Modo, PENSAR, PENSAR_DIF, PENSAR_TX, PlanE, Tiro } from "../../content/batalla";
+import { creenciaNueva, contar, decidir, explicar, jefeDe, lado as ladoDe, planCampo, escuadrasEllos, puntoExplorador, razonTx, ver, verdad, type Decision, type Mundo, type Propias } from "../batalla/pensar";
+import { MemoriaGuerra, MEMORIA_BLOB } from "../batalla/memoria";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
 export { FaseHostil, type Hostil } from "./hostiles";
@@ -311,6 +313,10 @@ export class Defensa {
    */
   ultimoChoque: { donde: "campo" | "boca" | "puerta"; pos: number } | null = null;
   private marchas = new Map<number, Marcha>();
+  /** La guerra, parte 3: lo que cada pueblo recuerda de una guerra a otra (bloque "guerra-memoria", perezoso). */
+  readonly mem: MemoriaGuerra;
+  /** El último grito de ellos en la batalla (solo vista, no se guarda). */
+  private gritoBat: [number, string] | null = null;
   private hechas = 0;
 
   constructor(
@@ -318,6 +324,7 @@ export class Defensa {
     readonly st: SystemsState,
   ) {
     this.dif = exteriorOf(sim)?.dif.id ?? DIFICULTAD_POR_DEFECTO;
+    this.mem = new MemoriaGuerra(sim);
   }
 
   get D(): DefensaDif {
@@ -454,10 +461,27 @@ export class Defensa {
   /** Las bocas: escaleras de la superficie (y las cerradas por la defensa). En orden del mapa. */
   bocas(): number[] {
     const m = this.sim.map;
+    // Guerra, parte 3 (costo): la hueste que piensa las pide cada hora. Lo mismo mientras el mapa (su `version`, que sube
+    // con cada `setTile`) y las cerradas no cambien; se devuelve una copia.
+    const clave = `${m.version}:${m.size}:${this.cerradas.map((c) => c.pos).join(",")}`;
+    if (this.bocasCache && this.bocasCache[0] === m && this.bocasCache[1] === clave) return this.bocasCache[2].slice();
+    const out = this.bocasCalc();
+    this.bocasCache = [m, clave, out.slice()];
+    return out;
+  }
+  private bocasCache: [GameMap, string, number[]] | null = null;
+
+  private bocasCalc(): number[] {
+    const m = this.sim.map;
     const P = m.w * m.h;
     const out: number[] = [];
-    const cerr = new Set(this.cerradas.map((c) => c.pos));
-    for (let i = 0; i < P; i++) if (m.tiles[i] === Tile.Stair || cerr.has(i)) out.push(i);
+    // Las escaleras de arriba, en orden, y las cerradas que ya no son escalera (en su lugar del orden). Sin un Set por
+    // casilla: la parte 3 lo pide cada hora con mapas grandes.
+    const t = m.tiles;
+    for (let i = 0; i < P; i++) if (t[i] === Tile.Stair) out.push(i);
+    let extra = false;
+    for (const c of this.cerradas) if (c.pos >= 0 && c.pos < P && t[c.pos] !== Tile.Stair && !out.includes(c.pos)) (out.push(c.pos), (extra = true));
+    if (extra) out.sort((a, b) => a - b);
     return out;
   }
 
@@ -731,6 +755,7 @@ export class Defensa {
       borde, boca: destino, camp: campDe(mar), frente: frenteDe(mar), card: -1, postura: "", diaChoque: -1, choques: 0, dias: 0, bajas: 0, llevan: { comida: 0, piedra: 0, mineral: 0 },
       bestia: bando.k === "bestia",
     };
+    if (!h.bestia) this.empezarAPensar(h, destino);
     this.hostiles.push(h);
     this.version++;
     const vigia = this.obras.some((x) => x.k === "vigia" && x.e === ObraDefEstado.Hecha);
@@ -842,6 +867,7 @@ export class Defensa {
       h.card = -1;
     }
     this.sim.say(DEF.seVan(h.nombre, por, h.bando.k === "bestia"));
+    this.alIrse(h);
     if (h.dias > 0) this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:asedio", x: DEF.cronicaAsedio(h.nombre, h.dias, por, h.bando.k === "bestia") });
     if (!this.hostiles.some((x) => x !== h && (x.fase === FaseHostil.Asedian || x.fase === FaseHostil.Chocan))) this.abrirBocas();
     this.version++;
@@ -964,6 +990,7 @@ export class Defensa {
     const hora = Math.floor((sim.tick % DAY) / HORA);
     const dia = Math.floor(sim.tick / DAY);
     for (const h of this.hostiles) {
+      if (h.cr) this.mirar(h);
       switch (h.fase) {
         case FaseHostil.Llegan:
           if (sim.tick >= h.tCamp) {
@@ -982,6 +1009,8 @@ export class Defensa {
             if (this.tratar(h)) break;
             h.postura = this.bocas().length ? "cerrar" : "salir";
           }
+          // Parte 3: lo que ven hacer (cerrar o salir) es la costumbre que recuerdan.
+          this.costumbre(h.postura === "salir" ? 1 : 0);
           if (h.postura === "salir") this.empezar(h, "campo");
           else {
             this.cerrarBocas();
@@ -998,7 +1027,9 @@ export class Defensa {
             break;
           }
           if (hora === HORA_SAQUEO) this.saquear(h);
-          if (hora === HORA_ASALTO && h.diaChoque !== dia && !this.choqueVivo) {
+          // Parte 3: el que piensa elige con lo que sabe; uno de una partida de antes, como siempre (la más floja).
+          if (h.cr) this.pensarAsedio(h, hora, dia);
+          else if (hora === HORA_ASALTO && h.diaChoque !== dia && !this.choqueVivo) {
             const c = this.masFloja();
             this.empezar(h, c && c.hp > 0 ? "puerta" : "boca");
           }
@@ -1057,11 +1088,248 @@ export class Defensa {
     if (comida || piedra) sim.say(DEF.saqueo(h.nombre, comida, piedra, h.bando.k === "bestia"));
   }
 
+  // ------------------------------------------------------------------ el enemigo piensa (guerra, parte 3)
+
+  /** Al llegar: lo que saben (la boca que buscan y lo que su pueblo recuerda) y su jefe. */
+  private empezarAPensar(h: Hostil, destino: number): void {
+    const sim = this.sim;
+    const cr = creenciaNueva(destino);
+    cr.ent.push({ p: destino, t: sim.tick, cer: 0, hp: -1, max: -1, def: 0, caen: 0, trampa: 0 });
+    const r = this.mem.de(claveBando(h.bando), this.dif);
+    if (r) {
+      for (const e of r.ent) {
+        const ya = cr.ent.find((x) => x.p === e.p);
+        if (ya) Object.assign(ya, { ...e });
+        else cr.ent.push({ ...e });
+      }
+      cr.hab = [r.hab[0], r.hab[1]];
+      cr.mir = r.mir.slice();
+      // Saben que solemos cerrar la boca: vienen con comida para cercar.
+      if (r.hab[0] >= 40) h.comida += 48;
+      sim.say(PENSAR_TX.recuerdan(h.nombre));
+    }
+    h.cr = cr;
+    h.pl = { plan: -1, obj: -1, t: -1, g: 0 };
+    h.dec = [];
+    h.tx = -1;
+    h.gr = -1;
+    h.n0 = h.grupo.n;
+    h.ts = [];
+  }
+
+  /** Ven cómo nos defendemos (0 cerrar, 1 salir): los que piensan lo suman a lo que saben. */
+  private costumbre(k: 0 | 1): void {
+    for (const h of this.hostiles) {
+      const cr = h.cr;
+      if (!cr) continue;
+      cr.hab[k] = Math.floor((cr.hab[k] * 3) / 4) + 25;
+      cr.hab[1 - k] = Math.floor((cr.hab[1 - k] * 3) / 4);
+    }
+  }
+
+  private jefe(h: Hostil) {
+    return jefeDe(this.sim.seed, claveBando(h.bando));
+  }
+
+  private vistaR(): number {
+    const t = this.sim.tick % DAY;
+    return t >= (DAY * 19) / 24 || t < (DAY * 5) / 24 ? PENSAR.vistaNoche : PENSAR.vistaDia;
+  }
+
+  /** Lo que hay de verdad (para los ojos: `ver` deja pasar solo lo que se ve). */
+  /**
+   * Lo que hay de verdad cerca de los ojos de esta hora. Solo los nuestros a `r + 3` casillas de algún ojo: `ver` cuenta
+   * a los que están a `r` de un ojo y a 3 de una boca que ese ojo ve, así que los demás no cambian nada (costo).
+   */
+  private mundo(ojos: number[], r: number): Mundo {
+    const m = this.sim.map;
+    const P = m.w * m.h;
+    const bocas = this.bocas().map((p) => {
+      const c = this.cerradas.find((x) => x.pos === p);
+      return { p, cer: c ? 1 : 0, hp: c ? c.hp : -1, max: c ? c.max : -1 };
+    });
+    const ag = this.sim.agents;
+    const nuestros: number[] = [];
+    const R = r + 3;
+    const ox = ojos.map((o) => m.xOf(o)), oy = ojos.map((o) => m.yOf(o));
+    const tier = ag.tier, act = ag.activity, pos = ag.pos, W = m.w, n = ag.count;
+    for (let a = 0; a < n; a++) {
+      if (tier[a] !== Tier.Detailed) continue;
+      const p = pos[a];
+      if (act[a] === Activity.Dead || p >= P) continue;
+      const x = p % W, y = (p - x) / W;
+      for (let k = 0; k < ox.length; k++)
+        if (Math.abs(x - ox[k]) <= R && Math.abs(y - oy[k]) <= R) {
+          nuestros.push(p);
+          break;
+        }
+    }
+    return { bocas, nuestros };
+  }
+
+  /** Exploradores que salen (los últimos de la hueste) y dónde está cada uno hoy (−1 si no salieron). */
+  private exploradores(h: Hostil): number[] {
+    if (!h.cr || h.tx === undefined || h.tx < 0) return [];
+    if (h.fase !== FaseHostil.Acampan && h.fase !== FaseHostil.Asedian) return [];
+    // Miran mientras quede un lado sin mirar (o si el plan es mirar antes): después vuelven al campamento.
+    if (h.pl?.plan !== PlanE.Tantear && h.cr.mir.every((t) => t >= 0)) return [];
+    const n = Math.min(PENSAR_DIF[this.dif].exploradores, Math.max(0, h.grupo.n - 2));
+    const hora = Math.floor((this.sim.tick - h.tx) / HORA);
+    const out: number[] = [];
+    for (let j = 0; j < n; j++) out.push(puntoExplorador(this.sim.map, h.cr.c, j, hora));
+    return out;
+  }
+
+  /** Cada hora: sus ojos miran (la cabeza de la columna, el campamento y los exploradores). */
+  private mirar(h: Hostil): void {
+    const cr = h.cr;
+    if (!cr) return;
+    const sim = this.sim;
+    const m = sim.map;
+    const P = m.w * m.h;
+    const r = this.vistaR();
+    // Al acampar salen los exploradores (dan la vuelta mientras el resto arma el campamento).
+    if ((h.tx === undefined || h.tx < 0) && h.fase === FaseHostil.Acampan) h.tx = sim.tick;
+    let vistos = 0;
+    const ojos: number[] = [];
+    if (h.fase === FaseHostil.Llegan) {
+      const p = posEnemigo(h, this.marcha(h), 0, sim.tick, m.w);
+      if (p >= 0 && p < P) ojos.push(p);
+    } else if (h.fase !== FaseHostil.Retiran && h.fase !== FaseHostil.Fuera) ojos.push(h.camp % P);
+    // Los exploradores: el que pasa a pocas casillas de uno de los nuestros armado se ve visto y escapa sin mirar.
+    const exs = this.exploradores(h);
+    // Los nuestros armados de arriba (la guardia y los reclutados), una vez por hora y no por explorador.
+    let armados: number[] | null = null;
+    for (const p of exs) {
+      if (p < 0) continue;
+      armados ??= this.armadosArriba();
+      let visto = false;
+      for (let k = 0; k < armados.length && !visto; k++) {
+        const q = armados[k];
+        if (Math.max(Math.abs(m.xOf(q) - m.xOf(p)), Math.abs(m.yOf(q) - m.yOf(p))) <= PENSAR.espantaDist) visto = true;
+      }
+      if (visto) {
+        if (!cr.hue) sim.say(PENSAR_TX.espantado(h.nombre));
+        cr.hue++;
+        continue;
+      }
+      ojos.push(p);
+    }
+    const w = this.mundo(ojos, r);
+    for (const o of ojos) vistos = Math.max(vistos, ver(cr, m, o, r, w, sim.tick));
+    contar(cr, vistos, sim.tick, DAY);
+  }
+
+  /** Dónde están los nuestros armados en la superficie (la guardia o reclutados, vivos). */
+  private armadosArriba(): number[] {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const ex = this.st.extra;
+    const P = sim.map.w * sim.map.h;
+    const out: number[] = [];
+    const guardia = new Uint8Array(ag.count);
+    for (const a of this.agentesGuardia()) guardia[a] = 1;
+    const dr = ex.drafted, cap = ex.capacity, act = ag.activity, pos = ag.pos, n = ag.count;
+    for (let a = 0; a < n; a++) {
+      if (!(guardia[a] === 1 || (a < cap && dr[a] === 1)) || act[a] === Activity.Dead || pos[a] >= P) continue;
+      out.push(pos[a]);
+    }
+    return out;
+  }
+
+  private propias(h: Hostil): Propias {
+    return { n: h.grupo.n, n0: h.n0 ?? h.grupo.n, comidaH: h.comida, rompe: BATALLA_DIF[this.dif].rompe, cerrado: this.cerradas.length > 0 };
+  }
+
+  /** Anota una decisión (si cambió) y la grita si es verdad y hace rato que no gritan. */
+  private anotar(h: Hostil, d: Decision, centro: number, donde = ""): void {
+    const sim = this.sim;
+    const dec = (h.dec ??= []);
+    const ult = dec[dec.length - 1];
+    if (ult && ult.plan === d.plan && ult.obj === d.obj) return;
+    dec.push(d);
+    if (dec.length > PENSAR.decisionesMax) dec.shift();
+    if (h.gr !== undefined && h.gr >= 0 && sim.tick - h.gr < PENSAR.gritoCada) return;
+    h.gr = sim.tick;
+    const m = sim.map;
+    const lugar = donde || PENSAR_TX.lado(d.obj < 0 || d.obj === centro ? -1 : ladoDe(m, centro, d.obj));
+    sim.say(PENSAR_TX.grito(this.jefeNombre(h), d.plan, lugar));
+  }
+
+  /** Sin nombre propio a propósito: el pueblo recuerda, no un jefe que asciende (ver decisiones, parte 3). */
+  private jefeNombre(h: Hostil): string {
+    return `El jefe de ${h.nombre}`;
+  }
+
+  /** En el asedio, cada hora: el jefe piensa cuando le toca (o tras un golpe grave) y hace su plan. */
+  private pensarAsedio(h: Hostil, hora: number, dia: number): void {
+    const sim = this.sim;
+    const cr = h.cr!;
+    const pl = (h.pl ??= { plan: -1, obj: -1, t: -1, g: 0 });
+    const reac = PENSAR_DIF[this.dif].reaccion;
+    // Piensa cada `reaccion` ticks del modo (o enseguida tras un golpe grave); entre medio sigue con lo que decidió.
+    const toca = pl.plan < 0 || pl.g === 1 || sim.tick - pl.t >= reac;
+    if (toca) {
+      const pr = this.propias(h);
+      const d = decidir(cr, pr, this.jefe(h), this.dif, pl, sim.tick);
+      // P5: solo se cuenta lo que, vuelto a pensar con lo que saben, sale igual.
+      if (verdad(d, cr, pr, this.jefe(h), this.dif, pl)) this.anotar(h, d, cr.c);
+      pl.t = sim.tick;
+      pl.plan = d.plan;
+      pl.obj = d.obj;
+      pl.g = 0;
+      if (d.plan === PlanE.Tantear && (h.tx === undefined || h.tx < 0)) h.tx = sim.tick;
+      if (d.plan === PlanE.Irse) {
+        this.irse(h, d.r.map((r) => razonTx(sim.map, cr.c, r)).join(" y "));
+        return;
+      }
+    }
+    if (pl.plan === PlanE.Cercar && hora === HORA_SAQUEO + 2) this.saquear(h); // cortan lo de arriba: el doble
+    if ((pl.plan === PlanE.Masa || pl.plan === PlanE.AbrirPaso) && hora === HORA_ASALTO && h.diaChoque !== dia && !this.choqueVivo) {
+      const c = this.cerradas.find((x) => x.pos === pl.obj);
+      if (c && c.hp > 0) this.empezar(h, "puerta", c);
+      else if (this.bocas().includes(pl.obj)) this.empezar(h, "boca", null, pl.obj); // abierta o con la puerta rota
+      else pl.g = 1; // lo que creían ya no está: vuelven a pensar
+    }
+  }
+
+  /** Al terminar un choque en una boca: lo que vieron allí (cuántos les cayeron, si les saltó algo, si quedó abierta). */
+  private aprenderChoque(h: Hostil, cv: ChoqueVivo): void {
+    const cr = h.cr;
+    if (!cr) return;
+    if (h.pl) h.pl.g = 1;
+    if (cv.donde === "campo") return;
+    let caen = 0;
+    for (const g of cv.golpes) if (g.bando === 1 && g.grado !== "leve") caen++;
+    const c = this.cerradas.find((x) => x.pos === cv.boca);
+    let e = cr.ent.find((x) => x.p === cv.boca);
+    if (!e) cr.ent.push((e = { p: cv.boca, t: this.sim.tick, cer: 0, hp: -1, max: -1, def: 0, caen: 0, trampa: 0 }));
+    e.caen += caen;
+    if (cv.saltaron.some((id) => this.obras.every((o) => o.id !== id || o.k !== "zanja"))) e.trampa++;
+    e.t = this.sim.tick;
+    e.cer = c ? 1 : 0;
+    e.hp = c ? c.hp : -1;
+    e.max = c ? c.max : -1;
+  }
+
+  /** Al irse: lo que se lee después (por qué lo hicieron y lo que no sabían) y lo que su pueblo recordará. */
+  private alIrse(h: Hostil): void {
+    const cr = h.cr;
+    if (!cr || h.bestia) return;
+    const sim = this.sim;
+    const tx = explicar(sim.map, h.nombre, h.dec ?? [], cr, this.bocas(), h.ts ?? []);
+    if (tx) {
+      sim.say(tx);
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:explica", x: tx });
+    }
+    this.mem.contar(claveBando(h.bando), cr, this.dif, h.grupo.n);
+  }
+
   // ------------------------------------------------------------------ el choque por lances
 
-  private empezar(h: Hostil, donde: "campo" | "boca" | "puerta"): void {
+  private empezar(h: Hostil, donde: "campo" | "boca" | "puerta", cer?: Cerrada | null, boca = -1): void {
     const sim = this.sim;
-    const c = donde === "puerta" ? this.masFloja() : null;
+    const c = donde === "puerta" ? (cer ?? this.masFloja()) : null;
     const e = this.entrada(h, donde, c ? c.hp : 0);
     const nos = e.nuestros as Luchador[];
     if (donde === "campo" && nos.length === 0) {
@@ -1085,6 +1353,7 @@ export class Defensa {
       h: h.id, lance: 1, max: LANCES.max, donde, nos: nos.map((l) => l.agente), caidos: [], golpes: [], causas: [], boca: c ? c.pos : h.boca,
       ag: [aguanteInicial(0, 0, casa, mods), aguanteInicial(1, h.grupo.aguante, false, mods)], mods, saltaron: [],
     };
+    if (donde === "boca" && boca >= 0) this.choqueVivo.boca = boca;
     h.fase = FaseHostil.Chocan;
     h.tFase = sim.tick;
     h.diaChoque = Math.floor(sim.tick / DAY);
@@ -1196,6 +1465,22 @@ export class Defensa {
       enE++;
     }
     b.reserva = n - activos;
+    // Parte 3: los que piensan arman su plan con lo que ven (en el campo pueden rodear); en la boca, la masa cerrada.
+    if (h.cr) {
+      if (donde === "campo") {
+        const d = planCampo(b, m, h.cr, this.jefe(h), this.dif, sim.tick, this.vistaR());
+        this.anotar(h, d, h.frente, PENSAR_TX.lado(-1));
+      } else if (donde === "boca") {
+        // En la boca abierta entran en masa, en fila cerrada y empujando (su forma cuenta: anda más lento cerca de los
+        // nuestros). Contra la puerta golpean como siempre: el ariete no va en fila.
+        const bq = asegurar(b);
+        bq.p3 = 1;
+        for (let q = 0; q < bq.eLado.length; q++) if (bq.eLado[q] === 1) {
+          bq.eFo[q] = 1;
+          bq.eModo[q] = bq.eModoC[q] = Modo.Empujar;
+        }
+      }
+    }
     // Parte 2: el plan de los cabos (papel, modo y adónde van) y adónde vuelven los que se repliegan.
     const pc = planCabos(b, m, this.dif, ancla);
     const bp = asegurar(b);
@@ -1294,6 +1579,18 @@ export class Defensa {
         ex.clearPath(a);
         ag.activity[a] = Activity.Idle;
         if (b.st[u] === Est.Fuera) this.soltarUnidad(cv, u);
+      }
+    }
+    // Parte 3: las escuadras de ellos que rodean entran juntas, la que vimos venir pierde la sorpresa, y se van en orden.
+    if (b.p3) {
+      const g = escuadrasEllos(b, m, tick, this.dif, this.jefeNombre(h), this.vistaR());
+      if (g) {
+        this.gritoBat = [tick, g];
+        if (h.gr === undefined || h.gr < 0 || tick - h.gr >= PENSAR.gritoCada) {
+          h.gr = tick;
+          sim.say(g);
+        }
+        if (b.eVuelveE && h.pl) h.pl.g = 1;
       }
     }
     if (pasos(b, m, tick))
@@ -1412,11 +1709,17 @@ export class Defensa {
   }
 
   /** Lo que la pantalla ve de nuestras escuadras (null sin batalla). Solo lee. */
-  vistaBatalla(): { id: number; plan: number; esperan: boolean; escuadras: EscuadraVista[] } | null {
+  vistaBatalla(): { id: number; plan: number; esperan: boolean; escuadras: EscuadraVista[]; ellos?: EscuadraEllos[]; grito?: string } | null {
     const b = this.choqueVivo?.bat;
     if (!b) return null;
     const esc = vistaEscuadras(b, this.sim.map, (u) => this.nombreUnidad(b, u));
-    return { id: b.id, plan: b.plan, esperan: esc.some((q) => q.esp && !q.rota), escuadras: esc };
+    const out: { id: number; plan: number; esperan: boolean; escuadras: EscuadraVista[]; ellos?: EscuadraEllos[]; grito?: string } = { id: b.id, plan: b.plan, esperan: esc.some((q) => q.esp && !q.rota), escuadras: esc };
+    // Parte 3: las escuadras de ellos que los nuestros ven (no las que rodean sin que nadie las vea).
+    if (b.p3) {
+      out.ellos = vistaEllos(b, this.sim.map, this.vistaR());
+      if (this.gritoBat && this.sim.tick - this.gritoBat[0] < 2 * HORA) out.grito = this.gritoBat[1];
+    }
+    return out;
   }
 
   private causaNuestra(a: number): string {
@@ -1641,6 +1944,7 @@ export class Defensa {
     const sim = this.sim;
     cv.saltaron.push(t.id);
     const key = `${claveBando(h.bando)}:${t.tipo}`;
+    if (h.ts && !this.vistas.includes(key) && !h.ts.includes(t.tipo)) h.ts.push(t.tipo); // no lo sabían
     if (!this.vistas.includes(key)) this.vistas.push(key);
     sim.say(t.tipo === "techo" ? DEF.techoCae(Math.min(h.grupo.n, 7)) : DEF.trampa(t.causa));
     if (t.tipo === "techo") {
@@ -1772,6 +2076,7 @@ export class Defensa {
     const cv = this.choqueVivo!;
     this.choqueVivo = null;
     if (cv.bat) this.cerrarBatalla(cv);
+    this.aprenderChoque(h, cv);
     const ev = this.ev();
     for (const a of cv.nos) {
       const p = a < sim.agents.count ? sim.agents.nameId[a] : -1;
@@ -1970,8 +2275,11 @@ export class Defensa {
           }
         }
         const n = bat && hb === h ? 0 : Math.min(DIBUJA_MAX, h.grupo.n);
+        // Parte 3: los últimos de la hueste salen a mirar (los exploradores, donde andan hoy).
+        const exs = n ? this.exploradores(h) : [];
         for (let k = 0; k < n; k++) {
-          let i = posEnemigo(h, mar, k, sim.tick, m.w);
+          const j = k - (n - exs.length);
+          let i = j >= 0 && exs[j] >= 0 ? exs[j] : posEnemigo(h, mar, k, sim.tick, m.w);
           if (i < 0 || i >= P) i = h.boca % P;
           put(DEF_ENEMIGO, i, h.bando.k === "clan" ? h.bando.clan & 7 : 7, k === 0 && !h.bestia ? 1 : 0, (k << 5) | (h.fase << 1) | (h.bestia ? 1 : 0));
         }
@@ -2117,6 +2425,12 @@ export function installDefensa(sim: Sim, st: SystemsState): Defensa {
   if (blob) {
     d.restore(blob);
     delete sim.restoreBlobs![DEFENSA_BLOB];
+  }
+  // La guerra, parte 3: lo que recuerdan los pueblos (solo si había algo guardado).
+  const mb = sim.restoreBlobs?.[MEMORIA_BLOB];
+  if (mb) {
+    d.mem.restore(mb);
+    delete sim.restoreBlobs![MEMORIA_BLOB];
   }
   modules.set(sim, d);
   // 9c: la guardia se arma del estante (solo desde que la defensa se activó: en paz la economía no cambia).
