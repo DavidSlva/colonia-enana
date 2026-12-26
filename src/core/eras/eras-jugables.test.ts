@@ -332,12 +332,15 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // 7 y 31, sin choque, dan lo mismo (y Calmo no cambia: `defensa/miedo.test.ts`).
     // Ciudades vecinas, parte 1 (2026-12-26, rama ciudades-1): cada clan tiene su era y su tierra se cansa, así que lo
     // que sostiene su tierra cambia desde la primera estación en toda partida con mundo (por diseño: anexo de ciudades
-    // vecinas). Con `{ vecinos: false }` las tres dan los valores de antes (lo de las eras sigue igual) y con las
-    // ciudades vecinas, los nuevos (decisión "Ciudades vecinas, parte 1" en docs/decisiones.md).
+    // vecinas). Con `{ vecinos: false }` las tres dan lo de las eras sin vecinos y con las ciudades vecinas, los nuevos
+    // (decisión "Ciudades vecinas, parte 1" en docs/decisiones.md).
+    // La guerra, parte 1 (2026-12-26, rama guerra-1; cambio de diseño: el choque es una batalla casilla a casilla, ver
+    // "Guerra, parte 1" en docs/decisiones.md): el choque de la semilla 2026 cambia a propósito (sin vecinos, antes
+    // 2477947494 → 3762792176); las semillas 7 y 31, sin choque, dan lo mismo. Con vecinos, recalculadas al unir las dos.
     expect([2026, 7, 31].map((s) => hash(s, { vecinos: false }))).toEqual(HASHES_SIN_VECINOS);
     expect([2026, 7, 31].map((s) => hash(s))).toEqual(HASHES_DE_HOY);
   }, 600_000);
 });
 
-const HASHES_SIN_VECINOS = [2477947494, 2692421729, 596112395];
-const HASHES_DE_HOY = [375080193, 3478264163, 1391828348];
+const HASHES_SIN_VECINOS = [3762792176, 2692421729, 596112395];
+const HASHES_DE_HOY = [3942807167, 3478264163, 1391828348];

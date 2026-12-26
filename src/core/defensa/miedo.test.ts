@@ -146,7 +146,9 @@ describe("el miedo en el choque", () => {
     const r = choque(valle(83, "calmo"), 14);
     expect(r.dichos.filter((t) => /helad[oa]|huyó del choque|tembló/.test(t))).toEqual([]);
     expect(r.helados + r.huidas).toBe(0);
-    // Valor de origin/peleas-7 (antes de la parte 8) con esta misma partida.
+    // Valor de origin/peleas-7 (antes de la parte 8) con esta misma partida. La guerra, parte 1 (2026-12-26, rama
+    // guerra-1, cambio de diseño "sin combate táctico" → batalla de verdad, docs/decisiones.md): el choque pasa casilla
+    // a casilla también en Calmo, así que esta partida cambia a propósito; sigue sin helados ni huidas ni muertes.
     expect(stateHash(r.sim)).toBe(HASH_CALMO_ANTES);
   }, 120_000);
   it("Clásico: los temerosos se hielan o huyen, se dice en pasado con la causa y quien huye sale del choque", () => {
@@ -178,4 +180,4 @@ describe("el miedo en el choque", () => {
   }, 120_000);
 });
 
-const HASH_CALMO_ANTES = 1818519842;
+const HASH_CALMO_ANTES = 2646740676; // antes de la guerra, parte 1: 1818519842

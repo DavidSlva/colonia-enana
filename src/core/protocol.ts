@@ -184,6 +184,7 @@ export type ToSim =
   /** `caso` (por enlace, `?demo=sequia&caso=…`): "sequia" o "irse"; la partida de la demo no se autoguarda. */
   | { type: "demo_sequia"; dias?: number; lluvia?: boolean; caso?: string }
   | { type: "demo_vecinos" }
+  | { type: "demo_batalla"; caso: string }
   /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
   | { type: "demo_enfermeria"; caso?: string }
   /** Fase 10, tramo 10a, solo con `?demo=metal` (src/client/metal-demo.ts). */
@@ -1270,6 +1271,8 @@ export interface ChoqueVista {
      * da. La simulación no guarda quién pegó: se elige entre los que pelean con un hash fijo del lance y el golpe.
      */
     deAg: number; ix: number; arma: ArmaGolpe; sitio: SitioGolpe;
+    /** La guerra, parte 1: el tick del golpe en la batalla de verdad (la vista lo hace tocar ahí, no repartido). */
+    t?: number;
   }[];
   /** Peleas, parte 1: tick en que empezó el lance (los golpes se reparten en la hora que sigue). */
   inicio: number;
