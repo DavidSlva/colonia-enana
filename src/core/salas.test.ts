@@ -262,6 +262,8 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
     const com = cv.hechas(SalaTipo.Comedor)[0];
     const vi = vistaOf(sim)!;
     const mesa = sa.piezasDe(com.id).find((p) => p.f === Forma.Mesa)!;
+    // Parte 4: la vieja con historia sigue existiendo en otro lugar; su casilla de antes es la de la nueva.
+    const posMesa = mesa.pos;
     mesa.g = Grado.Tosco;
     const o = vi.objetoEn(mesa.pos)!;
     o.n = (o.n & ~7) | Grado.Tosco;
@@ -288,8 +290,14 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
     }
     expect(nueva, JSON.stringify(sa.tareas)).toBeTruthy();
     expect(nueva!.g).toBeGreaterThanOrEqual(Grado.Bueno);
-    expect(nueva!.pos).toBe(mesa.pos);
-    expect(sa.piezas.find((p) => p.id === mesa.id)).toBeUndefined();
+    expect(nueva!.pos).toBe(posMesa);
+    // Parte 4 (2026-12-26): la primera mesa tiene su historia y no se desarma: sale del comedor y va a otra sala, a la
+    // casa de quien la hizo, a la Gran Sala o se guarda. Cualquier otra mesa vieja se desarma como antes.
+    const vieja = sa.piezas.find((p) => p.id === mesa.id);
+    if (vieja) {
+      expect(sa.conHistoria(vieja)).toBe(true);
+      expect(vieja.sala).not.toBe(com.id);
+    }
     expect(sa.piezasDe(com.id).length).toBe(PIEZAS_POR_SALA);
     // Una vez por estación: no vuelven a cambiar enseguida.
     expect(desde).toBeGreaterThanOrEqual(0);

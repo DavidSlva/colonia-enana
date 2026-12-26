@@ -29,6 +29,7 @@
  * propio "ocurrencias" (JSON, FORMAT 1) solo desde la primera ocurrencia. Nada del tamaño del mapa: las salas hechas de
  * la cava y una ventana chica alrededor de cada una. `registerSystems(sim, { ocurrencias: false })` no lo instala.
  */
+import { salasOf } from "./salas";
 import { Activity, Tier } from "../agents";
 import { Tile, Mark, TILE_INFO } from "../map";
 import type { Sim, Command } from "../sim";
@@ -800,6 +801,8 @@ export class Ocurrencias {
     }
     const ctx = eventsOf(sim)?.ctx;
     if (ctx) injure(ctx, c, false, OCU.disputa.pelea.origen(ng), "golpe");
+    // Salas equipadas, parte 4 (Desquiciado): quien gana le rompe el arcón al otro.
+    salasOf(sim)?.pelea(g, c);
     const porque = [causa, OCU.disputa.pelea.causa(this.nombre(a), this.nombre(b)), OCU.modo.caotico];
     sim.addCard({
       title: OCU.disputa.pelea.titulo(this.nombre(a), this.nombre(b)),

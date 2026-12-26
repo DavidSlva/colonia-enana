@@ -41,6 +41,7 @@
  * En un choque, un lance por hora en O(luchadores) con enteros y un camino de marcha por grupo, calculado una vez.
  * Bloque "defensa" (JSON, FORMAT 1). Una partida vieja sin bloque empieza en paz.
  */
+import { salasOf } from "../systems/salas";
 import { Activity, Tier } from "../agents";
 import { Tile } from "../map";
 import type { Sim, Command } from "../sim";
@@ -1333,6 +1334,8 @@ export class Defensa {
         sim.stock.ore -= mineral;
         sim.stock.food -= comida;
         sim.say(DEF.saqueo(h.nombre, comida, piedra, h.bando.k === "bestia"));
+        // Salas equipadas, parte 4 (Desquiciado): la gente que entra se lleva además la mejor pieza de las salas.
+        if (h.bando.k !== "bestia") salasOf(sim)?.robo(h.nombre);
         this.irse(h, DEF.saqueo(h.nombre, comida, piedra, h.bando.k === "bestia"));
       }
     } else if (cv.donde === "campo") {

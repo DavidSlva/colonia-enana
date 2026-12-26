@@ -316,8 +316,11 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // La población crece despacio (2026-12-26, rama poblacion): las parejas conciben más seguido (CONCEIVE_PPM_PER_DAY
     // 13 300) y "Gente de otro clan" viene hasta los 36 vivos aunque no falten familias (faltan_manos), así que el azar
     // de los embarazos y las llegadas cambia la partida a propósito (decisión de David; entrada en docs/decisiones.md).
+    // Salas equipadas, parte 4 (2026-12-26, rama salas-4, "Perder y recordar"): el bloque "salas" pasa a FORMAT 5 (la
+    // pieza guarda su historia, de quién la heredó y la lámpara apagada) y la primera mesa y la primera sala digna van a
+    // la crónica, así que cambian los bytes de esos bloques a propósito (decisión "Salas equipadas, parte 4").
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [3956237697, 2408914993, 1761059162];
+const HASHES_DE_HOY = [4215062770, 3160496834, 1614127288];
