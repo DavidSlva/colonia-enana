@@ -5,7 +5,7 @@
  *  - mirando, una barra arriba (clan, era y días que quedan) con un solo «Volver»; el último día, «Que se queden un día
  *    más»; si en casa algo pausó el juego, «Volver a casa» se marca. Las herramientas de la colonia se ocultan
  *    (`body.mirando`): en otra ciudad no se dan órdenes;
- *  - tocar una casa o a alguien da una línea (mensaje `visita_toque`) en una cajita que se va sola.
+ *  - tocar una casa o a alguien da una línea (`VisitaView.toque` de la foto) en una cajita que se va sola.
  * La cámara no se mueve sola: solo cambia de mapa al entrar o al volver (src/tres/motor.ts, `cambiarMapa`).
  */
 import type { Snapshot, ToSim, VisitaView } from "../core/protocol";
@@ -65,6 +65,13 @@ body.mirando #tools,body.mirando #build-menu,body.mirando #zbar,body.mirando #si
   caja.setAttribute("role", "status");
   raiz.append(cartel, barra, caja);
   document.body.appendChild(raiz);
+  // «Entrar a mirar» de la ficha del clan (world-ui.ts): el botón solo sale con la caravana allá, cuando esto ya cargó.
+  document.getElementById("w-card")?.addEventListener("click", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-mirar]");
+    if (!b) return;
+    entrar(Number(b.dataset.mirar));
+    document.getElementById("w-close")?.click(); // cierra el mundo como siempre
+  });
 }
 
 function ponerCartel(v: VisitaView): void {
@@ -89,6 +96,17 @@ function ponerCartel(v: VisitaView): void {
   cartel.append(t, si, no);
 }
 
+/** Entrar a mirar con la gente a la vista de esta calidad. */
+function entrar(clan: number): void {
+  cartel.hidden = true;
+  enviar({ type: "visita", act: "entrar", clan, max: gente });
+}
+
+/** Un toque en el mapa mientras se mira: solo pregunta (otra ciudad). */
+export function tocar(x: number, y: number): void {
+  enviar({ type: "visita", act: "tocar", x, y });
+}
+
 /**
  * Cada foto (solo si trae `visita` o se estaba mirando). `baja`: calidad baja o mínima del 3D (menos gente a la vista).
  */
@@ -100,6 +118,7 @@ export function visitaFoto(m: Snapshot, send: Send, baja: boolean): void {
   const mirando = !!v?.mirando;
   document.body.classList.toggle("mirando", mirando);
   if (!v) apartado = -1;
+  if (v?.toque) toque(v.toque);
   // El cartel de la llegada (una vez por visita; «Seguir» lo aparta).
   if (v && !mirando && v.clan !== apartado) {
     if (cartel.hidden || ultima?.clan !== v.clan || ultima.mirando) ponerCartel(v);
@@ -122,7 +141,7 @@ export function visitaFoto(m: Snapshot, send: Send, baja: boolean): void {
 }
 
 /** La línea de un toque en la ciudad mirada (se va sola a los 4 s). */
-export function toque(t: string): void {
+function toque(t: string): void {
   if (!raiz) crear();
   caja.textContent = t;
   caja.hidden = false;

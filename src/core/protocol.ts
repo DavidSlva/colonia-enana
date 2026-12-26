@@ -705,6 +705,8 @@ export interface VisitaView {
   /** Días que les quedan allá contando hoy (0 en la demo: sin caravana). */
   quedan: number;
   puedeQuedar: boolean;
+  /** Lo que dice el último toque en la ciudad mirada (una sola foto). */
+  toque?: string;
 }
 
 export interface Snapshot {
@@ -1145,7 +1147,6 @@ export type FromSim =
   | Snapshot
   | { type: "diag"; lines: DiagLine[] }
   /** Ciudades vecinas, parte 2: lo que dice el toque en la ciudad mirada (una línea). */
-  | { type: "visita_toque"; texto: string }
   | PersonMsg
   | { type: "saved"; data: ArrayBuffer; tag?: string }
   | { type: "loaded"; tag?: string }

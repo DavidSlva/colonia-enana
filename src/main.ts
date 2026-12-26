@@ -232,8 +232,6 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.autoPause) onAutoPause(m.autoPause, speedBefore);
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
     needsDraw = true;
-  } else if (m.type === "visita_toque") {
-    void vUi().then((u) => u.toque(m.texto));
   } else if (m.type === "pueblo") {
     puebloView = m.view;
     tierraView = m.tierra;
@@ -1115,7 +1113,7 @@ function onMapTapEn(t: { x: number; y: number }, colono: () => number | null, r:
   mapTapAt = performance.now();
   const x = Math.floor(t.x), y = Math.floor(t.y);
   const inside = x >= 0 && y >= 0 && x < snap.w && y < snap.h;
-  if (mirando()) return send({ type: "visita", act: "tocar", x, y }); // otra ciudad: el toque solo pregunta
+  if (snap.mapa) return void vUi().then((u) => u.tocar(x, y)); // ciudades vecinas, parte 2: otra ciudad, el toque solo pregunta
   const i = y * snap.w + x;
   const pos = (viewZ * snap.h + y) * snap.w + x;
   // Fase 6a: "Mover" de la carta del rincón de tallado: el próximo toque dice dónde (la barra dice si no sirve).
@@ -3365,12 +3363,6 @@ worldCard.addEventListener("click", (e) => {
     return;
   }
   // Fase 7c, tramo 2: "Ir a tratar" manda la carta de la caravana propia; se cierra el mundo para verla.
-  const mi = t.closest<HTMLElement>("[data-mirar]"); // ciudades vecinas, parte 2: entrar a mirar
-  if (mi) {
-    send({ type: "visita", act: "entrar", clan: Number(mi.dataset.mirar), max: vista3d.modo === "alta" ? 60 : 40 });
-    closeWorld();
-    return;
-  }
   const ir = t.closest<HTMLButtonElement>("[data-tratar]");
   if (ir) {
     if (!ir.disabled) send({ type: "trato", act: "ir", clan: Number(ir.dataset.tratar) });
@@ -4472,7 +4464,7 @@ function onResumen(facts: HechoView[]): void {
 /** Un toque en el 3D: en el nivel visible hace lo mismo que el del 2D; en un nivel de abajo abre la casilla de ese nivel. */
 function tocar3D(t: Toque): void {
   if (!snap) return;
-  if (mirando()) return send({ type: "visita", act: "tocar", x: t.x, y: t.y });
+  if (snap.mapa) return void vUi().then((u) => u.tocar(t.x, t.y));
   if (tool === "zona") return void (mapTapAt = performance.now(), zonasUi.m?.toque(t.x, t.y, viewZ)); // Z2
   if (t.z === viewZ) return onMapTapEn({ x: t.x + 0.5, y: t.y + 0.5 }, () => t.agente, 0.6);
   mapTapAt = performance.now();
@@ -4557,7 +4549,6 @@ const vUi = () => (visitaUi ??= import("./client/visita-ui"));
 function visitaFoto(m: Snapshot): void {
   if (m.visita || visitaUi) void vUi().then((u) => u.visitaFoto(m, send, vista3d.modo !== "alta"));
 }
-const mirando = () => document.body.classList.contains("mirando");
 function lluviaFoto(m: Snapshot): void {
   if (!m.lluvia && !lluviaUi) return;
   void (lluviaUi ??= import("./client/lluvia-ui")).then((u) => u.lluvia(!!m.lluvia));

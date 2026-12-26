@@ -2695,13 +2695,15 @@ function salirVisita(): void {
   snapshotSoon();
 }
 
+/** El texto del último toque en la ciudad mirada: va en la próxima foto (`VisitaView.toque`), que sale ya. */
+let visitaToque: string | null = null;
 function tocarVisita(x: number, y: number): void {
-  const t = mirada?.escena.tocar(Math.floor(x), Math.floor(y));
-  if (t) post({ type: "visita_toque", texto: t });
+  visitaToque = mirada?.escena.tocar(Math.floor(x), Math.floor(y)) ?? null;
+  dirty = true;
 }
 
 /** La línea de la visita: la ciudad mirada o la caravana que llegó y se puede entrar. */
-function visitaView(s: Sim): VisitaView | undefined {
+function visitaView(s: Sim, toque?: string | null): VisitaView | undefined {
   const car = caravanasOf(s);
   const w = worldOf(s);
   if (!w) return undefined;
@@ -2710,7 +2712,11 @@ function visitaView(s: Sim): VisitaView | undefined {
     const e = vecinosOf(s)?.ficha(c)?.e ?? 0;
     return { clan: c, nombre: w.world.clans[c]?.name ?? "", era: eraCiudad(e), mirando, quedan: v ? car!.diasAlla(v) : 0, puedeQuedar: !!v && car!.puedeQuedar(v) };
   };
-  if (mirada) return ver(mirada.clan, true);
+  if (mirada) {
+    const v = ver(mirada.clan, true);
+    if (toque) (v.toque = toque), (visitaToque = null);
+    return v;
+  }
   if (!car) return undefined;
   for (const v of car.viajes) if (car.enCiudad(v.d) === v) return ver(v.d, false);
   return undefined;
@@ -2733,7 +2739,7 @@ function snapshotEscena(): void {
   const snap: Snapshot = {
     type: "snapshot",
     mapa: mi.escena.id,
-    visita: visitaView(s),
+    visita: visitaView(s, visitaToque),
     tick: s.tick,
     ...f,
     alive: s.agents.alive,
