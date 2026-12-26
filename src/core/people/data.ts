@@ -518,6 +518,9 @@ export const THOUGHTS = [
   { id: "sala_anegada", label: "El agua se llevó lo que tenía su sala", mood: -3, duration: D * 2, stack: 1, stackPct: 0, memory: null },
   { id: "sala_robada", label: "Los de fuera se llevaron lo mejor de su sala", mood: -4, duration: D * 3, stack: 1, stackPct: 0, memory: "El día que entraron" },
   { id: "arcon_roto", label: "Le rompieron el arcón en una pelea", mood: -5, duration: D * 3, stack: 1, stackPct: 0, memory: "El arcón que le rompieron" },
+  // Muros de verdad, parte 6 (2026-12-26, systems/obras.ts; agregado al final: el orden se guarda): despertar en su casa
+  // cuidada (+2, como el dormitorio cuidado; en una digna, el lugar_hermoso de siempre).
+  { id: "desperto_en_su_casa", label: "Despertó en su casa, bajo techo y abrigado", mood: 2, duration: D / 2, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

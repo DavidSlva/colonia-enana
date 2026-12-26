@@ -496,6 +496,8 @@ class StoneAgeSystem {
    */
   carveSpot: (() => number) | null = null;
   emberLight: ((hearthPos: number) => number) | null = null;
+  /** Muros de verdad, parte 6 (obras.ts): 0 afuera, 1 adentro de una casa (techo), 2 con su piel de abrigo. */
+  casaAbrigo: ((i: number) => number) | null = null;
   /** Fase 6e, tajada 3 (vista.ts): ¿la casilla donde se cocina está junto al horno, y el horno tiene fuego? */
   hornoCerca: ((pos: number) => boolean) | null = null;
   /**
@@ -1388,7 +1390,15 @@ class StoneAgeSystem {
     // Las pieles sueltas abrigan primero a los mayores (los únicos a los que el frío mata, REV3-07): los demás toman
     // las que sobran. Quien lleva abrigo (6g) no gasta una.
     const mayor = (a: number) => (people.lifeStage?.(ag.nameId[a]) ?? 1) === 2;
-    const sinAbrigo = (a: number) => !this.warm(ag.pos[a]) && this.zOf(ag.pos[a]) <= COLD_MAX_Z && !this.herr?.abrigo?.(a);
+    // Muros, parte 6: adentro de una casa no se pasa el frío de la intemperie (techo). Quien duerme en ella no necesita
+    // una piel suelta (la casa cerrada guarda el calor de los que duermen juntos, como el corro junto al fuego); con la
+    // piel de abrigo de la casa, nadie adentro la necesita (`casaAbrigo`: 0 afuera, 1 bajo techo, 2 con la piel).
+    const casa = this.casaAbrigo;
+    const enCasa = (a: number) => {
+      const c = casa ? casa(ag.pos[a]) : 0;
+      return c >= 2 || (c === 1 && ag.activity[a] === Activity.Sleeping);
+    };
+    const sinAbrigo = (a: number) => !this.warm(ag.pos[a]) && this.zOf(ag.pos[a]) <= COLD_MAX_Z && !this.herr?.abrigo?.(a) && !enCasa(a);
     let paraMayores = 0;
     for (let a = 0; a < ag.count; a++)
       if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && mayor(a) && sinAbrigo(a)) paraMayores++;
@@ -1408,7 +1418,7 @@ class StoneAgeSystem {
           else covered++;
         } else {
           people.addThought(pid, "paso_frio");
-          exposed = this.zOf(p) === 0;
+          exposed = this.zOf(p) === 0 && !(casa && casa(p) > 0);
         }
       }
       if (ev) exposeCold(ev.ctx, pid, a, exposed, COLD_PERIOD);

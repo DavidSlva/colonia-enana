@@ -142,6 +142,17 @@ export interface PiedraView {
   n: number;
 }
 
+/** Muros, parte 6: una casa de arriba (5 × 5): esquina noroeste, lado de la puerta, la puerta y su adentro (3 × 3, por filas). */
+export interface CasaSim {
+  x0: number;
+  y0: number;
+  lado: number;
+  puerta: number;
+  adentro: number[];
+}
+/** La puerta de una casa, por lado (0 norte, 1 sur, 2 oeste, 3 este), relativa a la esquina noroeste. */
+export const CASA_PUERTAS: readonly (readonly [number, number])[] = [[2, 0], [2, 4], [0, 2], [4, 2]];
+
 const modules = new WeakMap<Sim, Construir>();
 export function construirOf(sim: Sim): Construir | undefined {
   return modules.get(sim);
@@ -197,6 +208,82 @@ export class Construir {
   private dichoSuelo = -1_000_000;
 
   constructor(private readonly sim: Sim, private readonly st: SystemsState) {}
+
+  // ---------------------------------------------------------------- casas (Muros de verdad, parte 6)
+
+  /** Las casas de arriba deducidas de los muros (caché por versión y número de muros; no se guarda). */
+  private casasC: CasaSim[] = [];
+  private casasV = -1;
+  private casasN = -1;
+  private casaIdx = new Map<number, number>();
+
+  /**
+   * Muros de verdad, parte 6 ("Vivir en las casas"): las casas de arriba, deducidas de los muros con la misma regla que
+   * la vista (`casasArriba` de src/tres/modelos/muros.ts): un anillo de 5 × 5 en el nivel 0 con sus 16 casillas de muro
+   * menos una, la del medio de un lado (la puerta), y ningún muro adentro. En orden de casilla (la esquina noroeste).
+   * Solo lee: es una función de los muros, así que con caché o sin ella da lo mismo.
+   */
+  casas(): readonly CasaSim[] {
+    if (this.version === this.casasV && this.muros.size === this.casasN) return this.casasC;
+    this.casasV = this.version;
+    this.casasN = this.muros.size;
+    const out: CasaSim[] = [];
+    this.casaIdx.clear();
+    const m = this.sim.map;
+    const W = m.w;
+    const esquinas: number[] = [];
+    for (const i of this.muros) if (i < W * m.h) esquinas.push(i);
+    esquinas.sort((a, b) => a - b);
+    for (const i of esquinas) {
+      const c = this.casaDesde(i);
+      if (!c) continue;
+      for (const t of c.adentro) this.casaIdx.set(t, out.length);
+      out.push(c);
+    }
+    this.casasC = out;
+    return out;
+  }
+
+  /** La casa (entera ahora) cuyo adentro (3 × 3) tiene la casilla `i`, o null. */
+  casaEn(i: number): CasaSim | null {
+    this.casas();
+    const k = this.casaIdx.get(i);
+    if (k === undefined) return null;
+    const c = this.casasC[k];
+    return this.casaEntera(c.x0, c.y0) === c.lado ? c : null;
+  }
+
+  /** La casa con la esquina noroeste en el muro `i` (nivel 0), o null. */
+  private casaDesde(i: number): CasaSim | null {
+    const m = this.sim.map;
+    const x0 = i % m.w,
+      y0 = Math.floor(i / m.w);
+    if (x0 + 4 >= m.w || y0 + 4 >= m.h) return null;
+    const lado = this.casaEntera(x0, y0);
+    if (lado < 0) return null;
+    const adentro: number[] = [];
+    for (let y = y0 + 1; y <= y0 + 3; y++) for (let x = x0 + 1; x <= x0 + 3; x++) adentro.push(m.idx(x, y, 0));
+    const [px, py] = CASA_PUERTAS[lado];
+    return { x0, y0, lado, puerta: m.idx(x0 + px, y0 + py, 0), adentro };
+  }
+
+  /** El lado de la puerta (0 norte, 1 sur, 2 oeste, 3 este) si el anillo de (x0, y0) es una casa entera; −1 si no. */
+  private casaEntera(x0: number, y0: number): number {
+    const m = this.sim.map;
+    let falta = -1;
+    for (let k = 0; k <= 4; k++)
+      for (let s = 0; s < 4; s++) {
+        const x = s === 0 || s === 1 ? x0 + k : s === 2 ? x0 : x0 + 4;
+        const y = s === 0 ? y0 : s === 1 ? y0 + 4 : y0 + k;
+        if ((s >= 2 && (k === 0 || k === 4)) || this.esMuro(m.idx(x, y, 0))) continue;
+        const p = CASA_PUERTAS.findIndex(([px, py]) => x0 + px === x && y0 + py === y);
+        if (p < 0 || (falta >= 0 && falta !== p)) return -1;
+        falta = p;
+      }
+    if (falta < 0 || !m.walkable(m.idx(x0 + CASA_PUERTAS[falta][0], y0 + CASA_PUERTAS[falta][1], 0))) return -1;
+    for (let y = y0 + 1; y <= y0 + 3; y++) for (let x = x0 + 1; x <= x0 + 3; x++) if (this.muros.has(m.idx(x, y, 0))) return -1;
+    return falta;
+  }
 
   // ---------------------------------------------------------------- la reserva de piedra por material
 
@@ -1067,6 +1154,9 @@ export function installConstruir(sim: Sim, st: SystemsState): Construir {
     ob.pulidoHook = (i) => c.pulida(i);
     ob.losaHook = (i) => c.losa(i);
     ob.grabadoHook = (i) => c.grabadoTexto(i, true);
+    // Muros, parte 6: las casas de arriba (una familia duerme en cada una).
+    ob.casaHook = (i) => c.casaEn(i);
+    ob.casasHook = () => c.casas();
   }
   sim.onCommand("construir", (_s, cmd: Command) => {
     if (cmd.type !== "construir" || !ACTS_CONSTRUIR.includes(cmd.act)) return;

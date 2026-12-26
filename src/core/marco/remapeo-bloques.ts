@@ -310,9 +310,13 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
     claves: [
       "v", "obras", "au", "tall", "tallCard", "tallNo", "tallas", "campo", "cama", "slot", "suelo", "corro", "prohibidas", "vetadas", "propias", "enSuelo",
       "dichoDia", "hitos", "sinSitio", "sinCausa", "sinPos", "vuelta", "asiNo", "lejos", "lejosF", "sala", "salaQuien", "salaHoy", "hog", "hogCard", "hogNo",
-      "hogNoches", "hogDia", "primera",
+      "hogNoches", "hogDia", "primera", "cp", "cm", "cj",
     ],
     f: (r, o) => {
+      // FORMAT 4 (Muros de verdad, parte 6): `cp` y `cj` listas de casillas (claves de lugar); `cm` [casilla, escalón] plano.
+      r.lista(o.cp);
+      r.lista(o.cj);
+      r.paresPlanos(o.cm);
       const fila = (f: unknown) => r.filas([f], [0], [15, 16], 20, "obras");
       for (const f of (o.obras as unknown[]) ?? []) fila(f);
       if (o.tall) fila(o.tall);

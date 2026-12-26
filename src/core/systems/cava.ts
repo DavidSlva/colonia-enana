@@ -1598,7 +1598,8 @@ export class Cava {
       const c = ob.lugarAsignado(a);
       if (c >= 0) usados.add(c);
     }
-    const arriba = ob.obras.filter((o) => o.tipo === ObraTipo.Jergon && o.estado === ObraEstado.Hecha && usados.has(o.pos)).map((o) => o.pos).sort((a, b) => a - b);
+    // (Muros, parte 6: las camas de una casa no bajan: son de la casa.)
+    const arriba = ob.obras.filter((o) => o.tipo === ObraTipo.Jergon && o.estado === ObraEstado.Hecha && usados.has(o.pos) && !ob.esCasa(o)).map((o) => o.pos).sort((a, b) => a - b);
     for (const pos of arriba) {
       if (quien.length >= MUDA_DIA) break;
       const zo = m.zOf(pos);
