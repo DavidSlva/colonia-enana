@@ -1,0 +1,331 @@
+/**
+ * Ciudades vecinas, parte 2 ("Entrar a mirar"): la ciudad de un clan como `Escena` (contrato en src/core/escena). Se
+ * levanta de su ficha con `levantarCiudad` (levantar.ts) cuando se entra a mirar y se tira al salir: no se guarda.
+ *
+ * LA GENTE (paz): hasta `max` personas a la vista (60; 40 en calidad baja), cada una con su casa y un destino del día
+ * (la plaza, el pozo, un huerto, el taller u otra casa). La posición sale SOLO del tick de la partida: sale de su casa
+ * entre las 6 y las 8, anda su ruta (una casilla cada `PASO` ticks, cuatro horas como mucho), se queda en su destino,
+ * vuelve entre las 17 y las 19 y de noche está adentro (no se ve). Las rutas se arman una vez con un campo de
+ * distancias desde la plaza (BFS en el nivel 0): de la casa baja hacia la plaza y del destino también, y se cortan
+ * donde se juntan. Nadie pisa un muro.
+ *
+ * Costo: armar ~100 ms (el generador local de su celda); `paso` es O(gente) sin buscar caminos (< 0,05 ms).
+ */
+import type { Sim } from "../sim";
+import { Tile, type GameMap } from "../map";
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
+import { Activity } from "../agents";
+import { AGENT_STRIDE, A_X, A_Y, A_ACT, A_ID, A_PERSON, A_MOOD, A_FLAGS, MOOD_UNKNOWN, FLAG_CHILD, FLAG_ELDER, HEARTH_LIT } from "../protocol";
+import type { Escena, CasaEscena, GenteEscena, FotoEscena } from "../escena";
+import { worldOf } from "../world";
+import { siteAt } from "../world/eval";
+import { Hito, eraCiudad } from "../../content/vecinos";
+import { VISITA, oficioDe } from "../../content/visita";
+import { vecinosOf } from ".";
+import { levantarCiudad, EstadoCasa, LADO, h, type EntradaCiudad, type PlanoCiudad } from "./levantar";
+
+/** Ticks por casilla al andar (como un colono sin apuro). */
+export const PASO = 5;
+export const GENTE_MAX = 60;
+export const GENTE_MAX_BAJA = 40;
+/** Primer id de persona de la gente de las ciudades vecinas (no choca con la colonia: sus personas son < 20000). */
+export const PERSONA_VECINA = 20000;
+const HORA = TICKS_PER_DAY / 24;
+/** Lo más que tarda una ruta (así a las 23 todos están adentro: vuelven de 17 a 19). */
+const ANDA_MAX = 4 * HORA;
+
+/** Lo que hace falta de la partida para levantar la ciudad del clan `c` (null sin mundo o sin ciudades vecinas). */
+export function entradaDe(sim: Sim, c: number): EntradaCiudad | null {
+  const w = worldOf(sim);
+  const v = vecinosOf(sim);
+  const f = v?.ficha(c);
+  const cl = w?.world.clans[c];
+  if (!w || !f || !cl) return null;
+  let sube: number | undefined;
+  for (const [t, k] of f.h) if (k === Hito.SubeEra) sube = t;
+  return {
+    mundo: w.world.seed,
+    clan: c,
+    sitio: siteAt(w.world, cl.x, cl.y),
+    era: f.e,
+    gente: [w.pop[c * 3], w.pop[c * 3 + 1], w.pop[c * 3 + 2]],
+    pico: f.p,
+    ...(f.m ? { muralla: [f.m[0], f.m[1]] as const } : {}),
+    ...(f.q !== undefined ? { quiebra: f.q } : {}),
+    ...(sube !== undefined ? { subeEra: sube } : {}),
+    ruina: !!w.gone[c],
+    belicoso: !!cl.warlike,
+    fe: cl.values[5] ?? 0,
+    artesania: cl.values[7] ?? 0,
+    tick: sim.tick,
+  };
+}
+
+interface Persona {
+  casa: number;
+  /** Ruta de la puerta de su casa a su destino (casillas del nivel 0). */
+  ruta: Int32Array;
+  sale: number;
+  vuelve: number;
+  flags: number;
+  oficio: number;
+}
+
+/** Campo de distancias por casillas caminables del nivel 0 desde `desde` (−1 = no se llega). */
+function campo(m: GameMap, desde: number): Int32Array {
+  const L = m.w;
+  const n = m.w * m.h;
+  const d = new Int32Array(n).fill(-1);
+  const cola = new Int32Array(n);
+  let a = 0, b = 0;
+  d[desde] = 0;
+  cola[b++] = desde;
+  while (a < b) {
+    const i = cola[a++];
+    const x = i % L, y = (i / L) | 0;
+    for (let k = 0; k < 4; k++) {
+      const X = x + (k === 0 ? 1 : k === 1 ? -1 : 0), Y = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
+      if (X < 0 || Y < 0 || X >= L || Y >= m.h) continue;
+      const j = Y * L + X;
+      if (d[j] >= 0 || !caminable(m.tiles[j])) continue;
+      d[j] = d[i] + 1;
+      cola[b++] = j;
+    }
+  }
+  return d;
+}
+
+const caminable = (t: number) => t === Tile.Open || t === Tile.Farm || t === Tile.Hearth;
+
+/** De `i` hacia la plaza por el campo (la vecina más baja, en orden fijo). */
+function bajar(m: GameMap, d: Int32Array, i: number): number[] {
+  const out = [i];
+  const L = m.w;
+  while (d[i] > 0) {
+    const x = i % L, y = (i / L) | 0;
+    let nx = -1;
+    for (const j of [i + 1, i - 1, i + L, i - L]) {
+      const X = j % L, Y = (j / L) | 0;
+      if (j < 0 || j >= d.length || Math.abs(X - x) + Math.abs(Y - y) !== 1) continue;
+      if (d[j] >= 0 && d[j] < d[i] && (nx < 0 || d[j] < d[nx])) nx = j;
+    }
+    if (nx < 0) break;
+    out.push((i = nx));
+  }
+  return out;
+}
+
+export class VisitaCiudad implements Escena {
+  readonly id: string;
+  readonly mapa: GameMap;
+  readonly muros: Uint8Array;
+  readonly casas: CasaEscena[];
+  readonly gente: GenteEscena;
+  private readonly gentes: Persona[] = [];
+  private readonly agentes: Int16Array;
+  private readonly hogueras: Int16Array;
+  private nombres = new Map<number, string>();
+  /** Solo vista (la demo por enlace): ticks que se corre el reloj de la ciudad, para verla de día a cualquier hora. */
+  desfase = 0;
+
+  constructor(
+    readonly clan: number,
+    readonly nombre: string,
+    readonly plano: PlanoCiudad,
+    readonly entrada: EntradaCiudad,
+    /** Nombre de la persona `k` de la ciudad (en su lengua; puro). */
+    private readonly nombrar: (k: number) => string,
+    max = GENTE_MAX,
+  ) {
+    this.id = `ciudad:${clan}`;
+    this.mapa = plano.map;
+    this.muros = plano.muros;
+    const m = plano.map;
+    const L = m.w;
+    this.casas = plano.casas.map((c) => {
+      const adentro: number[] = [];
+      for (let j = 1; j < 4; j++) for (let i = 1; i < 4; i++) adentro.push((c.y + j) * L + c.x + i);
+      return { puerta: c.puerta, adentro, viven: c.viven };
+    });
+    // La gente a la vista: una de cada tres, hasta `max`; sin casas vivas, nadie.
+    const vivas = plano.casas.filter((c) => c.estado === EstadoCasa.Viva);
+    const total = entrada.gente[0] + entrada.gente[1] + entrada.gente[2];
+    const n = vivas.length ? Math.min(max, Math.max(4, Math.ceil(total / 3))) : 0;
+    const d = campo(m, plano.plaza);
+    const destinos: number[] = [plano.plaza, plano.pozo];
+    if (plano.taller >= 0) destinos.push(plano.taller);
+    for (let k = 0; k < plano.huertos.length; k += 16) destinos.push(plano.huertos[k]);
+    const sem = h(entrada.mundo, clan, 0x7151);
+    const ninos = entrada.gente[0], viejos = entrada.gente[2];
+    for (let k = 0; k < n; k++) {
+      const casa = vivas[k % vivas.length];
+      const inicio = afuera(m, casa.puerta, casa.lado);
+      const r = h(sem, k, 1);
+      let fin = r % 3 === 0 ? afuera(m, vivas[(k * 7 + 3) % vivas.length].puerta, vivas[(k * 7 + 3) % vivas.length].lado) : destinos[r % destinos.length];
+      // Un destino que no se alcanza (o es su propia casa) pasa a la plaza.
+      if (d[fin] < 0 || fin === inicio) fin = plano.plaza;
+      // Junto al fuego o el pozo, no encima: una casilla al lado, fija por persona.
+      if (fin === plano.plaza || fin === plano.pozo) fin = cercaDe(m, d, fin, r >>> 8);
+      const ruta = d[inicio] < 0 ? Int32Array.of(inicio) : rutaEntre(m, d, inicio, fin);
+      const u = (r >>> 4) % 1000;
+      const flags = u * (ninos + total) < ninos * 1000 ? FLAG_CHILD : u * total > (total - viejos) * 1000 ? FLAG_ELDER : 0;
+      this.gentes.push({
+        casa: plano.casas.indexOf(casa),
+        ruta,
+        sale: 6 * HORA + (h(sem, k, 2) % (2 * HORA)),
+        vuelve: 17 * HORA + (h(sem, k, 3) % (2 * HORA)),
+        flags,
+        oficio: h(sem, k, 4),
+      });
+    }
+    this.gente = { n, pos: new Int32Array(n).fill(-1), act: new Uint8Array(n), flags: new Uint16Array(n) };
+    for (let k = 0; k < n; k++) this.gente.flags[k] = this.gentes[k].flags;
+    this.agentes = new Int16Array(n * AGENT_STRIDE);
+    const hs: number[] = [];
+    for (const i of [plano.plaza, plano.taller]) if (i >= 0 && m.tiles[i] === Tile.Hearth) hs.push(i % L, (i / L) | 0, HEARTH_LIT);
+    this.hogueras = Int16Array.from(hs);
+    this.paso(entrada.tick);
+  }
+
+  /** La posición de cada uno sale solo del tick (puede saltar: la colonia a 4× o una carga). */
+  paso(tick: number): void {
+    const t = (((tick + this.desfase) % TICKS_PER_DAY) + TICKS_PER_DAY) % TICKS_PER_DAY;
+    const g = this.gente;
+    for (let k = 0; k < g.n; k++) {
+      const p = this.gentes[k];
+      const largo = p.ruta.length;
+      // Andar: una casilla cada PASO ticks, sin pasar de ANDA_MAX (una ruta muy larga se anda más rápido).
+      const anda = Math.min((largo - 1) * PASO, ANDA_MAX);
+      const en = (dt: number) => (anda > 0 ? Math.min(largo - 1, Math.floor((dt * (largo - 1)) / anda)) : largo - 1);
+      let pos = -1, act = Activity.Idle;
+      if (t >= p.sale && t < p.vuelve + anda) {
+        if (t < p.sale + anda) {
+          pos = p.ruta[en(t - p.sale)];
+          act = Activity.Walking;
+        } else if (t < p.vuelve) pos = p.ruta[largo - 1];
+        else {
+          pos = p.ruta[largo - 1 - en(t - p.vuelve)];
+          act = Activity.Walking;
+        }
+      }
+      g.pos[k] = pos;
+      g.act[k] = act;
+    }
+  }
+
+  foto(): FotoEscena {
+    const g = this.gente;
+    const L = this.mapa.w;
+    let n = 0;
+    const a = this.agentes;
+    for (let k = 0; k < g.n; k++) {
+      const pos = g.pos[k];
+      if (pos < 0) continue;
+      const o = n * AGENT_STRIDE;
+      a[o + A_X] = pos % L;
+      a[o + A_Y] = (pos / L) | 0;
+      a[o + A_ACT] = g.act[k];
+      a[o + 3] = 0;
+      a[o + A_ID] = k;
+      a[o + A_PERSON] = PERSONA_VECINA + this.clan * 64 + k;
+      a[o + A_MOOD] = MOOD_UNKNOWN;
+      a[o + A_FLAGS] = g.flags[k];
+      a[o + 8] = 0;
+      n++;
+    }
+    return { agentes: a.slice(0, n * AGENT_STRIDE), hogueras: this.hogueras.slice() };
+  }
+
+  /** Id de agente de la foto → persona de la ciudad (para la pantalla). */
+  nombreDe(k: number): string {
+    let s = this.nombres.get(k);
+    if (s === undefined) this.nombres.set(k, (s = this.nombrar(k)));
+    return s;
+  }
+
+  tocar(x: number, y: number): string | null {
+    const p = this.plano;
+    const L = this.mapa.w;
+    if (x < 0 || y < 0 || x >= L || y >= this.mapa.h) return null;
+    const i = y * L + x;
+    const era = eraCiudad(this.entrada.era);
+    // Alguien en esa casilla o al lado (el dedo es grueso).
+    let mejor = -1, md = 3;
+    for (let k = 0; k < this.gente.n; k++) {
+      const q = this.gente.pos[k];
+      if (q < 0) continue;
+      const dd = Math.abs((q % L) - x) + Math.abs(((q / L) | 0) - y);
+      if (dd < md) (md = dd), (mejor = k);
+    }
+    if (mejor >= 0) {
+      const nom = this.nombreDe(mejor);
+      const f = this.gente.flags[mejor];
+      return f & FLAG_CHILD ? VISITA.nino(nom) : f & FLAG_ELDER ? VISITA.anciano(nom) : VISITA.persona(nom, oficioDe(this.entrada.era, this.gentes[mejor].oficio));
+    }
+    if (i === p.plaza && this.mapa.tiles[i] === Tile.Hearth) return VISITA.fuego;
+    if (i === p.pozo && this.mapa.tiles[i] === Tile.Water) return VISITA.pozo;
+    if (i === p.rito) return VISITA.rito;
+    if (i === p.taller) return VISITA.taller;
+    for (const t of p.torres) for (const q of [t, t + 1, t + L, t + L + 1]) if (q === i) return VISITA.torre;
+    if (p.muralla.includes(i)) return VISITA.muralla(p.murallaAnio);
+    for (const c of p.casas)
+      if (x >= c.x && x < c.x + 5 && y >= c.y && y < c.y + 5)
+        return c.estado === EstadoCasa.Viva ? VISITA.casaViva(eraCiudad(c.era), c.viven) : c.estado === EstadoCasa.Vacia ? VISITA.casaVacia : VISITA.casaCaida;
+    if (this.mapa.tiles[i] === Tile.Farm) return VISITA.huerto;
+    if (this.entrada.ruina) return VISITA.ruina;
+    void era;
+    return null;
+  }
+}
+
+/** La casilla de afuera de una puerta (un paso hacia la calle). */
+function afuera(m: GameMap, puerta: number, lado: number): number {
+  const L = m.w;
+  const j = puerta + (lado === 0 ? -L : lado === 1 ? L : lado === 2 ? -1 : 1);
+  return j >= 0 && j < L * m.h && caminable(m.tiles[j]) ? j : puerta;
+}
+
+/** Una casilla caminable junto a `i` (fija por `r`). */
+function cercaDe(m: GameMap, d: Int32Array, i: number, r: number): number {
+  const L = m.w;
+  const cand = [i - L - 1, i - L, i - L + 1, i - 1, i + 1, i + L - 1, i + L, i + L + 1, i - 2 * L, i + 2 * L, i - 2, i + 2];
+  for (let k = 0; k < cand.length; k++) {
+    const j = cand[(r + k) % cand.length];
+    if (j >= 0 && j < d.length && d[j] >= 0 && m.tiles[j] === Tile.Open) return j;
+  }
+  return i;
+}
+
+/** Ruta de `a` a `b`: baja de las dos hacia la plaza y se corta donde se juntan. */
+function rutaEntre(m: GameMap, d: Int32Array, a: number, b: number): Int32Array {
+  const ra = bajar(m, d, a);
+  const rb = bajar(m, d, b);
+  const enB = new Map<number, number>();
+  rb.forEach((q, k) => enB.set(q, k));
+  let corte = ra.length - 1;
+  for (let k = 0; k < ra.length; k++)
+    if (enB.has(ra[k])) {
+      corte = k;
+      break;
+    }
+  const kb = enB.get(ra[corte]) ?? rb.length - 1;
+  return Int32Array.from([...ra.slice(0, corte + 1), ...rb.slice(0, kb).reverse()]);
+}
+
+/** Levanta la ciudad del clan `c` para mirarla (null sin mundo o sin ciudades vecinas). */
+export function visitaDe(sim: Sim, c: number, max = GENTE_MAX): VisitaCiudad | null {
+  const e = entradaDe(sim, c);
+  const w = worldOf(sim);
+  if (!e || !w) return null;
+  const cl = w.world.clans[c];
+  const lengua = sim.lengua;
+  const nombrar = (k: number) => {
+    const s = (h(e.mundo, c, 0x4e4d, k) % 2147483647) >>> 0;
+    return lengua ? lengua.name(c + 1, "persona", s).word : `${cl.name} ${k + 1}`;
+  };
+  return new VisitaCiudad(c, cl.name, levantarCiudad(e), e, nombrar, max);
+}
+
+/** El año de la partida de un tick (para los textos). */
+export const anioDe = (t: number) => Math.floor(t / TICKS_PER_YEAR) + 1;
+export { LADO };

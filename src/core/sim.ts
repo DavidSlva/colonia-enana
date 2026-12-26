@@ -120,7 +120,7 @@ export type Command =
    * Fase 7c (src/core/comercio): "otra" propuesta en la carta `card`; tratar de "nueva" con el clan acampado `clan`;
    * poner (`on`) o sacar la categoría `cat` de la lista Nunca; "mover" la piedra del trato a `to` (índice 3D) o "noaqui".
    */
-  | { type: "trato"; act: "otra" | "nueva" | "nunca" | "mover" | "noaqui" | "ir"; card?: number; clan?: number; cat?: number; on?: boolean; to?: number }
+  | { type: "trato"; act: "otra" | "nueva" | "nunca" | "mover" | "noaqui" | "ir" | "quedar"; card?: number; clan?: number; cat?: number; on?: boolean; to?: number }
   /**
    * Fase 6b, segunda parte (systems/agua-obras.ts), sobre la casilla (x, y, z): tender (on) o levantar una nasa, cavar
    * (on) o dejar un pozo, confirmar picar con agua detrás, tapar la grieta de una filtración. (La acequia se quita con 🗑 Demoler: systems/construir.ts.)
