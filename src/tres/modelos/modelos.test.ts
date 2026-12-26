@@ -650,3 +650,30 @@ describe("11j: las eras 7 a 9 en 3D", () => {
     }
   });
 });
+
+// Salas, parte 5 ("Del Bronce en adelante", 2026-12-26): cada pieza de sala (y la cama torneada) cabe en el tope de
+// triángulos por cosa de las eras (10i: 700 en alto, 400 en bajo) y en bajo pone menos.
+describe("salas, parte 5: las piezas de sala en 3D", () => {
+  it("cada pieza de sala cabe en su tope de triángulos (alto y bajo) y el bajo pone menos", () => {
+    const TOPE = { alto: 700, bajo: 400 } as const;
+    const salas = MUESTRAS.filter((m) => m.nombre.startsWith("Sala:") || m.nombre.includes("cama torneada"));
+    expect(salas.length).toBeGreaterThanOrEqual(9);
+    const medir = (mu: (typeof MUESTRAS)[number], d: Detalle) => {
+      const e = new Escena(8, 8);
+      e.push("vista");
+      e.push("obras");
+      mu.poner(e, 3, 3);
+      const ps = partes(mu.modelo, d);
+      let tris = 0;
+      MODELOS.find((x) => x.clave === mu.modelo)!.instancias(e.foto(1234, d), (p) => (tris += trisDe(ps[p].geometria)));
+      return tris;
+    };
+    for (const mu of salas) {
+      const a = medir(mu, "alto"), b = medir(mu, "bajo");
+      expect(a, `${mu.nombre} alto`).toBeLessThanOrEqual(TOPE.alto);
+      expect(b, `${mu.nombre} bajo`).toBeLessThanOrEqual(TOPE.bajo);
+      expect(b, mu.nombre).toBeLessThanOrEqual(a);
+      expect(a, `${mu.nombre} dibuja algo`).toBeGreaterThan(0);
+    }
+  });
+});

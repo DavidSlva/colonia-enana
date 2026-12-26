@@ -6,7 +6,7 @@
  * Límites: línea de la tarjeta ≤ 80 letras; aviso de la barra ≤ 120; etiqueta de la ficha ≤ 40.
  */
 import { SalaTipo } from "./cava";
-import { Forma, FORMA_ANAQUEL, FORMA_ASIENTO, FORMA_CAMA, FORMA_LAMPARA, FORMA_TAJO } from "./formas";
+import { Forma, FORMA_ANAQUEL, FORMA_ASIENTO, FORMA_CAMA, FORMA_LAMPARA, FORMA_TAJO, MAT_ARCILLA, MAT_BRONCE, MAT_COBRE, MAT_HIERRO, MAT_MADERA } from "./formas";
 
 /**
  * Una cosa del equipo de una sala: la forma, cuántas, la piedra que lleva cada una y los ticks de tallarla (al 100 %).
@@ -27,6 +27,12 @@ export interface EquipoDef {
    * la sala (el tajo del taller vale lo mismo que el banco de piedra pulida de la elaboración, que se muda si está afuera).
    */
   tambien?: number;
+  /**
+   * Parte 5 ("Del Bronce en adelante", 2026-12-26): lo que solo entra cuando la colonia sabe hacer este escalón de la
+   * forma (la vasija vidriada o de vidrio de la despensa). No cuenta para el equipo (pelado, sencillo, cuidado): falta
+   * solo para estar "al día", como las camas de madera, y se hace con los cambios de la estación.
+   */
+  desde?: number;
 }
 
 /** Tipos de objeto de vista.ts que el equipo usa (los números de vista.ts; aquí sin importar el núcleo). */
@@ -67,6 +73,16 @@ export const EQUIPO: Readonly<Partial<Record<number, readonly EquipoDef[]>>> = {
   [SalaTipo.Despensa]: [{ f: FORMA_ANAQUEL, n: 2, piedra: 1, ticks: 240 }],
 };
 
+/**
+ * Parte 5 ("Del Bronce en adelante", 2026-12-26): lo que entra en la sala solo cuando la colonia sabe hacer su escalón
+ * `desde` (la vasija vidriada o de vidrio de la despensa, que no rezuma). No es parte del equipo (pelado, sencillo,
+ * cuidado no cambian): le falta solo para estar "al día", como las camas de madera, y se hace con los cambios de la
+ * estación. Ocupa lugar como cualquier pieza (el tope de cuatro).
+ */
+export const EXTRA_SALA: Readonly<Partial<Record<number, readonly EquipoDef[]>>> = {
+  [SalaTipo.Despensa]: [{ f: Forma.Vasija, n: 1, piedra: 0, ticks: 240, desde: 1 }],
+};
+
 /** Lo que se muda solo a la sala aunque no sea de su equipo (la despensa: los estantes y las vasijas, cuando las hay). */
 export const MUDA_TAMBIEN: Readonly<Partial<Record<number, readonly number[]>>> = {
   [SalaTipo.Despensa]: [OBJ_EQ.estantes, OBJ_EQ.vasijas],
@@ -89,9 +105,10 @@ export const CARACTER_SUYO = 70;
 
 /**
  * Las clases de material que este módulo hace: la piedra desde el principio; desde la parte 3 ("Mejorar hasta el
- * Asentamiento", 2026-12-25), la madera (con "Madera que encaja") y el barro cocido de la lámpara (con "Barro cocido").
+ * Asentamiento", 2026-12-25), la madera (con "Madera que encaja") y el barro cocido de la lámpara (con "Barro cocido");
+ * desde la parte 5 ("Del Bronce en adelante", 2026-12-26), el metal (la lámpara de bronce, el tajo con sus piezas).
  */
-export const CLASES_QUE_SE_HACEN: readonly string[] = ["piedra", "madera", "arcilla"];
+export const CLASES_QUE_SE_HACEN: readonly string[] = ["piedra", "madera", "arcilla", "metal"];
 /**
  * Parte 3: la leña que lleva cada pieza de madera (y la que cuece la lámpara de barro, que no gasta piedra). "Madera
  * pidiendo menos leña": los muebles de los oficios esperan más de 33 de leña guardada y las colonias juntan unas 20; las
@@ -105,6 +122,32 @@ export const LENA_PIEZA: Readonly<Record<number, number>> = {
   [FORMA_LAMPARA]: 1,
   [FORMA_CAMA]: 2,
 };
+/**
+ * Parte 5 ("Del Bronce en adelante", 2026-12-26): lo que lleva cada escalón que no es el de su clase de siempre (la
+ * piedra lleva la de su equipo; la madera y el barro, LENA_PIEZA). `mat` es el material que guarda la pieza (−1: la
+ * piedra que se elige al tallar); `bronce` y `hierro`, lingotes, solo de los que sobran (lo que piden las herramientas
+ * y las armas va primero: ver `Salas.bronceSobra` y `Salas.hierroSobra`). La madera torneada gasta un poco más de
+ * leña (lo que se va en virutas); la lámpara blanca, la piedra de su pie (el hilo y la luz los pone el Rayo).
+ */
+export interface CostoEscalon {
+  mat: number;
+  piedra?: number;
+  lena?: number;
+  bronce?: number;
+  hierro?: number;
+}
+export const COSTO_ESCALON: Readonly<Record<number, Readonly<Record<number, CostoEscalon>>>> = {
+  [Forma.Mesa]: { 2: { mat: MAT_MADERA, lena: 4 } },
+  [FORMA_ASIENTO]: { 2: { mat: MAT_MADERA, lena: 2 } },
+  [FORMA_CAMA]: { 2: { mat: MAT_MADERA, lena: 3 } },
+  [Forma.Arcon]: { 2: { mat: MAT_MADERA, lena: 3, hierro: 1 } },
+  [FORMA_LAMPARA]: { 2: { mat: MAT_BRONCE, bronce: 1 }, 3: { mat: MAT_COBRE, piedra: 2 } },
+  [FORMA_TAJO]: { 1: { mat: MAT_BRONCE, piedra: 2, bronce: 1 }, 2: { mat: MAT_HIERRO, piedra: 2, hierro: 1 } },
+  [Forma.Vasija]: { 1: { mat: MAT_ARCILLA, lena: 2 }, 2: { mat: MAT_ARCILLA, lena: 2 } },
+};
+/** Parte 5: % que deja de pudrirse además, con la vasija vidriada o de vidrio en la despensa cuidada (no rezuma). */
+export const CONSERVA_VIDRIO = 5;
+
 /** Parte 3: la leña que no se toca para las salas (las hogueras van primero). */
 export const LENA_RESERVA_SALAS = 10;
 /** Parte 3: cambios por estación por cada ADULTOS_POR_CAMBIOS adultos (dos por cada 20; al menos uno), y uno por sala. */
@@ -178,6 +221,12 @@ export const SALAS = {
   noMejor: (que: string) => `${que} no salió mejor que la que hay: la desarman y vuelve la mitad de lo que llevó.`,
   sinPiedra: (que: string) => `No alcanzó la piedra para ${que}: lo dejan para cuando sobre.`,
   sinLena: (que: string) => `No alcanzó la leña para ${que}: lo dejan para cuando sobre.`,
+  /** Parte 5: el lingote ya se lo llevaron las herramientas. */
+  sinMetal: (que: string) => `No sobró metal para ${que}: las herramientas van primero.`,
+  /** Parte 5: "mesa de madera torneada, buena, de Hilda" (el escalón dice de qué es). */
+  piezaEsc: (nombre: string, esc: string, grado: string, autor: string) => `${nombre} ${esc}${grado ? `, ${grado}` : ""}${autor ? `, de ${autor}` : ""}`,
+  /** Parte 5: lo que solo entra cuando saben hacerlo (la vasija vidriada de la despensa). */
+  faltaExtra: (que: string) => `hacer ${que}`,
   labelTallar: (w: boolean) => (w ? "Talla una pieza para una sala" : "Va a tallar una pieza para una sala"),
   labelLlevar: (w: boolean) => (w ? "Deja la pieza en su sala" : "Lleva una pieza a su sala"),
   /** "mesa de madera", "lámpara de barro cocido" (el nombre del escalón, parte 3). */
