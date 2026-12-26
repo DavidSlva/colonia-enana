@@ -100,8 +100,9 @@ import { claseDeOrigen } from "../enfermeria/clases";
 import { decidirMiedo } from "./miedo";
 import { Rng } from "../rng";
 import { pathfinderOf } from "../systems/index";
-import { Est, Plan, nuevaBatalla, agregar, tamEscuadra, pasos, pulso, esPulso, animoLado, local, type Batalla } from "../batalla/motor";
-import { BATALLA, BATALLA_DIF, BATALLA_TX } from "../../content/batalla";
+import { Est, Plan, nuevaBatalla, agregar, tamEscuadra, pasos, pulso, esPulso, animoLado, local, asegurar, type Batalla } from "../batalla/motor";
+import { planCabos, ordenar, vistaEscuadras, type OrdenBatalla, type EscuadraVista } from "../batalla/escuadras";
+import { BATALLA, BATALLA_DIF, BATALLA_TX, Tiro } from "../../content/batalla";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
 export { FaseHostil, type Hostil } from "./hostiles";
@@ -856,23 +857,20 @@ export class Defensa {
     return out;
   }
 
-  /** Lo propio de las armas de la 9c en este choque (honda antes del frente, lanza en la boca, maza contra casco). */
-  private modsArmas(nos: readonly Luchador[], donde: "campo" | "boca" | "puerta"): Modificador[] {
+  /**
+   * Lo propio de las armas de la 9c en este choque (la maza contra el casco). La honda y la lanza ya no son un % (guerra,
+   * parte 2): en la batalla la honda tira de lejos y la lanza pega desde la segunda fila (`Tiro` del motor).
+   */
+  private modsArmas(nos: readonly Luchador[]): Modificador[] {
     const ar = armasOf(this.sim);
     if (!ar) return [];
-    let honda = 0,
-      lanza = 0,
-      maza = 0;
+    let maza = 0;
     for (const l of nos) {
       if (l.agente < 0) continue;
       const d = ar.detalle(l.agente);
-      if (d.honda) honda++;
-      else if (d.lanza) lanza++;
-      else if (d.maza) maza++;
+      if (!d.honda && !d.lanza && d.maza) maza++;
     }
     const out: Modificador[] = [];
-    if (honda) out.push({ bando: 0, fuerzaPct: Math.min(30, honda * 5), aguante: 0, golpes: [], causa: `${honda} con honda tiran antes de que lleguen` });
-    if (lanza && donde !== "campo") out.push({ bando: 0, fuerzaPct: Math.min(20, lanza * 4), aguante: 0, golpes: [], causa: `${lanza} lanzas de guerra rinden en la boca angosta` });
     if (maza && ENEMIGO.armadura > 0) out.push({ bando: 0, fuerzaPct: Math.min(15, maza * 3), aguante: 0, golpes: [], causa: `${maza} mazas contra los cascos` });
     return out;
   }
@@ -1078,7 +1076,7 @@ export class Defensa {
       return this.empezar(h, "boca");
     }
     const g = ganchosDe(sim);
-    const mods: Modificador[] = [...modsDe(g, e, 0), ...modsDe(g, e, 1), ...this.modsArmas(nos, donde), ...modsCriaturas(sim, e, 0), ...modsCriaturas(sim, e, 1)];
+    const mods: Modificador[] = [...modsDe(g, e, 0), ...modsDe(g, e, 1), ...this.modsArmas(nos), ...modsCriaturas(sim, e, 0), ...modsCriaturas(sim, e, 1)];
     if (this.obras.some((o) => o.k === "estandarte" && o.e === ObraDefEstado.Hecha)) mods.push({ bando: 0, fuerzaPct: 0, aguante: 10, golpes: [], causa: "El estandarte a la vista" });
     if (this.obras.some((o) => o.k === "vigia" && o.e === ObraDefEstado.Hecha)) mods.push({ bando: 0, fuerzaPct: 0, aguante: 5, golpes: [], causa: "El cuerno del vigía avisó a tiempo" });
     if (this.vega >= 0 && sim.tick - this.vega < 30 * DAY) mods.push({ bando: 1, fuerzaPct: -10, aguante: -10, golpes: [], causa: "La vega anegada: barro hasta las rodillas" });
@@ -1135,7 +1133,17 @@ export class Defensa {
     const tam0 = tamEscuadra(nos.length, true);
     const dr: number[] = [];
     let e = -1, enE = 0;
-    nos.slice(0, BATALLA.maxLado).forEach((l, k) => {
+    // Parte 2: el arma de cada uno para el motor; los de honda van juntos al final (los cabos arman con ellos su escuadra).
+    const arms = armasOf(sim);
+    const tiroDe = (l: Luchador): number => {
+      if (!arms || l.agente < 0) return Tiro.Mano;
+      const d = arms.detalle(l.agente);
+      return d.honda ? Tiro.Honda : d.lanza ? Tiro.Lanza : Tiro.Mano;
+    };
+    const conTiro = nos.slice(0, BATALLA.maxLado).map((l) => ({ l, ti: tiroDe(l) }));
+    const orden = [...conTiro.filter((x) => x.ti !== Tiro.Honda), ...conTiro.filter((x) => x.ti === Tiro.Honda)];
+    let nHonda = 0, nLanza = 0;
+    orden.forEach(({ l, ti }, k) => {
       const a = l.agente;
       const real = a >= 0 && a < ag.count && ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && l.persona >= 0 && ag.nameId[a] === l.persona;
       const spot = spots.length ? spots[k % spots.length] : ancla;
@@ -1157,10 +1165,16 @@ export class Defensa {
       }
       if (spot < 0 && !real) return;
       if (enE >= tam0) e = -1, enE = 0;
-      const u = agregar(b, { lado: 0, pos, ag: real ? a : -1, la: a, lp: l.persona, fz: fz(fuerzaLuchador(l), 0), arma: l.arma, arm: l.armadura, st }, e, mo0);
+      // La escuadra de honda empieza aparte (los de mano no se mezclan con ellos).
+      if (ti === Tiro.Honda && !nHonda && enE) e = -1, enE = 0;
+      if (ti === Tiro.Honda) nHonda++;
+      else if (ti === Tiro.Lanza) nLanza++;
+      const u = agregar(b, { lado: 0, pos, ag: real ? a : -1, la: a, lp: l.persona, fz: fz(fuerzaLuchador(l), 0), arma: l.arma, arm: l.armadura, st, ti }, e, mo0);
       e = b.es[u];
       enE++;
     });
+    if (nHonda) cv.causas.push(BATALLA_TX.causaHonda(nHonda));
+    if (nLanza) cv.causas.push(BATALLA_TX.causaLanza(nLanza));
     // Los de ellos: salen de donde se los ve (las ranuras del mapa), el resto del campamento.
     const mar = this.marcha(h);
     const n = Math.max(0, h.grupo.n);
@@ -1182,6 +1196,11 @@ export class Defensa {
       enE++;
     }
     b.reserva = n - activos;
+    // Parte 2: el plan de los cabos (papel, modo y adónde van) y adónde vuelven los que se repliegan.
+    const pc = planCabos(b, m, this.dif, ancla);
+    const bp = asegurar(b);
+    bp.casa = donde === "campo" && boca >= 0 && boca < m.size && local(b, m, boca) >= 0 && m.walkable(boca) ? boca : -1;
+    if (pc.n) sim.say(BATALLA_TX.planCabos(pc.n, pc.honderos));
     cv.bat = b;
     cv.dr = dr;
     cv.max = Math.ceil(BATALLA.topeTicks / HORA); // el cartel dice "lance n de max": la batalla dura hasta su tope
@@ -1280,10 +1299,11 @@ export class Defensa {
     if (pasos(b, m, tick))
       for (let u = 0; u < b.lado.length; u++) {
         const a = b.ag[u];
-        if (b.lado[u] === 0 && a >= 0 && b.st[u] === Est.Pelea && ag.pos[a] !== b.pos[u]) {
+        if (b.lado[u] !== 0 || a < 0) continue;
+        if (b.st[u] === Est.Pelea && ag.pos[a] !== b.pos[u]) {
           ag.pos[a] = b.pos[u];
           ex.clearPath(a);
-        }
+        } else if (b.st[u] === Est.Fuera) this.soltarUnidad(cv, u); // parte 2: volvieron (salen de la caja o llegan a casa)
       }
     if (!esPulso(b, tick)) return;
     const r = pulso(b, m, tick, sim.seed, this.dif);
@@ -1316,6 +1336,9 @@ export class Defensa {
       }
       this.version++;
     }
+    // Parte 2: las que vuelven con los caídos que aceptaban y las que salieron por sorpresa.
+    for (const e of r.repliegan) if (b.eLado[e] === 0) sim.say(BATALLA_TX.repliega(this.caboDe(b, e), this.caidosDe(b, e)));
+    for (const e of r.sorpresas) if (b.eLado[e] === 0) sim.say(BATALLA_TX.sorpresa(this.caboDe(b, e)));
     // Las escuadras que se rompen.
     for (const e of r.rotas) {
       if (b.eLado[e] === 0) {
@@ -1352,6 +1375,48 @@ export class Defensa {
     else if (b.plan === Plan.Puerta && dt >= BATALLA.puertaTicks) this.terminarChoque(h, null);
     else if (dt >= BATALLA.topeTicks) this.terminarChoque(h, null);
     else if (b.contacto ? tick - b.ult >= BATALLA.calmaTicks : dt >= BATALLA.sinContactoTicks) this.terminarChoque(h, null);
+  }
+
+  /** Nombre (de pila) del cabo de la escuadra `e` (o del primero en pie). */
+  private caboDe(b: Batalla, e: number): string {
+    let u = b.eCabo[e];
+    if (u < 0 || (b.st[u] !== Est.Pelea && b.st[u] !== Est.Llega)) for (let w = 0; w < b.lado.length; w++) if (b.es[w] === e && (b.st[w] === Est.Pelea || b.st[w] === Est.Llega)) {
+      u = w;
+      break;
+    }
+    return this.nombreUnidad(b, u < 0 ? b.eCabo[e] : u);
+  }
+
+  private nombreUnidad(b: Batalla, u: number): string {
+    if (u < 0 || b.lp[u] < 0) return "uno de los nuestros";
+    return this.nombreDe(b.lp[u]).split(" ")[0];
+  }
+
+  private caidosDe(b: Batalla, e: number): number {
+    let n = 0;
+    for (let u = 0; u < b.lado.length; u++) if (b.es[u] === e && b.st[u] === Est.Caido) n++;
+    return n;
+  }
+
+  /**
+   * La guerra, parte 2: una orden del jugador a la batalla (orden `{type:"batalla"}`). Devuelve null si se cumple o la
+   * razón; la razón va a la barra (sin castigo). `pasa`/`suelta`/… dejan lo que haría el cabo en manos del jugador.
+   */
+  ordenBatalla(o: OrdenBatalla): string | null {
+    const b = this.choqueVivo?.bat;
+    if (!b) return BATALLA_TX.noBatalla;
+    const r = ordenar(b, this.sim.map, o);
+    if (r) this.sim.say(r);
+    this.version++;
+    return r;
+  }
+
+  /** Lo que la pantalla ve de nuestras escuadras (null sin batalla). Solo lee. */
+  vistaBatalla(): { id: number; plan: number; esperan: boolean; escuadras: EscuadraVista[] } | null {
+    const b = this.choqueVivo?.bat;
+    if (!b) return null;
+    const esc = vistaEscuadras(b, this.sim.map, (u) => this.nombreUnidad(b, u));
+    return { id: b.id, plan: b.plan, esperan: esc.some((q) => q.esp && !q.rota), escuadras: esc };
   }
 
   private causaNuestra(a: number): string {
@@ -2071,6 +2136,10 @@ export function installDefensa(sim: Sim, st: SystemsState): Defensa {
   });
   sim.onCommand("defensa", (_s, c: Command) => {
     if (c.type === "defensa") d.orden(c);
+  });
+  // La guerra, parte 2: las órdenes a las escuadras.
+  sim.onCommand("batalla", (_s, c: Command) => {
+    if (c.type === "batalla") d.ordenBatalla(c.o);
   });
   sim.addSystem({ name: "defensa-hora", period: TICKS_POR_HORA, offset: OFF_HORA, run: () => d.hora() });
   // La guerra, parte 1: la batalla de verdad, cada tick mientras dura (sin batalla sale al instante).

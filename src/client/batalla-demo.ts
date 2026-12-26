@@ -1,15 +1,20 @@
 /**
- * La guerra, parte 1 ("Batalla en casa"), solo con `?demo=batalla&caso=campo|boca|puerta` (sin consola, por enlace):
+ * La guerra, parte 1 ("Batalla en casa"), solo con `?demo=batalla&caso=campo|boca|puerta|escuadras` (sin consola, por enlace):
  * una partida de demo nueva (no se autoguarda: al recargar sin `?demo` vuelve la tuya) y una hueste de catorce que ya
  * acampó. `campo`: salimos al paso y la batalla es en el pasto, frente a la boca; `boca`: entran por la escalera abierta
  * y se pelea en el pie de la boca; `puerta`: la boca cerrada con su barricada, la golpean y, si cede, bajan. Todo pasa
- * de verdad (el motor de `core/batalla`): la cámara no se mueve sola; «Seguir la pelea» la lleva.
+ * de verdad (el motor de `core/batalla`): la cámara no se mueve sola; «Seguir la pelea» la lleva. La guerra, parte 2:
+ * `escuadras` es el campo con cuatro de honda de verdad (hondas de fibra en la mano): los cabos arman una escuadra de
+ * honderos que tira desde atrás, y los estandartes se arrastran para mandarlas.
  */
 import type { Sim } from "../core/sim";
 import { Tile } from "../core/map";
 import { Activity, Tier } from "../core/agents";
 import { defensaOf, FaseHostil } from "../core/defensa";
 import { TICKS_POR_HORA } from "../core/guerra/api";
+import { elaboracionOf } from "../core/elaboracion";
+import { armasOf, ARMERO } from "../core/elaboracion/armas";
+import { Arma, Grado, MAT_FIBRA } from "../content/formas";
 
 export function demoBatalla(sim: Sim, caso: string): string {
   const d = defensaOf(sim);
@@ -29,6 +34,7 @@ export function demoBatalla(sim: Sim, caso: string): string {
   }
   sim.stock.food = Math.max(sim.stock.food, 500);
   sim.apply({ type: "defensa", act: "armar", on: true });
+  if (caso === "escuadras") darHondas(sim, 4);
   const id = d.llega({ k: "clan", clan: 1 }, -1, 14, { nombre: "los de la demo", razon: "La demo de la batalla", piedra: 10, mineral: 0 });
   const h = d.hostiles.find((q) => q.id === id);
   if (!h) return "No llegó nadie.";
@@ -36,7 +42,7 @@ export function demoBatalla(sim: Sim, caso: string): string {
   h.tCamp = sim.tick;
   h.tFase = sim.tick - 100 * TICKS_POR_HORA;
   const priv = d as unknown as { empezar(h: unknown, donde: string): void; cerrarBocas(): void };
-  if (caso === "campo" || !d.bocas().length) {
+  if (caso === "campo" || caso === "escuadras" || !d.bocas().length) {
     h.fase = FaseHostil.Acampan;
     h.postura = "salir";
     priv.empezar(h, "campo");
@@ -51,4 +57,22 @@ export function demoBatalla(sim: Sim, caso: string): string {
   }
   priv.empezar(h, "boca");
   return "Demo: bajan por la boca abierta; se pelea al pie de la escalera.";
+}
+
+/** Parte 2, solo la demo: `n` de los de arriba con una honda de fibra en la mano (lo que llevaban vuelve al estante). */
+function darHondas(sim: Sim, n: number): void {
+  const el = elaboracionOf(sim);
+  const ar = armasOf(sim);
+  if (!el || !ar) return;
+  const ag = sim.agents;
+  let dados = 0;
+  for (let a = ag.count - 1; a >= 0 && dados < n; a--) {
+    if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+    const l = ar.llevaDe(a);
+    if (l && l.arma >= 0) el.holder[l.arma] = ARMERO;
+    const k = el.ponerAjena(Arma.Honda, MAT_FIBRA, Grado.Comun);
+    el.holder[k] = a;
+    el.version++;
+    dados++;
+  }
 }
