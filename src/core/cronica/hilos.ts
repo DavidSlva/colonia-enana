@@ -68,6 +68,9 @@ function desgracia(s: string): string | null {
   if (/rabieta|furia|jarras/.test(s)) return "crisis";
   if (s.startsWith("agua:anega") || s.startsWith("agua:crecida") || /acuifero|crecida/.test(s)) return "agua";
   if (/derrumbe/.test(s)) return "derrumbe";
+  // Salas equipadas, parte 4: la pieza con nombre que se llevó el agua o se rompió en una pelea (la del fuego ya cae arriba).
+  if (s === "sala:perdida:agua") return "agua";
+  if (s === "sala:perdida:pelea") return "crisis";
   if (s.startsWith("peste:")) return "plaga";
   if (/^mal:|enfermeria:mal|contagio/.test(s)) return "peste";
   return null;

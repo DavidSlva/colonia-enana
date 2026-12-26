@@ -115,6 +115,7 @@ export const CAOS_TEXTO = {
       mueble: "un mueble de madera",
       repisa: "la repisa",
       despensa: "la despensa",
+      sala: "una pieza de madera de una sala",
     } as Record<string, string>,
     empieza: (que: string) => `¡Fuego en ${que}!`,
     empiezaTexto: (que: string, donde: string, viento: string) =>

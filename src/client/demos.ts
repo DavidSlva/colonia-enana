@@ -79,7 +79,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         if (tarjeta && c.snap()) c.verTarjeta(x, y, z);
       };
       break;
-    // CAVA-02/03 (ficha 16b): demoCava("mover" | "comedor" | "cementerio" | "salas") juega hasta el caso y lleva la cámara;
+    // CAVA-02/03 (ficha 16b): demoCava("mover" | "comedor" | "cementerio" | "salas" | "perder") juega hasta el caso y lleva la cámara;
     // verCasilla(x, y, z, tarjeta) como en las obras.
     // Las cadenas (Ficha 19 y 19b): demoCaos("fuego" | "ceniza" | "apagar") prende un huerto junto a la colonia y lleva la cámara.
     case "caos":

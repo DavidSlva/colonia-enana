@@ -512,6 +512,12 @@ export const THOUGHTS = [
   { id: "desperto_en_cuarto_cuidado", label: "Despertó en un dormitorio cuidado, con su lámpara", mood: 2, duration: D / 2, stack: 1, stackPct: 0, memory: null },
   // Obras sin piedra (2026-12-25, systems/cuidados.ts): pisar una losa floja o un pasillo ahondado que nadie repuso.
   { id: "tropezo_en_lo_gastado", label: "Tropezó en un paso gastado que nadie repuso", mood: -1, duration: D / 4, stack: 1, stackPct: 0, memory: null },
+  // Salas equipadas, parte 4 (2026-12-26, "Perder y recordar"): perder lo que tenía su sala, con su causa (lo vacío no
+  // castiga; perder sí).
+  { id: "sala_quemada", label: "El fuego quemó lo que tenía su sala", mood: -3, duration: D * 2, stack: 1, stackPct: 0, memory: null },
+  { id: "sala_anegada", label: "El agua se llevó lo que tenía su sala", mood: -3, duration: D * 2, stack: 1, stackPct: 0, memory: null },
+  { id: "sala_robada", label: "Los de fuera se llevaron lo mejor de su sala", mood: -4, duration: D * 3, stack: 1, stackPct: 0, memory: "El día que entraron" },
+  { id: "arcon_roto", label: "Le rompieron el arcón en una pelea", mood: -5, duration: D * 3, stack: 1, stackPct: 0, memory: "El arcón que le rompieron" },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

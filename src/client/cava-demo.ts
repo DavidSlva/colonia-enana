@@ -2,7 +2,8 @@
  * CAVA-02 y CAVA-03 (ficha 16b): `?demo=cava` → `demoCava(caso)` en la consola, para revisar la pantalla sin jugar a
  * mano. Corre la partida de verdad en el worker y devuelve dónde mirar. Casos: "mover" (el fantasma del primer
  * dormitorio, antes de picar), "comedor" (el comedor abierto con gente comiendo), "cementerio" (dos muertes: la segunda
- * va a una tumba cavada), "salas" (salas equipadas: el comedor con su mesa, su lámpara y sus bancos), "dormitorio" (el dormitorio con su lámpara y su arcón). No es parte del juego.
+ * va a una tumba cavada), "salas" (salas equipadas: el comedor con su mesa, su lámpara y sus bancos), "dormitorio" (el dormitorio con su lámpara y su arcón), "perder" (salas, parte 4: la primera mesa, de madera, se
+ * quema; la barra, la carta del fuego, el ánimo de la ficha y la crónica lo cuentan). No es parte del juego.
  */
 import type { Sim } from "../core/sim";
 import { TICKS_PER_DAY } from "../core/calendar";
@@ -13,6 +14,8 @@ import { vistaOf, OBJ_TUMBA } from "../core/systems/vista";
 import { Activity } from "../core/agents";
 import { SalaTipo } from "../content/cava";
 import { salasOf } from "../core/systems/salas";
+import { caosOf } from "../core/caos";
+import { Forma, MAT_MADERA } from "../content/formas";
 
 const hasta = (sim: Sim, tick: number, alto?: () => boolean) => {
   while (sim.tick < tick && !(alto && alto())) sim.step();
@@ -52,6 +55,25 @@ export function demoCava(sim: Sim, caso: string): [number, number, number] | nul
     if (!s) return null;
     const p = sa!.piezasDe(s.id)[0];
     return mira(p.pos);
+  }
+  // Salas equipadas, parte 4: la primera mesa (con su historia) pasa a madera y se prende; mira la barra, la carta del
+  // fuego, las fichas ("El fuego quemó lo que tenía su sala") y la crónica ("Se perdió la primera mesa del comedor").
+  if (caso === "perder") {
+    const sa = salasOf(sim);
+    const com = () => cv.hechas(SalaTipo.Comedor)[0];
+    hasta(sim, sim.tick + 40 * TICKS_PER_DAY, () => !!com() && !!sa && sa.piezasDe(com()!.id).some((p) => p.f === Forma.Mesa));
+    const s = com();
+    const mesa = s && sa ? sa.piezasDe(s.id).find((p) => p.f === Forma.Mesa) : undefined;
+    const vi = vistaOf(sim);
+    const o = mesa ? vi?.objetoEn(mesa.pos) : undefined;
+    if (!mesa || !o) return null;
+    mesa.mat = MAT_MADERA;
+    mesa.esc = 1;
+    o.n = 7 * 256 + (o.n & 255);
+    const pos = mesa.pos;
+    (caosOf(sim)?.encender as ((j: number, q: string, c: string) => boolean) | undefined)?.call(caosOf(sim), pos, "sala", "Una brasa de la hoguera saltó a la mesa nueva de madera.");
+    hasta(sim, sim.tick + TICKS_PER_DAY / 6);
+    return mira(pos);
   }
   if (caso === "cementerio") {
     const st = systemsState(sim);

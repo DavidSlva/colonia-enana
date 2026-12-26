@@ -56,7 +56,10 @@ import {
   ADULTOS_POR_PIEZA, CARACTER_SUYO, CLASES_QUE_SE_HACEN, CONSERVA_ANAQUELES, EQUIPO, NOM_MUDA, ESPERA_MEJOR, FALTA_EQUIPO, GRADOS_PARA_CAMBIAR, MUDA_TAMBIEN, NO_TICKS,
   ORDEN_SALAS, PIEZAS_POR_SALA, PONER_TICKS, SALAS, SUCIA_BAJO, type EquipoDef,
   LENA_PIEZA, LENA_RESERVA_SALAS, CAMBIOS_POR_ESTACION, ADULTOS_POR_CAMBIOS,
+  DANOS_SALAS, LAMPARA_SECA_TICKS, PERDER, type DanosSalas,
 } from "../../content/salas";
+import { dificultadDeSim } from "../enfermeria/muerte";
+import { HechoTipo } from "../cronica/api";
 
 export const SALAS_BLOB = "salas";
 /**
@@ -67,8 +70,18 @@ export const SALAS_BLOB = "salas";
  * una pieza vieja que se cambió; no se paga ni se devuelve entera) y su material se elige al empezar (madera o barro
  * cocido; −1 = piedra, que se elige al tallar como antes); las piezas pueden ser camas de madera (forma 29, en la
  * casilla del jergón). El 3, el 2 y el 1 cargan igual (`tr` = 0).
+ * FORMAT 5 (parte 4, "Perder y recordar", 2026-12-26): la pieza suma al final su historia (`h`: bits H_*), de quién
+ * la heredó (`de`) y hasta cuándo está apagada (`ap`, solo lámparas); la pieza guardada sin lugar tiene sala y casilla
+ * −1. La tarea suma `h` y `de` (lo viejo con historia que va a otra sala no se desarma). Nuevo `dg`: las salas que
+ * eran dignas ayer. Del 1 al 4 cargan igual (sin historia).
  */
-const FORMAT = 4;
+const FORMAT = 5;
+/** Parte 4: la historia de una pieza (bits de `Pieza.h`). */
+export const H_PRIMERA = 1,
+  H_HEREDADA = 2,
+  H_MEMORIA = 4;
+/** Causas de una pérdida (parte 4). */
+export type CausaPerdida = "fuego" | "agua" | "robo" | "pelea";
 /** Mudanzas (tarea k 2): `f` es el tipo de objeto de vista.ts, o una de estas. */
 const MUDA_CAMA = -2,
   MUDA_RINCON = -3;
@@ -89,6 +102,8 @@ const RECONOCIDAS: Readonly<Partial<Record<number, CuartoFn>>> = {
 };
 /** El primer momento: la primera mesa del comedor. */
 const H_MESA = 1;
+/** Parte 4: la primera sala digna (va a la crónica). */
+const H_DIGNA = 2;
 
 /** Una pieza puesta en su sala. */
 export interface Pieza {
@@ -101,8 +116,12 @@ export interface Pieza {
   autor: number;
   dia: number;
   pos: number;
-  /** Máxima libertad: la persona que la talló a su gusto para su dormitorio (−1: del equipo). */
+  /** Máxima libertad: la persona que la talló a su gusto para su dormitorio (−1: del equipo). Parte 4: su dueño (heredero). */
   suyo: number;
+  /** Parte 4: su historia (bits H_*), de quién la heredó (−1) y hasta qué tick está apagada (lámparas; 0). */
+  h: number;
+  de: number;
+  ap: number;
 }
 
 /**
@@ -127,6 +146,9 @@ interface Tarea {
   suyo: number;
   /** Parte 3: 1 si lleva a otra sala una pieza vieja (k 1; no es nueva: perderla no devuelve lo que llevó). */
   tr: number;
+  /** Parte 4: la historia de lo que lleva (bits H_*) y de quién la heredó. */
+  h: number;
+  de: number;
 }
 
 /** Parte 3: lo que se elige hacer (sala, forma, pieza que reemplaza, material: −1 piedra) y si es un cambio de la estación. */
@@ -151,6 +173,7 @@ interface Saved {
   me?: number[][];
   ca?: number[];
   es?: number;
+  dg?: number[];
 }
 
 const modules = new WeakMap<Sim, Salas>();
@@ -179,6 +202,8 @@ export class Salas {
   espera = -1;
   hitos = 0;
   nextId = 1;
+  /** Parte 4: las salas que estaban dignas en la última mirada del día (para decir cuándo envejecen). */
+  dignas = new Set<number>();
   /** Fila "Equipar" parada (lo guarda la autonomía). */
   private parada = false;
   private guardado = false;
@@ -283,7 +308,7 @@ export class Salas {
       const en = enfermeriaOf(this.sim);
       if (en) for (const c of en.camasPos()) if (s.celdas.includes(c)) n++;
     } else {
-      for (const p of ps) if (p.f === d.f && p.suyo < 0) n++;
+      for (const p of ps) if (p.f === d.f && p.suyo < 0 && !this.apagada(p)) n++;
       if (d.tambien !== undefined) n += this.objsEn(s, d.tambien);
     }
     return Math.min(d.n, n);
@@ -311,10 +336,15 @@ export class Salas {
     return { nombre: fd?.nombre ?? "pieza", plural: fd?.plural ?? "piezas", art: fd?.art === "la" ? "la" : "el" };
   }
 
+  /** Parte 4: ¿la lámpara está apagada (el agua)? No alumbra ni cuenta en el equipo hasta que se seca. */
+  apagada(p: Pieza): boolean {
+    return p.ap > this.sim.tick;
+  }
+
   /** ¿Hay una lámpara de sala en estas casillas? (cuenta como luz en el taller y el cuarto de curar) */
   luzEn(tiles: ArrayLike<number>): boolean {
     for (const p of this.piezas) {
-      if (p.f !== FORMA_LAMPARA) continue;
+      if (p.f !== FORMA_LAMPARA || this.apagada(p)) continue;
       for (let k = 0; k < tiles.length; k++) if (tiles[k] === p.pos) return true;
     }
     return false;
@@ -489,7 +519,8 @@ export class Salas {
     const total = this.totalDe(s);
     const tiene = this.tieneDe(s, ps);
     let alDia = true;
-    for (const p of ps) if (p.esc < this.mejorHacible(p.f)) alDia = false;
+    // Parte 4: lo heredado y lo hecho a gusto de alguien no envejece (es de una persona, no del equipo).
+    for (const p of ps) if (p.esc < this.mejorHacible(p.f) && !this.dePersona(p)) alDia = false;
     // Parte 3: lo digno envejece también por las camas: sabiendo hacerlas de madera, un jergón en el suelo es "de antes".
     const cm = this.camasFaltan(s);
     if (cm.tiene < cm.total) alDia = false;
@@ -545,7 +576,7 @@ export class Salas {
       if (faltan.length) out.push(juntarY(faltan));
     } else {
       if (!alDia) {
-        const viejas = ps.filter((p) => p.esc < this.mejorHacible(p.f)).map((p) => `${FORMAS[p.f].art} ${FORMAS[p.f].nombre}`);
+        const viejas = ps.filter((p) => p.esc < this.mejorHacible(p.f) && !this.dePersona(p)).map((p) => `${FORMAS[p.f].art} ${FORMAS[p.f].nombre}`);
         const cm = this.camasFaltan(s);
         if (cm.tiene < cm.total) viejas.push(SALAS.faltaCamas(cm.total - cm.tiene));
         if (viejas.length) out.push(SALAS.alDia(juntarY(viejas)));
@@ -562,7 +593,9 @@ export class Salas {
     const ps = this.piezasDe(s.id);
     const nm = (id: number) => (id >= 0 ? (this.sim.names[id] ?? "").split(" ")[0] : "");
     const tiene = ps.map(
-      (p) => SALAS.pieza(FORMAS[p.f].nombre, MATERIALES[p.mat]?.nombre ?? "piedra", gradoDe(p.f, p.g), nm(p.autor)) + (p.suyo >= 0 ? `, ${SALAS.suyoTarjeta(nm(p.suyo))}` : ""),
+      (p) =>
+        SALAS.pieza(FORMAS[p.f].nombre, MATERIALES[p.mat]?.nombre ?? "piedra", gradoDe(p.f, p.g), nm(p.autor)) +
+        (p.de >= 0 ? `, ${PERDER.heredada(nm(p.de))}` : p.suyo >= 0 ? `, ${SALAS.suyoTarjeta(nm(p.suyo))}` : ""),
     );
     // Lo que se mudó a la sala (vasijas, banco, repisa, rincón del curandero, camas de curar).
     for (const d of this.equipoDe(s)) {
@@ -848,6 +881,9 @@ export class Salas {
     if (!cv) return;
     this.cuidar();
     this.cuidarCamas();
+    // Parte 4: lo que el agua se lleva o apaga, y lo de los muertos que pasa a su familia (siempre, aunque esté parada).
+    this.agua();
+    this.heredar();
     if (this.parada) return;
     const salas = this.salasEnOrden();
     if (!salas.length) return;
@@ -893,7 +929,7 @@ export class Salas {
     if (!this.mandar(a, spot, JOB_TALLAR_PIEZA)) return;
     if (pick.suyo === undefined) this.espera = -1;
     const suyo = pick.suyo !== undefined ? sim.agents.nameId[a] : -1;
-    this.tareas.push({ k: 0, sala: pick.s.id, f: pick.f, t: spot, swap: pick.swap, desde: sim.tick, mat: pick.mat, g: 0, esc: 0, autor: -1, dia: 0, suyo, tr: 0 });
+    this.tareas.push({ k: 0, sala: pick.s.id, f: pick.f, t: spot, swap: pick.swap, desde: sim.tick, mat: pick.mat, g: 0, esc: 0, autor: -1, dia: 0, suyo, tr: 0, h: 0, de: -1 });
     if (pick.swap >= 0 || pick.cambio) this.cam.set(pick.s.id, Math.floor(sim.tick / TICKS_PER_SEASON));
     // Empezar a tallar no va a la barra (2026-12-25, salas-fix3): solo el resultado («ya está en…», «dejó…»). Con
     // tres avisos por pieza, la barra de 8 líneas perdía en un día lo que importa (una caverna, un encargo). Lo que
@@ -932,7 +968,7 @@ export class Salas {
       if (d < bd) (bd = d), (a = x);
     }
     if (a < 0 || !this.mandar(a, t, JOB_PONER_PIEZA)) return;
-    this.tareas.push({ k: 2, sala: s.id, f, t, swap: -1, desde: sim.tick, mat: -1, g: 0, esc: 0, autor: -1, dia: 0, suyo: -1, tr: 0 });
+    this.tareas.push({ k: 2, sala: s.id, f, t, swap: -1, desde: sim.tick, mat: -1, g: 0, esc: 0, autor: -1, dia: 0, suyo: -1, tr: 0, h: 0, de: -1 });
     // Sin aviso al empezar la mudanza: solo cuando queda puesta (ver arriba, al tallar).
     this.version++;
     this.registrar();
@@ -1117,7 +1153,7 @@ export class Salas {
       const s = this.salaPorId(t.sala);
       if (t.k === 0 || !s) {
         this.quitarTarea(t);
-        if (t.k === 1) this.devolver(t.sala, t.f, t.mat, t.tr === 1);
+        if (t.k === 1) this.soltarTarea(t);
         cambio = true;
         continue;
       }
@@ -1125,8 +1161,9 @@ export class Salas {
       const dest = t.swap >= 0 ? (this.piezas.find((p) => p.id === t.swap)?.pos ?? -1) : t.f === FORMA_CAMA ? this.destinoCama(s, t) : this.destino(s, t.f);
       if (dest < 0 || jobs.jobAt[dest] >= 0) {
         this.quitarTarea(t);
-        // Lo nuevo vuelve entero (se pagó y no se usó); lo viejo que iba a otra sala se desarma (la mitad).
-        this.devolver(t.sala, t.f, t.mat, t.tr === 1);
+        // Lo nuevo vuelve entero (se pagó y no se usó); lo viejo que iba a otra sala se desarma (la mitad), salvo que
+        // tenga su historia (parte 4: se guarda).
+        this.soltarTarea(t);
         cambio = true;
         continue;
       }
@@ -1325,11 +1362,13 @@ export class Salas {
         // Parte 3 (decisión 6): lo viejo pasa a otra sala que no lo tiene o lo tiene peor; si nadie lo necesita, se
         // desarma y vuelve la mitad de lo que llevó.
         const otra = this.trasladar(vieja, s);
-        if (!otra) this.devolver(vieja.sala, vieja.f, vieja.mat, true);
+        // Parte 4: lo que tiene nombre o historia no se desarma: va a la casa de su familia o a la Gran Sala.
+        const guardada = !otra && this.conHistoria(vieja) ? this.guardar(vieja) : "";
+        if (!otra && !guardada) this.devolver(vieja.sala, vieja.f, vieja.mat, true);
         if (!ta.tr) {
           const nv = `${this.conMat(ta.f, ta.mat)} ${gradoDe(ta.f, ta.g)}`,
             vj = `${this.conMat(vieja.f, vieja.mat)} ${gradoDe(vieja.f, vieja.g)}`;
-          sim.say(otra ? SALAS.cambiadaPasa(nv, vj, SALAS.el[otra.t] ?? "otra sala") : SALAS.cambiada(nv, vj));
+          sim.say(otra ? SALAS.cambiadaPasa(nv, vj, SALAS.el[otra.t] ?? "otra sala") : guardada ? SALAS.cambiadaPasa(nv, vj, guardada) : SALAS.cambiada(nv, vj));
         }
       }
     }
@@ -1340,14 +1379,17 @@ export class Salas {
       this.version++;
       return;
     }
-    const p: Pieza = { id: this.nextId++, sala: s.id, f: ta.f, mat: ta.mat, g: ta.g, esc: ta.esc, autor: ta.autor, dia: ta.dia, pos: t, suyo: ta.suyo };
+    const p: Pieza = { id: this.nextId++, sala: s.id, f: ta.f, mat: ta.mat, g: ta.g, esc: ta.esc, autor: ta.autor, dia: ta.dia, pos: t, suyo: ta.suyo, h: ta.h, de: ta.de, ap: 0 };
     this.piezas.push(p);
     const c = this.confort(s, false);
-    if (ta.suyo >= 0) sim.say(SALAS.suyoPuesto(this.nombrePid(ta.suyo), `${que} ${gradoDe(ta.f, ta.g)}`));
+    if (ta.suyo >= 0 && !ta.tr) sim.say(SALAS.suyoPuesto(this.nombrePid(ta.suyo), `${que} ${gradoDe(ta.f, ta.g)}`));
     else if (ta.swap < 0) sim.say(SALAS.puesta(cap(ta.tr ? this.conMat(ta.f, ta.mat) : que), SALAS.el[s.t] ?? "la sala", CALIDAD.tramo[c.tramo].toLowerCase()));
     if (!(this.hitos & H_MESA) && FORMAS[ta.f]?.id === "mesa") {
       this.hitos |= H_MESA;
+      // Parte 4: la primera mesa tiene su historia (no se desarma) y queda en la crónica, en la voz de quien la talló.
+      p.h |= H_PRIMERA;
       vi.momentoOtro("primera_mesa", SALAS.momentoNombre, SALAS.momento(this.nombre(a)), ta.autor, t);
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: ta.autor, s: "sala:primera_mesa", x: PERDER.cronicaMesa(this.nombrePid(ta.autor)) });
     }
     const ob = obrasOf(sim);
     if (ob) ob.version++;
@@ -1359,13 +1401,13 @@ export class Salas {
   private camaPuesta(ta: Tarea, s: Sala, t: number, a: number): void {
     const sim = this.sim;
     if (!this.esJergon(t) || this.camaMaderaEn(t)) {
-      const p: Pieza = { id: this.nextId++, sala: s.id, f: FORMA_CAMA, mat: ta.mat, g: ta.g, esc: ta.esc, autor: ta.autor, dia: ta.dia, pos: -1, suyo: -1 };
+      const p: Pieza = { id: this.nextId++, sala: s.id, f: FORMA_CAMA, mat: ta.mat, g: ta.g, esc: ta.esc, autor: ta.autor, dia: ta.dia, pos: -1, suyo: -1, h: 0, de: -1, ap: 0 };
       if (!this.trasladar(p, s)) this.devolver(s.id, FORMA_CAMA, ta.mat, true);
       this.version++;
       this.registrar();
       return;
     }
-    this.piezas.push({ id: this.nextId++, sala: s.id, f: FORMA_CAMA, mat: ta.mat, g: ta.g, esc: ta.esc, autor: ta.autor, dia: ta.dia, pos: t, suyo: -1 });
+    this.piezas.push({ id: this.nextId++, sala: s.id, f: FORMA_CAMA, mat: ta.mat, g: ta.g, esc: ta.esc, autor: ta.autor, dia: ta.dia, pos: t, suyo: -1, h: 0, de: -1, ap: 0 });
     if (!ta.tr) sim.say(SALAS.camaPuesta(this.nombre(a), SALAS.el[s.t] ?? "el dormitorio"));
     const ob = obrasOf(sim);
     if (ob) ob.version++;
@@ -1380,7 +1422,7 @@ export class Salas {
   private cuidarCamas(): void {
     let cambio = false;
     for (const p of this.piezas.slice()) {
-      if (p.f !== FORMA_CAMA || this.esJergon(p.pos)) continue;
+      if (p.f !== FORMA_CAMA || p.sala < 0 || this.esJergon(p.pos)) continue;
       this.piezas.splice(this.piezas.indexOf(p), 1);
       const s = this.salaPorId(p.sala);
       if (!s || !this.trasladar(p, s)) this.devolver(p.sala, FORMA_CAMA, p.mat, true);
@@ -1444,7 +1486,7 @@ export class Salas {
     }
     if (!to || dest < 0 || jobs.jobAt[dest] >= 0) return null;
     jobs.create(dest, JOB_PONER_PIEZA);
-    this.tareas.push({ k: 1, sala: to.id, f: p.f, t: dest, swap, desde: this.sim.tick, mat: p.mat, g: p.g, esc: p.esc, autor: p.autor, dia: p.dia, suyo: -1, tr: 1 });
+    this.tareas.push({ k: 1, sala: to.id, f: p.f, t: dest, swap, desde: this.sim.tick, mat: p.mat, g: p.g, esc: p.esc, autor: p.autor, dia: p.dia, suyo: p.suyo, tr: 1, h: p.h, de: p.de });
     this.version++;
     this.registrar();
     return to;
@@ -1486,6 +1528,321 @@ export class Salas {
     sim.say(SALAS.mudada(cap(this.queMuda(ta.f)), SALAS.el[s.t] ?? "la sala"));
     const ob = obrasOf(sim);
     if (ob) ob.version++;
+    this.registrar();
+  }
+
+  // ---------------------------------------------------------------- parte 4: perder y recordar
+
+  /** ¿Es de una persona? (hecha a su gusto, heredada o en memoria de alguien): no envejece ni se cambia. */
+  dePersona(p: Pieza): boolean {
+    return p.suyo >= 0 || (p.h & (H_HEREDADA | H_MEMORIA)) !== 0;
+  }
+
+  /** ¿Tiene nombre o historia? (de una persona, la primera mesa o de maestro): no se desarma, se guarda y se hereda. */
+  conHistoria(p: { suyo: number; h: number; g: number }): boolean {
+    return p.suyo >= 0 || p.h !== 0 || p.g >= Grado.Maestro;
+  }
+
+  /** Lo que puede dañarse en el modo de la partida (decisión 4 del diseño). */
+  danos(): DanosSalas {
+    return DANOS_SALAS[dificultadDeSim(this.sim).id] ?? DANOS_SALAS.clasico;
+  }
+
+  /** La pieza que llevaba una tarea (lo tallado o lo viejo que iba a otra sala), sin casilla. */
+  private piezaDeTarea(t: Tarea): Pieza {
+    return { id: this.nextId++, sala: t.sala, f: t.f, mat: t.mat, g: t.g, esc: t.esc, autor: t.autor, dia: t.dia, pos: -1, suyo: t.suyo, h: t.h, de: t.de, ap: 0 };
+  }
+
+  /** Lo que se llevaba y ya no tiene adónde ir: lo nuevo vuelve entero; lo viejo se desarma, salvo lo que tiene historia. */
+  private soltarTarea(t: Tarea): void {
+    if (t.tr === 1 && this.conHistoria(t)) {
+      this.guardar(this.piezaDeTarea(t));
+      return;
+    }
+    this.devolver(t.sala, t.f, t.mat, t.tr === 1);
+  }
+
+  /** La sala dormitorio de la persona `pid` (la de su cama), o undefined. */
+  private dormitorioDe(pid: number): Sala | undefined {
+    const ob = obrasOf(this.sim);
+    const pe = this.sim.people;
+    const a = pe instanceof People ? pe.agentOf[pid] : -1;
+    if (!ob || a < 0 || this.sim.agents.activity[a] === Activity.Dead) return undefined;
+    const cama = ob.puestoDe(a);
+    const s = cama >= 0 ? cavaOf(this.sim)?.hechaEn(cama) : undefined;
+    return s && s.t === SalaTipo.Dormir ? s : undefined;
+  }
+
+  /** La Gran Sala hecha (la de las obras grandes), o undefined. */
+  private granSala(): Sala | undefined {
+    const cv = cavaOf(this.sim);
+    return cv?.salas.find((s) => s.t === SalaTipo.GranSala && cv.estadoSala(s.id) === "hecha");
+  }
+
+  /** Pone la pieza `p` (fuera del mapa) en la casilla `to` de la sala `s`. ¿Quedó? */
+  private colocar(p: Pieza, s: Sala, to: number): boolean {
+    const vi = vistaOf(this.sim);
+    if (!vi || to < 0) return false;
+    const tinte = MATERIALES[p.mat]?.tinte ?? 0;
+    if (!vi.ponerEn(OBJ_SALA, to, tinte * 256 + p.f * 8 + p.g, p.autor)) return false;
+    p.sala = s.id;
+    p.pos = to;
+    if (!this.piezas.includes(p)) this.piezas.push(p);
+    obrasOf(this.sim) && obrasOf(this.sim)!.version++;
+    this.version++;
+    this.registrar();
+    return true;
+  }
+
+  /**
+   * Lo que tiene nombre o historia y nadie necesita (decisión 6 del diseño, "Qué pasa con lo viejo", 3): va a la casa
+   * de su familia (el dormitorio de su dueño o de quien la hizo) o a la Gran Sala; si no hay lugar, queda guardada
+   * (sala y casilla −1) hasta que lo haya. Adónde fue ("el dormitorio", "la Gran Sala", "el almacén").
+   */
+  guardar(p: Pieza): string {
+    const quien = p.suyo >= 0 ? p.suyo : p.autor;
+    const casa = quien >= 0 ? this.dormitorioDe(quien) : undefined;
+    const gs = this.granSala();
+    for (const s of [casa, gs]) {
+      if (!s) continue;
+      const to = this.destino(s, p.f);
+      if (to >= 0 && this.colocar(p, s, to)) return s === gs ? "la Gran Sala" : (SALAS.el[s.t] ?? "el dormitorio");
+    }
+    p.sala = -1;
+    p.pos = -1;
+    if (!this.piezas.includes(p)) this.piezas.push(p);
+    this.version++;
+    this.registrar();
+    return "el almacén";
+  }
+
+  /** Quienes tenían lo de la sala: los que duermen en el dormitorio, todos los adultos en el comedor (y su dueño). */
+  private usuarios(s: Sala | undefined, p: Pieza): number[] {
+    const sim = this.sim;
+    const out = new Set<number>();
+    const ag = sim.agents;
+    if (s?.t === SalaTipo.Comedor) for (const a of this.adultos()) out.add(ag.nameId[a]);
+    else if (s?.t === SalaTipo.Dormir) {
+      const ob = obrasOf(sim);
+      if (ob) for (const a of this.adultos()) if (s.celdas.includes(ob.puestoDe(a))) out.add(ag.nameId[a]);
+    }
+    const pe = sim.people;
+    for (const q of [p.suyo, p.autor]) if (q >= 0 && pe instanceof People && !pe.dead[q]) out.add(q);
+    return [...out];
+  }
+
+  /** "la mesa de madera del comedor", "el arcón de Hilda", "la primera mesa del comedor": la pieza con su historia. */
+  private nombreDe(p: Pieza, s: Sala | undefined): string {
+    const el = s ? (SALAS.el[s.t] ?? "la sala") : "la sala";
+    const de = (x: string) => (x.startsWith("el ") ? `del ${x.slice(3)}` : `de ${x}`);
+    if (p.h & H_PRIMERA) return `la primera ${FORMAS[p.f]?.nombre ?? "mesa"} ${de(el)}`;
+    const dueno = p.de >= 0 ? p.de : p.suyo;
+    if (dueno >= 0) return `${this.conMat(p.f, p.mat)} de ${this.nombrePid(dueno)}`;
+    return `${this.conMat(p.f, p.mat)} ${de(el)}`;
+  }
+
+  /**
+   * Se perdió la pieza `p` (el fuego, el agua, un robo, una pelea): sale del mapa, quienes la tenían lo sienten (lo vacío
+   * no castiga; perder sí) y, si tenía nombre o historia, queda en la crónica. `dicho`: la línea de la barra (o nada).
+   */
+  private perder(p: Pieza, causa: CausaPerdida, a = -1, b = -1): void {
+    const sim = this.sim;
+    const s = this.salaPorId(p.sala);
+    const vi = vistaOf(sim);
+    const o = p.pos >= 0 ? vi?.objetoEn(p.pos) : undefined;
+    if (o && o.t === OBJ_SALA && vi) vi.quitarObjeto(o);
+    const k = this.piezas.indexOf(p);
+    if (k >= 0) this.piezas.splice(k, 1);
+    const th = causa === "fuego" ? "sala_quemada" : causa === "agua" ? "sala_anegada" : causa === "robo" ? "sala_robada" : "arcon_roto";
+    const quienes = causa === "pelea" ? [b, p.suyo].filter((x) => x >= 0) : this.usuarios(s, p);
+    for (const q of new Set(quienes)) sim.people?.addThought(q, th);
+    if (this.conHistoria(p))
+      sim.cronica?.record({
+        t: sim.tick,
+        k: HechoTipo.Otro,
+        i: 2,
+        ...(a >= 0 ? { a } : p.suyo >= 0 ? { a: p.suyo } : p.autor >= 0 ? { a: p.autor } : {}),
+        ...(b >= 0 ? { b } : {}),
+        s: `sala:perdida:${causa}`,
+        x: PERDER.cronicaPerdida(this.nombreDe(p, s), PERDER.como[causa]),
+      });
+    const ob = obrasOf(sim);
+    if (ob) ob.version++;
+    this.version++;
+    this.registrar();
+  }
+
+  /** Para caos/index.ts: ¿en la casilla hay una pieza de sala de madera que arde (no la cama, que arde con su jergón)? */
+  ardeEn(j: number): boolean {
+    for (const p of this.piezas) if (p.pos === j && p.mat === MAT_MADERA && p.f !== FORMA_CAMA) return true;
+    return false;
+  }
+
+  /** El fuego llegó a la casilla `j` (caos/index.ts): la madera de las salas se quema. Cuántas piezas. */
+  quemar(j: number): number {
+    let n = 0;
+    for (const p of this.piezas.slice()) {
+      if (p.pos !== j || p.mat !== MAT_MADERA) continue;
+      const s = this.salaPorId(p.sala);
+      this.perder(p, "fuego");
+      if (p.f !== FORMA_CAMA) this.sim.say(PERDER.quemada(this.conMat(p.f, p.mat), s ? (SALAS.el[s.t] ?? "la sala") : "la sala"));
+      n++;
+    }
+    return n;
+  }
+
+  /** Desquiciado (caos/index.ts): las lámparas encendidas de las salas, con su sala, por si su sebo prende lo de al lado. */
+  lamparas(): { pos: number; sala: string }[] {
+    const out: { pos: number; sala: string }[] = [];
+    for (const p of this.piezas) {
+      if (p.f !== FORMA_LAMPARA || p.pos < 0 || this.apagada(p)) continue;
+      const s = this.salaPorId(p.sala);
+      out.push({ pos: p.pos, sala: s ? (SALAS.el[s.t] ?? "la sala") : "la sala" });
+    }
+    return out;
+  }
+
+  /**
+   * El agua (en la pasada): en Clásico y Desquiciado se lleva la madera que quedó bajo el agua; en Desquiciado además
+   * apaga las lámparas de una sala con agua adentro. Calmo, nada (decisión 4).
+   */
+  private agua(): void {
+    if (!this.piezas.length) return;
+    const m = this.sim.map;
+    const d = this.danos();
+    if (!d.aguaLleva && !d.aguaApaga) return;
+    let mojadas: Set<number> | null = null;
+    for (const p of this.piezas.slice()) {
+      if (p.pos < 0) continue;
+      const bajo = m.tiles[p.pos] === Tile.Water;
+      if (bajo && d.aguaLleva && p.mat === MAT_MADERA) {
+        const s = this.salaPorId(p.sala);
+        this.perder(p, "agua");
+        this.sim.say(PERDER.anegada(this.conMat(p.f, p.mat), s ? (SALAS.el[s.t] ?? "la sala") : "la sala"));
+        continue;
+      }
+      if (!d.aguaApaga || p.f !== FORMA_LAMPARA || this.apagada(p)) continue;
+      if (!mojadas) {
+        mojadas = new Set<number>();
+        const cv = cavaOf(this.sim);
+        if (cv) for (const s of cv.salas) if (s.celdas.some((c) => m.tiles[c] === Tile.Water)) mojadas.add(s.id);
+      }
+      if (!mojadas.has(p.sala)) continue;
+      p.ap = this.sim.tick + LAMPARA_SECA_TICKS;
+      const s = this.salaPorId(p.sala);
+      this.sim.say(PERDER.apagada(s ? (SALAS.el[s.t] ?? "la sala") : "la sala"));
+      this.version++;
+      this.registrar();
+    }
+  }
+
+  /** Desquiciado (defensa/index.ts): los que entraron se llevan la mejor pieza de las salas. */
+  robo(quienes: string): void {
+    if (!this.danos().roban) return;
+    let mejor: Pieza | null = null;
+    for (const p of this.piezas) if (p.pos >= 0 && p.f !== FORMA_CAMA && (!mejor || comparaPieza(p, mejor) > 0)) mejor = p;
+    if (!mejor) return;
+    const s = this.salaPorId(mejor.sala);
+    const que = `${this.conMat(mejor.f, mejor.mat)} ${gradoDe(mejor.f, mejor.g)}`;
+    this.perder(mejor, "robo");
+    this.sim.say(PERDER.robada(cap(quienes), que, s ? (SALAS.el[s.t] ?? "la sala") : "la sala"));
+  }
+
+  /** Desquiciado (las peleas de caos/index.ts y ocurrencias.ts): después de pegarle, `p` rompe el arcón de `q`. */
+  pelea(p: number, q: number): void {
+    if (!this.danos().pelea || p < 0 || q < 0) return;
+    // Primero lo suyo (su arcón a gusto o heredado); si no, el arcón del dormitorio donde duerme.
+    let arcon = this.piezas.find((x) => x.f === Forma.Arcon && x.suyo === q && x.pos >= 0);
+    if (!arcon) {
+      const s = this.dormitorioDe(q);
+      if (s) arcon = this.piezas.find((x) => x.f === Forma.Arcon && x.sala === s.id && x.pos >= 0);
+    }
+    if (!arcon) return;
+    const que = arcon.suyo === q ? `su ${FORMAS[arcon.f].nombre}` : this.conMat(arcon.f, arcon.mat);
+    this.perder(arcon, "pelea", p, q);
+    this.sim.say(PERDER.rota(this.nombrePid(p), this.nombrePid(q), que));
+  }
+
+  /** Heredero de `p`: su pareja, el hijo adulto mayor o un hermano adulto (como lo suyo de sociedad/). −1 si nadie. */
+  private heredero(p: number): number {
+    const pe = this.sim.people;
+    if (!(pe instanceof People)) return -1;
+    const vivo = (q: number) => q >= 0 && q !== p && !pe.dead[q] && pe.agentOf[q] >= 0 && pe.lifeStage(q) !== 0;
+    const par = pe.livingPartner(p);
+    if (vivo(par)) return par;
+    const hijos = pe.childrenOf(p).filter(vivo).sort((x, y) => pe.ageOf(y) - pe.ageOf(x) || x - y);
+    if (hijos.length) return hijos[0];
+    const m = pe.mother[p], f = pe.father[p];
+    for (let q = 0; q < pe.count; q++) if (vivo(q) && ((m !== 0 && (pe.mother[q] === m || pe.father[q] === m)) || (f !== 0 && (pe.mother[q] === f || pe.father[q] === f)))) return q;
+    return -1;
+  }
+
+  /**
+   * El arcón de un muerto pasa a su familia (lo que es de una persona: hecho a su gusto o heredado). Si el heredero
+   * duerme en otro dormitorio, lo lleva allá; sin heredero queda en la Gran Sala, en su memoria, y no se desarma.
+   */
+  private heredar(): void {
+    const pe = this.sim.people;
+    if (!(pe instanceof People)) return;
+    for (const p of this.piezas) {
+      if (p.suyo < 0 || (p.h & H_MEMORIA) || !pe.dead[p.suyo]) continue;
+      const muerto = p.suyo;
+      const h = this.heredero(muerto);
+      const que = cap(this.conMat(p.f, p.mat));
+      p.de = muerto;
+      p.h |= H_HEREDADA;
+      const vi = vistaOf(this.sim);
+      const o = p.pos >= 0 ? vi?.objetoEn(p.pos) : undefined;
+      if (h >= 0) {
+        p.suyo = h;
+        const casa = this.dormitorioDe(h);
+        const to = casa && casa.id !== p.sala ? this.destino(casa, p.f) : -1;
+        if (o && vi && to >= 0 && vi.moverObjeto(o, to)) {
+          p.sala = casa!.id;
+          this.sim.say(PERDER.heredaLleva(que, this.nombrePid(muerto), this.nombrePid(h)));
+        } else this.sim.say(PERDER.hereda(que, this.nombrePid(muerto), this.nombrePid(h)));
+      } else {
+        p.h |= H_MEMORIA;
+        const gs = this.granSala();
+        const to = gs ? this.destino(gs, p.f) : -1;
+        if (o && vi && to >= 0 && vi.moverObjeto(o, to)) {
+          p.sala = gs!.id;
+          this.sim.say(PERDER.memoria(que, this.nombrePid(muerto)));
+        }
+      }
+      this.version++;
+      this.registrar();
+    }
+  }
+
+  /** Lo guardado sin lugar (sala −1) busca su casa o la Gran Sala una vez por día. */
+  private reubicar(): void {
+    for (const p of this.piezas.slice()) if (p.sala < 0 && this.guardar(p) !== "el almacén") this.version++;
+  }
+
+  /**
+   * Una vez por día: la primera sala digna va a la crónica, y lo digno envejece (decisión 5): la sala que era digna y
+   * quedó cuidada porque ya saben hacer algo mejor lo dice una vez en la barra (nunca baja más que a cuidada por eso).
+   */
+  private mirarDignas(): void {
+    const cv = cavaOf(this.sim);
+    if (!cv || (!this.piezas.length && !this.dignas.size)) return;
+    const hoy = new Set<number>();
+    for (const s of this.salasEnOrden()) {
+      const c = this.confort(s, false);
+      const el = SALAS.el[s.t] ?? "la sala";
+      if (c.tramo >= Tramo.Digno) {
+        hoy.add(s.id);
+        if (!(this.hitos & H_DIGNA)) {
+          this.hitos |= H_DIGNA;
+          this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "sala:digna", x: PERDER.cronicaDigna(el) });
+        }
+      } else if (this.dignas.has(s.id) && !c.alDia && c.tiene >= c.total && c.bello && c.tramo === Tramo.Cuidado) this.sim.say(PERDER.envejece(el));
+    }
+    const igual = hoy.size === this.dignas.size && [...hoy].every((x) => this.dignas.has(x));
+    if (igual) return;
+    this.dignas = hoy;
+    this.version++;
     this.registrar();
   }
 
@@ -1661,12 +2018,16 @@ export class Salas {
     const dia = Math.floor(this.sim.tick / TICKS_PER_DAY);
     for (const [pid, v] of this.me) if (Math.floor(v / 4) < dia) this.me.delete(pid);
     for (const [s, h] of this.no) if (h <= this.sim.tick) this.no.delete(s);
+    // Parte 4: la lámpara seca vuelve a arder; lo guardado busca lugar; la primera sala digna y lo digno que envejece.
+    for (const p of this.piezas) if (p.ap && p.ap <= this.sim.tick) p.ap = 0;
+    this.reubicar();
+    this.mirarDignas();
   }
 
   // ---------------------------------------------------------------- guardado
 
   private vacio(): boolean {
-    return !this.piezas.length && !this.tareas.length && !this.ok.size && !this.no.size && !this.cam.size && !this.me.size && !this.carta && this.espera < 0 && !this.hitos;
+    return !this.piezas.length && !this.tareas.length && !this.ok.size && !this.no.size && !this.cam.size && !this.me.size && !this.carta && this.espera < 0 && !this.hitos && !this.dignas.size;
   }
 
   registrar(): void {
@@ -1677,14 +2038,15 @@ export class Salas {
 
   serialize(): ArrayBuffer {
     const o: Saved = { v: FORMAT, n: this.nextId, h: this.hitos };
-    if (this.piezas.length) o.pz = this.piezas.map((p) => [p.id, p.sala, p.f, p.mat, p.g, p.esc, p.autor, p.dia, p.pos, p.suyo]);
-    if (this.tareas.length) o.tr = this.tareas.map((t) => [t.k, t.sala, t.f, t.t, t.swap, t.desde, t.mat, t.g, t.esc, t.autor, t.dia, t.suyo, t.tr]);
+    if (this.piezas.length) o.pz = this.piezas.map((p) => [p.id, p.sala, p.f, p.mat, p.g, p.esc, p.autor, p.dia, p.pos, p.suyo, p.h, p.de, p.ap]);
+    if (this.tareas.length) o.tr = this.tareas.map((t) => [t.k, t.sala, t.f, t.t, t.swap, t.desde, t.mat, t.g, t.esc, t.autor, t.dia, t.suyo, t.tr, t.h, t.de]);
     if (this.ok.size) o.ok = [...this.ok];
     if (this.no.size) o.no = [...this.no];
     if (this.cam.size) o.cam = [...this.cam];
     if (this.me.size) o.me = [...this.me];
     if (this.carta) o.ca = [...this.carta];
     if (this.espera >= 0) o.es = this.espera;
+    if (this.dignas.size) o.dg = [...this.dignas];
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
 
@@ -1697,16 +2059,17 @@ export class Salas {
     this.hitos = num(o.h);
     this.piezas = filas(o.pz)
       .filter((r) => r.length >= 9)
-      .map((r) => ({ id: num(r[0]), sala: num(r[1]), f: num(r[2]), mat: num(r[3]), g: num(r[4]), esc: num(r[5]), autor: num(r[6], -1), dia: num(r[7]), pos: num(r[8], -1), suyo: num(r[9], -1) }));
+      .map((r) => ({ id: num(r[0]), sala: num(r[1]), f: num(r[2]), mat: num(r[3]), g: num(r[4]), esc: num(r[5]), autor: num(r[6], -1), dia: num(r[7]), pos: num(r[8], -1), suyo: num(r[9], -1), h: num(r[10]), de: num(r[11], -1), ap: num(r[12]) }));
     this.tareas = filas(o.tr)
       .filter((r) => r.length >= 11)
-      .map((r) => ({ k: (r[0] === 1 ? 1 : r[0] === 2 ? 2 : 0) as 0 | 1 | 2, sala: num(r[1]), f: num(r[2]), t: num(r[3], -1), swap: num(r[4], -1), desde: num(r[5]), mat: num(r[6]), g: num(r[7]), esc: num(r[8]), autor: num(r[9], -1), dia: num(r[10]), suyo: num(r[11], -1), tr: num(r[12]) === 1 ? 1 : 0 }));
+      .map((r) => ({ k: (r[0] === 1 ? 1 : r[0] === 2 ? 2 : 0) as 0 | 1 | 2, sala: num(r[1]), f: num(r[2]), t: num(r[3], -1), swap: num(r[4], -1), desde: num(r[5]), mat: num(r[6]), g: num(r[7]), esc: num(r[8]), autor: num(r[9], -1), dia: num(r[10]), suyo: num(r[11], -1), tr: num(r[12]) === 1 ? 1 : 0, h: num(r[13]), de: num(r[14], -1) }));
     this.ok = new Set(Array.isArray(o.ok) ? o.ok.filter((x) => typeof x === "number") : []);
     this.no = new Map(filas(o.no).map((r) => [num(r[0]), num(r[1])] as [number, number]));
     this.cam = new Map(filas(o.cam).map((r) => [num(r[0]), num(r[1])] as [number, number]));
     this.me = new Map(filas(o.me).map((r) => [num(r[0]), num(r[1])] as [number, number]));
     this.carta = Array.isArray(o.ca) && o.ca.length >= 2 ? [num(o.ca[0]), num(o.ca[1])] : null;
     this.espera = num(o.es, -1);
+    this.dignas = new Set(Array.isArray(o.dg) ? o.dg.filter((x) => typeof x === "number") : []);
     this.registrar();
   }
 }
