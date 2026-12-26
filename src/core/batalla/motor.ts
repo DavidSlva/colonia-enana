@@ -16,7 +16,7 @@ import { Rng } from "../rng";
 import { FORMULA, bajaDe, cede, gradoDe, herida } from "../guerra/formula";
 import type { Grado } from "../guerra/api";
 import type { DificultadId } from "../../content/dificultad";
-import { BATALLA } from "../../content/batalla";
+import { BATALLA, Modo, Papel, Tiro } from "../../content/batalla";
 
 /** Estado de una unidad. */
 export const enum Est {
@@ -95,6 +95,50 @@ export interface Batalla {
   ult: number;
   /** Plan de cada lado: 1 empujar (van por el más cercano), 0 aguantar (van solo si alguien llega a `alcanceQuieta`, su escuadra pelea o una vecina pelea). */
   planLado: [number, number];
+  // Parte 2 (escuadras con el dedo). Opcionales en el tipo: una batalla guardada en la parte 1 los recibe en `asegurar`.
+  /** Arma propia de cada unidad para el motor (`Tiro`: mano, lanza, honda). */
+  ti?: number[];
+  /** Por escuadra: papel, forma (1 cerrada, 0 suelta), modo, el modo que puso el cabo, espera la señal, escondida (sorpresa pendiente), con qué % de caídos vuelve, quién manda (0 el cabo, 1 el jugador). */
+  ePa?: number[];
+  eFo?: number[];
+  eModo?: number[];
+  eModoC?: number[];
+  eEsp?: number[];
+  eOc?: number[];
+  eVu?: number[];
+  eMa?: number[];
+  /** Ruta (casillas del mapa), el punto al que va y el destino final (−1 sin ruta); rumbo de la fila al llegar (0 N, 1 E, 2 S, 3 O). */
+  eRuta?: number[][];
+  eRi?: number[];
+  eDest?: number[];
+  eFr?: number[];
+  /** Adónde vuelven los nuestros que se repliegan (en la caja); −1: salen enseguida y los lleva el camino de siempre. */
+  casa?: number;
+}
+
+/** Una batalla con todo lo de la parte 2 (después de `asegurar`). */
+export type BatallaP2 = Batalla & Required<Pick<Batalla, "ti" | "ePa" | "eFo" | "eModo" | "eModoC" | "eEsp" | "eOc" | "eVu" | "eMa" | "eRuta" | "eRi" | "eDest" | "eFr" | "casa">>;
+
+/** Llena lo de la parte 2 en una batalla guardada antes (los valores que tenía la parte 1: fila cerrada, el plan de su lado). */
+export function asegurar(b: Batalla): BatallaP2 {
+  if (b.eModo && b.ti && b.eRuta) return b as BatallaP2;
+  const E = b.eLado.length;
+  const de = (v: number) => new Array<number>(E).fill(v);
+  b.ti ??= new Array<number>(b.lado.length).fill(Tiro.Mano);
+  b.ePa ??= de(Papel.Escudos);
+  b.eFo ??= de(1);
+  b.eModo ??= b.eLado.map((l) => (b.planLado[l] ? Modo.Empujar : Modo.Aguantar));
+  b.eModoC ??= b.eModo.slice();
+  b.eEsp ??= de(0);
+  b.eOc ??= de(0);
+  b.eVu ??= de(100);
+  b.eMa ??= de(0);
+  b.eRuta ??= b.eLado.map(() => []);
+  b.eRi ??= de(0);
+  b.eDest ??= de(-1);
+  b.eFr ??= de(0);
+  b.casa ??= -1;
+  return b as BatallaP2;
 }
 
 export interface UnidadNueva {
@@ -107,6 +151,8 @@ export interface UnidadNueva {
   arma: number;
   arm: number;
   st: Est;
+  /** Parte 2: su arma para el motor (lanza, honda; sin ella, a mano). */
+  ti?: number;
 }
 
 export interface GolpeMotor {
@@ -126,6 +172,9 @@ export interface PulsoRes {
   puerta: number;
   /** Lado que ya no tiene a nadie peleando (−1 ninguno; 2 los dos). */
   cede: number;
+  /** Parte 2: escuadras que vuelven porque llegaron a sus caídos aceptados, y las que salieron de su escondite pegando. */
+  repliegan: number[];
+  sorpresas: number[];
 }
 
 const R = BATALLA;
@@ -139,11 +188,13 @@ export function nuevaBatalla(id: number, t0: number, plan: Plan, m: GameMap, cen
     v: 1, id, t0, plan, x0, y0, z0, bw: x1 - x0 + 1, bh: y1 - y0 + 1, bd: z1 - z0 + 1, meta, camp, ref0: -1, puerta, pAcu: 0,
     lado: [], pos: [], ag: [], la: [], lp: [], fz: [], arma: [], arm: [], es: [], st: [], ali: [], ix: [], hel: [],
     eLado: [], eMo: [], eMo0: [], eN: [], eRota: [], eCabo: [], deb: 0, debHasta: 0, reserva: 0, sigIx: 0, muroPct: 100, contacto: 0, ult: t0, planLado: [plan === Plan.Campo ? 1 : 0, 1],
+    ti: [], ePa: [], eFo: [], eModo: [], eModoC: [], eEsp: [], eOc: [], eVu: [], eMa: [], eRuta: [], eRi: [], eDest: [], eFr: [], casa: -1,
   };
 }
 
 /** Agrega una unidad a la escuadra `e` (−1: escuadra nueva con ánimo `mo`). Devuelve su índice. */
-export function agregar(b: Batalla, u: UnidadNueva, e: number, mo: number): number {
+export function agregar(b0: Batalla, u: UnidadNueva, e: number, mo: number): number {
+  const b = asegurar(b0);
   const k = b.lado.length;
   if (e < 0) {
     e = b.eLado.length;
@@ -153,7 +204,22 @@ export function agregar(b: Batalla, u: UnidadNueva, e: number, mo: number): numb
     b.eN.push(0);
     b.eRota.push(0);
     b.eCabo.push(k);
+    // Parte 2: escudos en fila cerrada, con el plan de su lado; sin ruta, nadie espera, vuelven al romperse.
+    const md = b.planLado[u.lado] ? Modo.Empujar : Modo.Aguantar;
+    b.ePa.push(Papel.Escudos);
+    b.eFo.push(1);
+    b.eModo.push(md);
+    b.eModoC.push(md);
+    b.eEsp.push(0);
+    b.eOc.push(0);
+    b.eVu.push(100);
+    b.eMa.push(0);
+    b.eRuta.push([]);
+    b.eRi.push(0);
+    b.eDest.push(-1);
+    b.eFr.push(0);
   }
+  b.ti.push(u.ti ?? Tiro.Mano);
   b.lado.push(u.lado);
   b.pos.push(u.pos);
   b.ag.push(u.ag);
@@ -189,7 +255,7 @@ function scratch(n: number): void {
   if (cola.length >= n) return;
   let s = 1024;
   while (s < n) s <<= 1;
-  buf = [new Int16Array(s), new Int16Array(s), new Int16Array(s), new Int16Array(s)];
+  buf = Array.from({ length: 4 + 8 }, () => new Int16Array(s)); // 4 de siempre + campos de ruta, puestos y casa (parte 2)
   cola = new Int32Array(s);
   occ = new Int16Array(s);
 }
@@ -303,7 +369,8 @@ function juntoPuerta(b: Batalla, m: GameMap): number[] {
  * Los pasos de este tick. Los sueltos dan un paso cada `paso` ticks desde el comienzo; el orden de quién pisa primero
  * se alterna (par: de menor a mayor; impar: al revés), para que ningún lado gane por el orden.
  */
-export function pasos(b: Batalla, m: GameMap, tick: number): boolean {
+export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
+  const b = asegurar(b0);
   const dt = tick - b.t0;
   if (dt <= 0 || dt % R.paso !== 0) return false;
   const n = b.bw * b.bh * b.bd;
@@ -342,7 +409,14 @@ export function pasos(b: Batalla, m: GameMap, tick: number): boolean {
   if (huyen[0]) campo(b, m, refL >= 0 ? [refL] : [], d3);
   const vs: number[] = [0, 0, 0, 0, 0, 0];
   const N = b.lado.length;
-  const par = (dt / R.paso) & 1;
+  const E = b.eLado.length;
+  const kPaso = dt / R.paso;
+  // La fila cerrada da 5 pasos de cada 8 (con el enemigo cerca): el mismo reloj, sin otro campo. Solo las nuestras: la
+  // forma y el plan de las escuadras de ellos son de la parte 3 (hasta entonces andan como en la parte 1).
+  const nCerr = Math.floor((kPaso * R.paso) / R.pasoCerrada);
+  const cerradaMueve = nCerr !== Math.floor(((kPaso - 1) * R.paso) / R.pasoCerrada);
+  // Quién pisa primero se alterna; en los pasos de la fila cerrada, alternando entre ellos (si no, un lado pisaría primero 3 de cada 5).
+  const par = (cerradaMueve ? nCerr : kPaso) & 1;
   // Distancia de una unidad: 1 si tiene una fuente al lado; si no, 1 + la mejor casilla libre de al lado.
   const dDe = (d: Int16Array, l: number): number => {
     const k = vecinos(b, m, l, vs);
@@ -354,14 +428,64 @@ export function pasos(b: Batalla, m: GameMap, tick: number): boolean {
     }
     return best === LEJOS ? LEJOS : best + 1;
   };
+  // Distancia propia hacia un destino (0 si está en él): para los que van a un punto, no a pegarle a alguien.
+  const propia = (d: Int16Array, l: number): number => {
+    if (d[l] === 0) return 0;
+    const k = vecinos(b, m, l, vs);
+    let best = LEJOS;
+    for (let j = 0; j < k; j++) if (d[vs[j]] < best) best = d[vs[j]];
+    return best === LEJOS ? LEJOS : best + 1;
+  };
   const cand: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  // ¿Qué escuadras nuestras ya tocan a alguien? (la escuadra va junta; y la regla de ayudar al vecino).
-  const traba = new Uint8Array(b.eLado.length);
+  // ¿Qué escuadras ya tocan a alguien? (la escuadra va junta; y la regla de ayudar al vecino).
+  const traba = new Uint8Array(E);
+  // Parte 2: dónde está cada escuadra nuestra (para la ruta) y su campo hacia la ruta, el puesto o la casa.
+  const sx = new Array<number>(E).fill(0), sy = new Array<number>(E).fill(0), sn = new Array<number>(E).fill(0), sz = new Array<number>(E).fill(-1);
   for (let u = 0; u < N; u++) {
     if (b.st[u] !== Est.Pelea) continue;
     const l = local(b, m, b.pos[u]);
     if (l < 0) continue;
     if (alLado(b, m, u, cand) > 0 || dDe(b.lado[u] === 0 ? d1 : d0, l) <= 2) traba[b.es[u]] = 1;
+    const e = b.es[u];
+    sx[e] += m.xOf(b.pos[u]);
+    sy[e] += m.yOf(b.pos[u]);
+    sn[e]++;
+    if (sz[e] < 0) sz[e] = m.zOf(b.pos[u]);
+  }
+  const hacia: (Int16Array | null)[] = new Array(E).fill(null);
+  const cache = new Map<string, Int16Array>();
+  let libreBuf = 4;
+  const campoA = (fuentes: number[]): Int16Array | null => {
+    if (!fuentes.length) return null;
+    const key = fuentes.join(",");
+    let d = cache.get(key);
+    if (d) return d;
+    if (libreBuf >= buf.length) return null; // sin buffer libre este paso: espera al próximo (no pasa con 5 escuadras)
+    d = buf[libreBuf++];
+    campo(b, m, fuentes, d);
+    cache.set(key, d);
+    return d;
+  };
+  let casaD: Int16Array | null = null;
+  const casaL = local(b, m, b.casa);
+  for (let e = 0; e < E; e++) {
+    if (b.eLado[e] !== 0 || b.eRota[e] || !sn[e]) continue;
+    if (b.eModo[e] === Modo.Volver) {
+      if (casaL >= 0) hacia[e] = casaD ??= campoA([casaL]);
+      continue;
+    }
+    const ruta = b.eRuta[e];
+    // Llegó al punto: sigue al próximo (el último es el destino: al llegar, la ruta termina y manda su modo).
+    while (b.eRi[e] < ruta.length) {
+      const p = ruta[b.eRi[e]];
+      const cx = Math.round(sx[e] / sn[e]), cy = Math.round(sy[e] / sn[e]);
+      if (m.zOf(p) === sz[e] && Math.max(Math.abs(m.xOf(p) - cx), Math.abs(m.yOf(p) - cy)) <= R.llegaDist) b.eRi[e]++;
+      else break;
+    }
+    if (b.eRi[e] < ruta.length - 1) {
+      const l = local(b, m, ruta[b.eRi[e]]);
+      hacia[e] = l >= 0 ? campoA([l]) : null;
+    } else if (b.eDest[e] >= 0) hacia[e] = campoA(puestosDe(b, m, e, sn[e])); // el destino: los puestos de su fila
   }
   const quieto = R.alcanceQuieta;
   let movio = false;
@@ -390,6 +514,7 @@ export function pasos(b: Batalla, m: GameMap, tick: number): boolean {
     }
     if (occ[l] !== u + 1) continue; // apilado (ya se apartó o no pudo)
     let d: Int16Array;
+    let aPunto = false;
     if (s === Est.Huye) {
       d = b.lado[u] === 1 ? d2 : d3; // sin refugio en la caja, sale (a los nuestros los lleva el camino de siempre)
       const dh = dDe(d, l);
@@ -399,23 +524,84 @@ export function pasos(b: Batalla, m: GameMap, tick: number): boolean {
         continue;
       }
     } else {
-      if (alLado(b, m, u, cand) > 0) continue; // al lado de uno de los otros: pega, no camina
-      d = b.lado[u] === 1 ? d0 : d1;
-      const dl = dDe(d, l);
-      if (dl <= 1 || dl === LEJOS) continue;
-      if (!b.planLado[b.lado[u]]) {
-        // Aguantar: van si alguien está cerca, si su escuadra pelea o si una escuadra vecina pelea (no se salta).
-        let va = dl <= quieto || traba[b.es[u]] === 1;
-        if (!va && dl <= R.ayudaDist + quieto) for (let e = 0; e < b.eLado.length && !va; e++) if (traba[e] && b.eLado[e] === b.lado[u]) va = true;
-        if (!va) continue;
+      const e = b.es[u];
+      const md = b.eModo[e];
+      const vuelve = b.lado[u] === 0 && md === Modo.Volver;
+      // Al lado de uno de los otros: pega, no camina (el que se repliega da la cara: se aparta un paso de cada dos).
+      if (alLado(b, m, u, cand) > 0 && !(vuelve && par)) continue;
+      const dE = b.lado[u] === 1 ? d0 : d1;
+      const dl = dDe(dE, l);
+      if (vuelve) {
+        // Vuelven adentro: sin casa en la caja (o al llegar), salen y los lleva el camino de siempre.
+        const dc = casaD ? propia(casaD, l) : LEJOS;
+        if (!casaD || dc <= 1 || dc === LEJOS) {
+          b.st[u] = Est.Fuera;
+          occ[l] = 0;
+          continue;
+        }
+        d = casaD;
+        aPunto = true;
+      } else {
+        const conRuta = b.lado[u] === 0 && b.eRi[e] < b.eRuta[e].length && hacia[e] !== null;
+        // Los honderos tiran desde donde están si tienen a alguien a tiro (y se apartan si hostigan y se les vienen).
+        if (b.ePa[e] === Papel.Honderos && md !== Modo.Empujar && !conRuta) {
+          const r = aTiro(b, m, u, R.hondaAlcance);
+          if (r >= 0) {
+            if (md === Modo.Hostigar && r <= R.hostigaDist) {
+              const k = vecinos(b, m, l, vs);
+              let mejor = -1;
+              for (let j = 0; j < k; j++) {
+                const c = vs[(j + u + par) % k];
+                if (occ[c] === 0 && dE[c] !== LEJOS && dE[c] >= dl && (mejor < 0 || dE[c] > dE[mejor])) mejor = c;
+              }
+              if (mejor >= 0) {
+                occ[l] = 0;
+                occ[mejor] = u + 1;
+                b.pos[u] = deCaja(b, m, mejor);
+                movio = true;
+              }
+            }
+            continue;
+          }
+        }
+        // La lanza pincha desde la segunda fila: con alguien a dos casillas no se adelanta.
+        if (b.ti[u] === Tiro.Lanza && !conRuta && lanzaBlancos(b, m, u, cand) > 0) continue;
+        if (conRuta) {
+          d = hacia[e]!;
+          aPunto = true;
+        } else {
+          if (b.eEsp[e]) continue; // espera la señal: no se mueve ni va a ayudar
+          let va = md === Modo.Empujar;
+          if (!va) {
+            // Aguantar: van si alguien está cerca, si su escuadra pelea o si una escuadra vecina pelea (no se salta).
+            const alcance = quieto + (b.ePa[e] === Papel.Honderos ? R.hondaAlcance : 0);
+            va = dl <= alcance || traba[e] === 1;
+            if (!va && dl <= R.ayudaDist + alcance) for (let f = 0; f < E && !va; f++) if (traba[f] && b.eLado[f] === b.lado[u] && !b.eEsp[f]) va = true;
+          }
+          if (va && dl > 1 && dl !== LEJOS) d = dE;
+          else if (b.lado[u] === 0 && hacia[e] && !(va && dl <= 1)) {
+            d = hacia[e]!; // aguantan en sus puestos
+            aPunto = true;
+          } else continue;
+        }
       }
+      // La fila cerrada, con el enemigo cerca, anda más lento.
+      if (b.lado[u] === 0 && b.eFo[e] === 1 && !cerradaMueve && dl <= R.cierraDist) continue;
     }
     const k = vecinos(b, m, l, vs);
     let mejor = -1;
-    for (let j = 0; j < k; j++) {
-      const c = vs[(j + u + par) % k];
-      if (occ[c] === 0 && d[c] !== LEJOS && (mejor < 0 || d[c] < d[mejor])) mejor = c;
-    }
+    if (aPunto) {
+      const pr = propia(d, l);
+      if (pr === 0 || pr === LEJOS) continue;
+      for (let j = 0; j < k; j++) {
+        const c = vs[(j + u + par) % k];
+        if (occ[c] === 0 && d[c] < pr && (mejor < 0 || d[c] < d[mejor])) mejor = c;
+      }
+    } else
+      for (let j = 0; j < k; j++) {
+        const c = vs[(j + u + par) % k];
+        if (occ[c] === 0 && d[c] !== LEJOS && (mejor < 0 || d[c] < d[mejor])) mejor = c;
+      }
     if (mejor < 0) continue;
     occ[l] = 0;
     occ[mejor] = u + 1;
@@ -423,6 +609,109 @@ export function pasos(b: Batalla, m: GameMap, tick: number): boolean {
     movio = true;
   }
   return movio;
+}
+
+/**
+ * Parte 2: los puestos de la fila de la escuadra `e` en su destino (índices de la caja): una fila de frente al rumbo
+ * guardado (cerrada: hasta 6 de ancho y en dos filas; suelta: hasta 4, separados). Solo casillas caminables.
+ */
+export function puestosDe(b0: Batalla, m: GameMap, e: number, vivos: number): number[] {
+  const b = asegurar(b0);
+  const l = local(b, m, b.eDest[e]);
+  if (l < 0) return [];
+  mkHoy = mascara(b, m);
+  const W = b.bw;
+  const x = l % W, y = ((l - x) / W) % b.bh, z0 = l - (y * W + x);
+  const cerr = b.eFo[e] === 1;
+  const v = Math.max(1, vivos);
+  const ancho = cerr ? Math.min(6, Math.ceil(v / 2)) : Math.min(4, v);
+  const sep = cerr ? 1 : 2;
+  const fr = b.eFr[e] & 3;
+  const ax = fr === 0 || fr === 2 ? 1 : 0, ay = 1 - ax;
+  const bx = fr === 1 ? -1 : fr === 3 ? 1 : 0, by = fr === 0 ? 1 : fr === 2 ? -1 : 0; // atrás: contra el rumbo
+  const out: number[] = [];
+  for (let k = 0; k < v; k++) {
+    const col = k % ancho, fila = Math.floor(k / ancho);
+    const off = Math.round((col - (ancho - 1) / 2) * sep);
+    const xx = x + ax * off + bx * fila * sep, yy = y + ay * off + by * fila * sep;
+    if (xx < 0 || yy < 0 || xx >= W || yy >= b.bh) continue;
+    const q = z0 + yy * W + xx;
+    if (mkHoy[q] & 1 && !out.includes(q)) out.push(q);
+  }
+  if (!out.length) out.push(l);
+  return out;
+}
+
+/** ¿La línea entre dos casillas del mismo nivel (índices del mapa) cruza solo casillas caminables? (para tirar). */
+function vistaLibre(b: Batalla, m: GameMap, a: number, c: number): boolean {
+  const la = local(b, m, a), lc = local(b, m, c);
+  if (la < 0 || lc < 0) return false;
+  const W = b.bw;
+  const xa = la % W, ya = ((la - xa) / W) % b.bh, base = la - (ya * W + xa);
+  const xc = lc % W, yc = ((lc - xc) / W) % b.bh;
+  if (lc - (yc * W + xc) !== base) return false;
+  const dx = xc - xa, dy = yc - ya, nn = Math.max(Math.abs(dx), Math.abs(dy));
+  for (let k = 1; k < nn; k++) {
+    const x = xa + Math.round((dx * k) / nn), y = ya + Math.round((dy * k) / nn);
+    if (!(mkHoy[base + y * W + x] & 1)) return false;
+  }
+  return true;
+}
+
+/** Distancia al enemigo vivo más cercano a tiro de honda (mismo nivel, vista libre), o −1. */
+function aTiro(b: Batalla, m: GameMap, u: number, r: number): number {
+  const p = b.pos[u], x = m.xOf(p), y = m.yOf(p), z = m.zOf(p);
+  let best = -1;
+  for (let v = 0; v < b.lado.length; v++) {
+    if (b.lado[v] === b.lado[u] || !vivo(b.st[v])) continue;
+    const q = b.pos[v];
+    if (m.zOf(q) !== z) continue;
+    const dd = Math.max(Math.abs(m.xOf(q) - x), Math.abs(m.yOf(q) - y));
+    if (dd > r || (best >= 0 && dd >= best)) continue;
+    if (vistaLibre(b, m, p, q)) best = dd;
+  }
+  return best;
+}
+
+/** Los blancos de la honda de `u`: los vivos del otro lado más cercanos a tiro (todos a la misma distancia). */
+function blancosHonda(b: Batalla, m: GameMap, u: number, out: number[]): number {
+  const p = b.pos[u], x = m.xOf(p), y = m.yOf(p), z = m.zOf(p);
+  let best = R.hondaAlcance + 1, k = 0;
+  for (let v = 0; v < b.lado.length; v++) {
+    if (b.lado[v] === b.lado[u] || !vivo(b.st[v])) continue;
+    const q = b.pos[v];
+    if (m.zOf(q) !== z) continue;
+    const dd = Math.max(Math.abs(m.xOf(q) - x), Math.abs(m.yOf(q) - y));
+    if (dd < 2 || dd > best || !vistaLibre(b, m, p, q)) continue;
+    if (dd < best) {
+      best = dd;
+      k = 0;
+    }
+    if (k < out.length) out[k++] = v;
+  }
+  return k;
+}
+
+/** Los del otro lado a dos casillas de `u` (mismo nivel) con la casilla del medio sin roca: los que alcanza su lanza. */
+function lanzaBlancos(b: Batalla, m: GameMap, u: number, out: number[]): number {
+  const l = local(b, m, b.pos[u]);
+  if (l < 0) return 0;
+  const W = b.bw, x = l % W, y = ((l - x) / W) % b.bh;
+  let k = 0;
+  for (let dy = -2; dy <= 2; dy++)
+    for (let dx = -2; dx <= 2; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== 2) continue;
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= W || yy >= b.bh) continue;
+      const o = occ[l + dy * W + dx];
+      if (o === 0) continue;
+      const v = o - 1;
+      if (b.lado[v] === b.lado[u] || !vivo(b.st[v])) continue;
+      const mx = Math.sign(dx) * Math.ceil(Math.abs(dx) / 2), my = Math.sign(dy) * Math.ceil(Math.abs(dy) / 2);
+      if (!(mkHoy[l + my * W + mx] & 1)) continue;
+      if (k < out.length) out[k++] = v;
+    }
+  return k;
 }
 
 // ------------------------------------------------------------------ el pulso
@@ -499,8 +788,9 @@ export const esPulso = (b: Batalla, tick: number): boolean => tick > b.t0 && (ti
  * El pulso: todos los que estaban vivos al empezar pegan a la vez (el que cae en este pulso todavía pega), el ánimo de
  * cada escuadra baja por sus heridas y sube si respira, y las escuadras rotas huyen.
  */
-export function pulso(b: Batalla, m: GameMap, tick: number, seed: number, dif: DificultadId): PulsoRes {
-  const res: PulsoRes = { golpes: [], rotas: [], puerta: 0, cede: -1 };
+export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: DificultadId): PulsoRes {
+  const b = asegurar(b0);
+  const res: PulsoRes = { golpes: [], rotas: [], puerta: 0, cede: -1, repliegan: [], sorpresas: [] };
   const n = b.bw * b.bh * b.bd;
   scratch(n);
   mkHoy = mascara(b, m);
@@ -521,7 +811,16 @@ export function pulso(b: Batalla, m: GameMap, tick: number, seed: number, dif: D
     // Cuántos de ellos rodean a v (para el costado).
     return alLado(b, m, v, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   };
+  const vistos: number[] = [];
   const golpe = (u: number, v: number, pm: number) => {
+    // Parte 2: la escuadra que esperaba escondida sale pegando (la de ellos pierde ánimo una vez); a la que pegan, la vieron.
+    const eu = b.es[u], ev = b.es[v];
+    if (b.eOc[eu]) {
+      b.eOc[eu] = 0;
+      if (!b.eRota[ev]) b.eMo[ev] = Math.max(0, b.eMo[ev] - R.sorpresa);
+      res.sorpresas.push(eu);
+    }
+    if (b.eOc[ev]) vistos.push(ev); // la vieron: se sabe al final del pulso (los golpes de un pulso son a la vez)
     if (pm > R.golpeTope) pm = R.golpeTope;
     if (rng.int(1000) >= pm) return;
     const g = gradoDe(rng, b.arma[u], b.hel[v] ? 0 : b.arm[v]);
@@ -529,26 +828,51 @@ export function pulso(b: Batalla, m: GameMap, tick: number, seed: number, dif: D
     res.golpes.push({ u, v, grado: h.grado, avisoHoras: h.avisoHoras, enElActo: h.enElActo, secuela: h.secuela });
     if (h.grado !== "leve") cae[v] = 1;
   };
+  const tira = Math.floor((tick - b.t0) / R.pulso) % R.hondaCada === 0;
   for (let q = 0; q < N; q++) {
     const u = par ? N - 1 - q : q;
     if (b.st[u] !== Est.Pelea) continue;
     const k = alLado(b, m, u, cand);
     if (k) trabado[u] = 1;
-    if (!k || b.hel[u]) continue;
-    const v = cand[k > 1 ? rng.int(k) : 0];
-    trabado[v] = 1;
+    if (b.hel[u]) continue;
+    // Parte 2: sin nadie al lado, la lanza pincha desde la segunda fila y la honda tira de lejos.
+    let v = -1, tipo = 100, lejos = false;
+    if (k) v = cand[k > 1 ? rng.int(k) : 0];
+    else if (b.ti[u] === Tiro.Lanza) {
+      const kk = lanzaBlancos(b, m, u, cand);
+      if (kk) {
+        v = cand[kk > 1 ? rng.int(kk) : 0];
+        tipo = R.lanzaPct;
+      }
+    } else if (b.ti[u] === Tiro.Honda && tira) {
+      const kk = blancosHonda(b, m, u, cand);
+      if (kk) {
+        v = cand[kk > 1 ? rng.int(kk) : 0];
+        tipo = R.hondaPct;
+        lejos = true;
+      }
+    }
+    if (v < 0) continue;
+    if (!lejos) trabado[v] = 1;
     let pm = Math.floor((b.fz[u] * 1000) / R.golpeDiv);
     pm = Math.floor((pm * (60 + Math.floor((40 * b.ali[u]) / 100))) / 100);
+    if (tipo !== 100) pm = Math.floor((pm * tipo) / 100);
+    if (b.ePa[b.es[u]] === Papel.Golpe) pm = Math.floor((pm * R.golpePct) / 100);
     if (b.lado[u] === 1 && debil) pm = Math.floor((pm * (1000 - debil)) / 1000);
     if (b.lado[u] === 0 && b.plan !== Plan.Campo) pm = Math.floor((pm * b.muroPct) / 100);
     if (b.st[v] === Est.Huye) pm = Math.floor((pm * R.huyePct) / 100);
     else {
-      if (ataques(v) >= 3) pm = Math.floor((pm * R.flancoPct) / 100);
-      const am = Math.min(R.vecinosMax, amigosAlLado(b, m, v));
-      pm = Math.floor((pm * (100 - R.vecinoPct * am)) / 100);
+      if (!lejos && ataques(v) >= 3) pm = Math.floor((pm * R.flancoPct) / 100);
+      // La defensa de la fila: solo la cerrada (escudos y lanzas); contra las piedras, los escudos juntos las paran.
+      if (b.eFo[b.es[v]] === 1) {
+        const am = Math.min(R.vecinosMax, amigosAlLado(b, m, v));
+        pm = Math.floor((pm * (100 - R.vecinoPct * am)) / 100);
+        if (lejos) pm = Math.floor((pm * 100) / R.piedrasFilaPct);
+      }
     }
     golpe(u, v, pm);
   }
+  for (const e of vistos) b.eOc[e] = 0;
   // La puerta: los de ellos que están a 2 casillas la golpean; los nuestros, desde el muro, a los que la golpean.
   if (b.plan === Plan.Puerta && b.puerta >= 0) {
     let suma = 0, cuantos = 0;
@@ -614,6 +938,19 @@ export function pulso(b: Batalla, m: GameMap, tick: number, seed: number, dif: D
     }
     if (!cerca && quedan) b.eMo[e] = Math.min(b.eMo0[e], b.eMo[e] + R.respira);
     if (b.eMo[e] < 0) b.eMo[e] = 0;
+  }
+  // Parte 2: las escuadras que llegaron a los caídos que aceptaban vuelven (dando la cara, sin romperse).
+  for (let e = 0; e < b.eLado.length; e++) {
+    if (b.eRota[e] || b.eModo[e] === Modo.Volver || b.eVu[e] >= 100) continue;
+    let caidos = 0, pie = 0;
+    for (let u = 0; u < N; u++) if (b.es[u] === e) {
+      if (b.st[u] === Est.Caido) caidos++;
+      else if (b.st[u] === Est.Pelea) pie++;
+    }
+    if (!pie || caidos * 100 < b.eVu[e] * b.eN[e]) continue;
+    b.eModo[e] = Modo.Volver;
+    b.eEsp[e] = 0;
+    res.repliegan.push(e);
   }
   // Se rompen.
   for (let e = 0; e < b.eLado.length; e++) {

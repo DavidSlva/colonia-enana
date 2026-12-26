@@ -164,6 +164,8 @@ export type Command =
    * (pos, una galería) y anegar la vega.
    */
   | { type: "defensa"; act: "nivel" | "armar" | "guardia" | "quitar" | "noaqui" | "techo" | "vega"; n?: number; on?: boolean; p?: number; pos?: number }
+  /** La guerra, parte 2 (src/core/batalla/escuadras.ts): una orden a las escuadras de la batalla (ruta, modo, señal…). */
+  | { type: "batalla"; o: import("./batalla/escuadras").OrdenBatalla }
   /**
    * Fase 9, tramo 9d (src/core/campana): "Marchar contra ellos" (un clan en guerra con nosotros, con su objetivo; sale la
    * carta de quiénes van) o el peaje de guerra en nuestros caminos.
