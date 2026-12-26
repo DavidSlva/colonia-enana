@@ -10,6 +10,7 @@ import { enfermeriaTres } from "./enfermeria-vista"; // E5
 import { demoDioses } from "./dioses-demo";
 import { demoEnfermeria } from "./enfermeria-demo"; // E5, ?demo=enfermeria
 import { guerraTres } from "./guerra-vista";
+import { llegadaTres } from "./llegada-vista"; // Peleas, parte 3
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
@@ -478,6 +479,9 @@ function snapshot(): void {
   // Fase 9, tramo 9f: el enviado, las prendas y el choque en curso, en cada foto (src/client/guerra-vista.ts).
   const g3 = guerraTres(sim);
   if (g3) snap.guerra3d = g3;
+  // Peleas, parte 3: la Grande que ronda o llega, para las señales y los gestos de la vista 3D (src/client/llegada-vista.ts).
+  const ll3 = llegadaTres(sim);
+  if (ll3) snap.llegada3d = ll3;
   // Enfermería E5: camas de curar y cuidado de cada colono para el 3D (src/client/enfermeria-vista.ts), en cada foto.
   const e3 = enfermeriaTres(sim);
   if (e3) snap.enfermeria3d = e3;

@@ -16,13 +16,17 @@
  */
 import * as THREE from "three";
 import type { Detalle, Emitir, FotoModelos, Modelo3D, ParteModelo } from "./api";
-import { juego, material, Marco, cadaUno } from "./comun";
+import { juego, material, cadaUno } from "./comun";
 import { Forja, tono, mezcla, type Col } from "./geo";
 import {
-  RASTROS, RASTRO_STRIDE, NIDO_STRIDE, VELO_STRIDE, TAMANO_LADO,
+  CUERPOS, RASTROS, RASTRO_STRIDE, NIDO_STRIDE, VELO_STRIDE, TAMANO_LADO,
   type Arma, type Cuerpo, type CriaturasVista, type GrandeVista, type Piel, type Tamano,
 } from "../../core/criaturas/api";
 import { ESPECIES_3D } from "./fauna";
+import { FORMAS, HUESO } from "./grandes-forma";
+import { clave, lim, NEUTRO, nuevaPostura, posar, type Canales } from "./grandes-mueve";
+import { llegadaDe } from "./llegada";
+import { peleaDe } from "./pelea";
 
 const PI = Math.PI;
 const r = (k: (typeof RASTROS)[number]) => RASTROS.indexOf(k);
@@ -193,182 +197,6 @@ class Bestia {
 }
 const CUERPOS_I: Readonly<Record<Cuerpo, number>> = { serpentina: 0, mole: 1, alada: 2, coraza: 3, gusano: 4, seis_patas: 5, raigambre: 6, cresta: 7 };
 
-/** Pata de dos tramos (muslo y caña) que baja de (x, y, z) al suelo, abierta `abre` hacia afuera. */
-function pata(g: Bestia, x: number, y: number, z: number, grueso: number, color: number, abre = 0.3): void {
-  const s = Math.sign(x) || 1;
-  const h = y * 0.55;
-  g.k.caja(grueso, h + 0.04, grueso, color, { x, y: y - h, z, rz: -s * abre });
-  g.k.caja(grueso * 0.85, y - h + 0.02, grueso * 0.85, tono(color, 0.85), { x: x + s * Math.sin(abre) * h, y: 0, z });
-  g.pies.push([x + s * Math.sin(abre) * h, z]);
-}
-
-const CUERPO: Readonly<Record<Cuerpo, (g: Bestia) => void>> = {
-  serpentina(g) {
-    // Larga, de muchas costillas que se marcan bajo la piel, cabeza de quijada ancha.
-    const { k, c } = g;
-    const n = (g.alto ? 9 : 6) + g.grandeza * 2;
-    for (let j = 0; j < n; j++) {
-      const t = j / (n - 1), z = -1.1 + t * 1.9, x = Math.sin(t * PI * 1.6) * 0.28, w = 0.42 - Math.abs(t - 0.6) * 0.25;
-      k.caja(w, w * 0.8, 2.1 / n + 0.06, j & 1 ? c.base : tono(c.base, 1.08), { x, y: 0, z, ry: Math.cos(t * PI * 1.6) * 0.5 });
-      if (g.alto || j % 2 === 0) k.caja(w + 0.04, 0.03, 0.04, tono(c.base, 0.72), { x, y: w * 0.45, z, ry: Math.cos(t * PI * 1.6) * 0.5, soloAlto: j % 2 === 1 }); // costillas
-      g.lomo.push([x, w * 0.8, z]);
-    }
-    k.caja(0.56, 0.22, 0.5, tono(c.base, 0.95), { y: 0.14, z: 0.98 }); // quijada ancha
-    k.caja(0.5, 0.1, 0.46, tono(c.base, 0.75), { y: 0.04, z: 1.0 });
-    g.cabeza = [0, 0.36, 1.0, 0.28];
-    g.boca = [0, 0.12, 1.24];
-    g.cola = [Math.sin(0) * 0.28, 0.1, -1.2];
-    g.ojos(0.18, 0.34, 1.12);
-    g.cicatriz(0.3, 0.6, 0.2);
-  },
-  mole(g) {
-    // Bulto de cuatro patas cortas con el lomo cubierto de losas.
-    const { k, c } = g;
-    k.caja(1.2, 0.8, 1.7, c.base, { y: 0.26 });
-    k.bola(0.62, tono(c.base, 1.05), { y: 0.8, s: [1, 0.55, 1.3], det: g.alto ? 1 : 0 });
-    for (const lx of [-1, 1]) for (const z of [0.55, -0.55]) {
-      k.caja(0.3, 0.32, 0.32, tono(c.base, 0.85), { x: lx * 0.48, y: 0, z });
-      g.pies.push([lx * 0.48, z]);
-    }
-    k.caja(0.5, 0.38, 0.42, tono(c.base, 0.9), { y: 0.3, z: 1.0 });
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) g.lomo.push([(i - 0.5) * 0.5, 1.12 - Math.abs(j - 1) * 0.06, 0.5 - j * 0.5]);
-    g.cabeza = [0, 0.56, 1.1, 0.24];
-    g.boca = [0, 0.36, 1.24];
-    g.cola = [0, 0.4, -0.9];
-    g.ojos(0.16, 0.56, 1.22, 0.04);
-    g.cicatriz(0.7, 0.3, 0.6);
-  },
-  alada(g) {
-    // Alas de cuero sin plumas, patas de garfio, cuello corto; anida en lo alto.
-    const { k, c } = g;
-    k.caja(0.56, 0.5, 1.0, c.base, { y: 0.62 });
-    k.caja(0.3, 0.3, 0.36, tono(c.base, 1.05), { y: 0.96, z: 0.6, rx: -0.3 }); // cuello corto
-    k.caja(0.32, 0.24, 0.42, tono(c.base, 0.95), { y: 1.2, z: 0.82 });
-    for (const lx of [-1, 1]) {
-      const roto = lx === g.herido;
-      // Dos varillas y la membrana (dos losas inclinadas); la del lado herido, rasgada.
-      k.caja(1.2, 0.05, 0.06, tono(c.base, 0.7), { x: lx * 0.84, y: 1.08, z: 0.1, rz: lx * 0.35 });
-      k.caja(1.1, 0.03, roto ? 0.4 : 0.9, tono(c.acento, 0.9), { x: lx * 0.82, y: 1.0, z: roto ? 0.1 : -0.25, rz: lx * 0.35 });
-      if (g.alto) k.caja(0.9, 0.03, 0.5, tono(c.acento, 0.8), { x: lx * 0.6, y: 0.86, z: -0.6, rz: lx * 0.25 });
-      pata(g, lx * 0.2, 0.42, -0.1, 0.1, tono(c.base, 0.8), 0.15);
-      for (let j = 0; j < (g.alto ? 3 : 2); j++) k.cono(0.03, 0.12, 0x1e1814, { x: lx * 0.24 + (j - 1) * 0.04, y: 0, z: 0.0, rx: PI / 2 }); // garfios
-    }
-    k.cono(0.12, 0.7, tono(c.base, 0.85), { y: 0.66, z: -0.5, rx: -PI / 2 - 0.2 });
-    g.lomo.push([0, 1.12, 0.2], [0, 1.1, -0.1], [0, 1.06, -0.4]);
-    g.cabeza = [0, 1.32, 0.86, 0.2];
-    g.boca = [0, 1.22, 1.06];
-    g.cola = [0, 0.5, -1.15];
-    g.ojos(0.13, 1.32, 0.98, 0.04);
-    g.cicatriz(0.8, 0, 0.3);
-  },
-  coraza(g) {
-    // Caparazón de roca, ocho patas, dos pinzas desiguales (la del lado herido, partida).
-    const { k, c } = g;
-    k.bola(0.8, c.base, { y: 0.4, s: [1.05, 0.55, 1.15], det: g.alto ? 1 : 0 });
-    for (let j = 0; j < (g.alto ? 6 : 3); j++) k.caja(0.34, 0.14, 0.3, tono(c.acento, 0.9 + (j % 3) * 0.06), { x: Math.cos(j * 2.4) * 0.4, y: 0.76, z: Math.sin(j * 2.4) * 0.45, ry: j }); // roca del caparazón
-    for (const lx of [-1, 1]) for (let j = 0; j < 4; j++) {
-      const z = 0.45 - j * 0.3;
-      k.caja(0.5, 0.06, 0.07, tono(c.base, 0.75), { x: lx * 0.82, y: 0.32, z, rz: lx * -0.5, ry: lx * (j - 1.5) * 0.25 });
-      if (g.alto || j % 2 === 0) k.caja(0.05, 0.36, 0.05, tono(c.base, 0.65), { x: lx * 1.06, y: 0, z, rz: lx * 0.2 });
-      g.pies.push([lx * 1.06, z]);
-    }
-    // Pinzas desiguales: la derecha (−X) más grande. La del lado herido queda partida (sin la punta).
-    for (const lx of [-1, 1]) {
-      const gr = lx < 0 ? 1.25 : 0.85, partida = lx === g.herido;
-      k.caja(0.12 * gr, 0.12 * gr, 0.5, tono(c.base, 0.9), { x: lx * 0.45, y: 0.32, z: 0.82, ry: lx * -0.3 });
-      k.caja(0.22 * gr, 0.18 * gr, 0.3, tono(c.acento, 0.85), { x: lx * 0.56, y: 0.3, z: 1.1 });
-      if (!partida) {
-        k.caja(0.08 * gr, 0.06 * gr, 0.36 * gr, tono(c.acento, 0.7), { x: lx * 0.6 - 0.05, y: 0.42, z: 1.28 + 0.1 * gr, ry: 0.2 });
-        k.caja(0.08 * gr, 0.06 * gr, 0.3 * gr, tono(c.acento, 0.7), { x: lx * 0.6 + 0.05, y: 0.3, z: 1.26 + 0.08 * gr, ry: -0.2 });
-      } else k.caja(0.2 * gr, 0.04, 0.04, 0xe8d8c8, { x: lx * 0.56, y: 0.48, z: 1.25, ao: false }); // el muñón claro
-    }
-    for (let j = 0; j < 4; j++) g.lomo.push([(j - 1.5) * 0.3, 0.84, (j & 1) * 0.3 - 0.15]);
-    g.cabeza = [0, 0.5, 0.86, 0.3];
-    g.boca = [0, 0.36, 0.96];
-    g.cola = [0, 0.3, -0.9];
-    g.ojos(0.14, 0.62, 0.92, 0.05);
-  },
-  gusano(g) {
-    // Tubo sin patas con la boca redonda de dientes en anillos.
-    const { k, c } = g;
-    const n = (g.alto ? 7 : 5) + g.grandeza;
-    for (let j = 0; j < n; j++) {
-      const t = j / (n - 1), z = -1.1 + t * 1.8, y = 0.3 + Math.sin(t * PI) * 0.25, rr = 0.36 + Math.sin(t * PI) * 0.06;
-      k.cil(rr, rr, 2.0 / n + 0.04, j & 1 ? c.base : tono(c.base, 0.9), { y: y - rr, z, rx: PI / 2 + (t - 0.5) * 0.5, lados: g.alto ? 8 : 6 });
-      g.lomo.push([0, y + rr * 0.9, z]);
-    }
-    // La boca: un aro de dientes que mira hacia adelante.
-    k.cil(0.42, 0.38, 0.14, tono(c.base, 0.7), { y: 0.62, z: 0.78, rx: PI / 2 + 0.4, lados: g.alto ? 10 : 6 });
-    k.cil(0.3, 0.3, 0.02, 0x14100e, { y: 0.64, z: 0.86, rx: PI / 2 + 0.4, lados: g.alto ? 10 : 6, ao: false });
-    const dn = g.alto ? 10 : 6;
-    for (let j = 0; j < dn; j++) {
-      const a = (j / dn) * 2 * PI;
-      k.cono(0.04, 0.14, 0xeee6d2, { x: Math.cos(a) * 0.32, y: 0.66 + Math.sin(a) * 0.3, z: 0.86, rx: PI / 2 + 0.4, lados: 4 });
-    }
-    g.cabeza = [0, 0.7, 0.8, 0.38];
-    g.boca = [0, 0.7, 0.92];
-    g.cola = [0, 0.3, -1.2];
-    // Ciega: sin ojos. La herida, un tajo en el lado.
-    g.cicatriz(0.6, 0.2, 0.36);
-  },
-  seis_patas(g) {
-    // Fiera de seis patas, cuello largo y cabeza estrecha.
-    const { k, c } = g;
-    k.caja(0.62, 0.46, 1.5, c.base, { y: 0.66 });
-    for (const lx of [-1, 1]) for (const z of [0.55, 0, -0.55]) pata(g, lx * 0.3, 0.72, z, 0.12, tono(c.base, 0.82), 0.35);
-    k.caja(0.22, 0.9, 0.24, tono(c.base, 1.05), { y: 0.9, z: 0.78, rx: 0.65 });
-    k.caja(0.18, 0.16, 0.5, tono(c.base, 0.95), { y: 1.56, z: 1.24 });
-    k.cono(0.12, 0.6, tono(c.base, 0.85), { y: 0.86, z: -0.76, rx: -PI / 2 - 0.3 });
-    for (let j = 0; j < 4; j++) g.lomo.push([0, 1.12, 0.6 - j * 0.38]);
-    g.cabeza = [0, 1.66, 1.3, 0.16];
-    g.boca = [0, 1.56, 1.5];
-    g.cola = [0, 0.7, -1.2];
-    g.ojos(0.09, 1.68, 1.36, 0.035);
-    g.cicatriz(0.86, 0.2, 0.31);
-  },
-  raigambre(g) {
-    // Masa de raíces y carne que se arrastra y se planta.
-    const { k, c } = g;
-    k.bola(0.7, c.base, { y: 0.56, s: [1.1, 0.75, 1.1], det: g.alto ? 1 : 0 });
-    k.bola(0.36, tono(c.base, 1.1), { x: 0.3, y: 0.98, z: 0.2, det: 0 });
-    if (g.alto) k.bola(0.3, tono(c.base, 0.9), { x: -0.34, y: 0.9, z: -0.24, det: 0 });
-    const n = g.alto ? 12 : 7;
-    for (let j = 0; j < n; j++) {
-      const a = (j / n) * 2 * PI + 0.3;
-      // Raíces que bajan al suelo y se hunden (se plantan).
-      k.caja(0.09, 0.08, 0.9, 0x5a4630, { x: Math.cos(a) * 0.7, y: 0.18, z: Math.sin(a) * 0.7, ry: -a + PI / 2, rx: 0.35 });
-      if (g.alto && j % 2 === 0) k.caja(0.05, 0.05, 0.5, 0x4a3a26, { x: Math.cos(a) * 1.08, y: 0, z: Math.sin(a) * 1.08, ry: -a + PI / 2 + 0.4 });
-      g.pies.push([Math.cos(a) * 0.9, Math.sin(a) * 0.9]);
-    }
-    for (let j = 0; j < 4; j++) g.lomo.push([Math.cos(j * 1.6) * 0.4, 1.0, Math.sin(j * 1.6) * 0.4]);
-    g.cabeza = [0, 0.8, 0.62, 0.3];
-    g.boca = [0, 0.6, 0.76];
-    g.cola = [0, 0.4, -0.7];
-    g.ojos(0.2, 0.86, 0.66, 0.05);
-    g.cicatriz(0.6, 0, 0.6);
-  },
-  cresta(g) {
-    // Lagarto erguido sobre dos patas, con una cresta de espinas que se abre.
-    const { k, c } = g;
-    k.caja(0.5, 0.9, 0.5, c.base, { y: 0.66, rx: 0.35 });
-    for (const lx of [-1, 1]) {
-      pata(g, lx * 0.24, 0.74, -0.15, 0.16, tono(c.base, 0.85), 0.2);
-      k.caja(0.06, 0.3, 0.06, tono(c.base, 0.8), { x: lx * 0.3, y: 1.02, z: 0.4, rx: -0.9 }); // brazos chicos
-    }
-    k.caja(0.3, 0.3, 0.5, tono(c.base, 0.95), { y: 1.5, z: 0.46 });
-    k.cono(0.16, 1.1, tono(c.base, 0.85), { y: 0.4, z: -0.4, rx: -PI / 2 - 0.35 });
-    // La cresta: espinas en abanico de la cabeza a la espalda.
-    const n = g.alto ? 7 : 4;
-    for (let j = 0; j < n; j++) k.cono(0.05, 0.36 - Math.abs(j - n / 2) * 0.03, tono(c.acento, 1), { y: 1.78 - j * 0.16, z: 0.36 - j * 0.12, rx: -0.5 - j * 0.12 });
-    for (let j = 0; j < 3; j++) g.lomo.push([0, 1.4 - j * 0.3, 0.1 - j * 0.15]);
-    g.cabeza = [0, 1.6, 0.6, 0.18];
-    g.boca = [0, 1.52, 0.74];
-    g.cola = [0, 0.2, -1.4];
-    g.ojos(0.13, 1.66, 0.66, 0.035);
-    g.cicatriz(1.0, 0.1, 0.26);
-  },
-};
-
 const PIEL: Readonly<Record<Piel, (g: Bestia) => void>> = {
   pizarra(g) {
     // Losas como pizarra por el lomo (las puntas de piedra resbalan).
@@ -377,7 +205,7 @@ const PIEL: Readonly<Record<Piel, (g: Bestia) => void>> = {
   muchos_ojos(g) {
     // Ojos por toda la cabeza y el frente: no se la sorprende.
     const [x, y, z, w] = g.cabeza;
-    const n = g.alto ? 10 : 6;
+    const n = g.alto ? 10 : 5;
     for (let j = 0; j < n; j++) {
       const a = j * 2.4;
       g.b.bola(0.032, g.c.brillo, { x: x + Math.cos(a) * w * 0.8, y: y + 0.05 + Math.sin(a) * w * 0.5, z: z + 0.08 + (j % 2) * 0.04, det: 0, ao: false, vari: 0 });
@@ -501,17 +329,258 @@ function porTamano(g: Bestia): void {
   }
 }
 
+// ------------------------------------------------------------------------------------------------ el esqueleto
+
+/*
+ * Peleas y monstruos, parte 2 ("Las ocho Grandes", 2026-12-26). Cada Grande es un esqueleto: sus piezas
+ * (grandes-forma.ts) puestas por su cuerpo (grandes-mueve.ts), cada una con lo que le suma la piel, el arma, el tamaño y
+ * la herida vieja (las mismas funciones PIEL, ARMA y porTamano de siempre, repartidas a la pieza más cercana en la
+ * postura de reposo). En cada cuadro se posa y se escribe en su ranura (piel rígida en la CPU): sigue siendo una llamada
+ * de dibujo opaca y otra de lo que brilla, y los triángulos son los de la ranura (el tope de `GRANDE_TRIS`).
+ */
+
+type Planos = { pos: Float32Array; nor: Float32Array; col: Float32Array };
+/** Una pieza puesta del esqueleto: lo opaco y lo que brilla en su marco (con lo que le suma la piel y el arma). */
+interface Hueso { pieza: string; op: Planos; br: Planos }
+export interface Esqueleto { cuerpo: Cuerpo; alto: boolean; huesos: Hueso[]; trisOp: number; trisBr: number; herido: number }
+
+/** Bocas y lenguas: no se tiñen con la piel. */
+const SIN_TINTE = new Set([0x8a3430, 0x7a3a34, 0x9a3a34, 0x7a3434, 0xb0483e, 0x3a1614, 0xc23a2c]);
+const luma = (c: number) => (((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11) / 255;
+/** La piel tiñe las mismas piezas: los colores del diseño van hacia el de la piel, guardando su luz (hueso, negro y boca, no). */
+function tinte(piel: Piel | undefined): (c: Col) => Col {
+  if (!piel) return (c) => c;
+  const base = PIEL_COLOR[piel].base, lb = Math.max(0.05, luma(base));
+  return (c) => {
+    if (typeof c !== "number" || c === HUESO || SIN_TINTE.has(c)) return c;
+    const l = luma(c);
+    if (l > 0.72 || l < 0.09) return c;
+    return mezcla(c, tono(base, Math.max(0.45, Math.min(1.8, l / lb))), 0.5);
+  };
+}
+class ForjaTinte extends Forja {
+  constructor(d: Detalle, semilla: number, private readonly f: (c: Col) => Col) { super(d, semilla); }
+  override geo(g0: THREE.BufferGeometry, c: Col, op?: Parameters<Forja["geo"]>[2]): this { return super.geo(g0, this.f(c), op); }
+  // En el celular lo fino (cerdas, dientes, garras, varillas) va de tres lados.
+  override cono(r: number, h: number, c: Col, op?: Parameters<Forja["cono"]>[3]): this { return super.cono(r, h, c, this.alto ? op : { ...op, lados: Math.min(3, op?.lados ?? 3) }); }
+  override cil(r1: number, r2: number, h: number, c: Col, op?: Parameters<Forja["cil"]>[4]): this { return super.cil(r1, r2, h, c, this.alto ? op : { ...op, lados: Math.min(4, op?.lados ?? 4) }); }
+}
+
+/** Dónde lleva cada Grande lo que suma la piel y el arma: el lomo, la cabeza, la cola y los pies (por pieza puesta). */
+interface Anclas { lomo: string; lomoDe?: (n: number, alto: boolean) => number[]; cabeza: string; cola: string; colaDe?: (n: number, alto: boolean) => number; pies?: string }
+const reparte = (desde: number, hasta: number, k: number) => Array.from({ length: k }, (_, j) => Math.round(desde + ((hasta - desde) * j) / Math.max(1, k - 1)));
+const ANCLAS: Readonly<Record<Cuerpo, Anclas>> = {
+  serpentina: { lomo: "anillo", lomoDe: (n, A) => reparte(A ? 2 : 1, n - 2, A ? 6 : 4), cabeza: "cabeza", cola: "anillo", colaDe: (_, A) => (A ? 12 : 7) },
+  mole: { lomo: "cuerpo", cabeza: "cabeza", cola: "cola", pies: "cana" },
+  alada: { lomo: "cuerpo", cabeza: "cabeza", cola: "punta", pies: "pata" },
+  coraza: { lomo: "caparazon", cabeza: "cara", cola: "caparazon", pies: "espina" },
+  gusano: { lomo: "anillo", lomoDe: (n, A) => reparte(A ? 3 : 2, n - 2, 4), cabeza: "cuello", cola: "cola" },
+  seis_patas: { lomo: "cuerpo", cabeza: "cabeza", cola: "aguijon", pies: "zarpa" },
+  raigambre: { lomo: "masa", cabeza: "boca", cola: "masa", pies: "punta" },
+  cresta: { lomo: "torso", cabeza: "cabeza", cola: "cola", colaDe: (n) => n - 1, pies: "pie" },
+};
+
+/** Pone los vértices de `a` (marco local) con la matriz `m` en `dst` desde el triángulo `t0`. Devuelve los triángulos. */
+function escribir(a: Planos, m: Float32Array, dst: Planos, t0: number, max: number): number {
+  const n = Math.min(a.pos.length / 9, max - t0);
+  if (n <= 0) return 0;
+  const [m0, m1, m2, m4, m5, m6, m8, m9, m10, tx, ty, tz] = [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10], m[12], m[13], m[14]];
+  // Normales: la inversa traspuesta (cofactores, con el signo del determinante); en espejo se da vuelta el triángulo.
+  const c0 = m5 * m10 - m6 * m9, c1 = m6 * m8 - m4 * m10, c2 = m4 * m9 - m5 * m8;
+  const c4 = m9 * m2 - m10 * m1, c5 = m10 * m0 - m8 * m2, c6 = m8 * m1 - m9 * m0;
+  const c8 = m1 * m6 - m2 * m5, c9 = m2 * m4 - m0 * m6, c10 = m0 * m5 - m1 * m4;
+  const det = m0 * c0 + m1 * c1 + m2 * c2, sg = det < 0 ? -1 : 1;
+  const P = a.pos, Nn = a.nor, C = a.col, dp = dst.pos, dn = dst.nor, dc = dst.col;
+  for (let t = 0; t < n; t++) for (let v = 0; v < 3; v++) {
+    const s = (t * 3 + (sg < 0 && v ? 3 - v : v)) * 3, d = ((t0 + t) * 3 + v) * 3;
+    const x = P[s], y = P[s + 1], z = P[s + 2];
+    dp[d] = m0 * x + m4 * y + m8 * z + tx; dp[d + 1] = m1 * x + m5 * y + m9 * z + ty; dp[d + 2] = m2 * x + m6 * y + m10 * z + tz;
+    const nx = Nn[s], ny = Nn[s + 1], nz = Nn[s + 2];
+    const X = (c0 * nx + c4 * ny + c8 * nz) * sg, Y = (c1 * nx + c5 * ny + c9 * nz) * sg, Z = (c2 * nx + c6 * ny + c10 * nz) * sg;
+    const l = Math.hypot(X, Y, Z) || 1;
+    dn[d] = X / l; dn[d + 1] = Y / l; dn[d + 2] = Z / l;
+    if (dc) { dc[d] = C[s]; dc[d + 1] = C[s + 1]; dc[d + 2] = C[s + 2]; }
+  }
+  return n;
+}
+/**
+ * Lleva una geometría del mundo de reposo al marco de una pieza (la inversa de su matriz). Con `ancla`, lo del lomo:
+ * se pega en ese punto con la orientación de la pieza (su z es el largo del cuerpo), no la que tiene en reposo; así la
+ * aleta sigue al anillo de la serpiente aunque en reposo esté enroscada.
+ */
+function aLocal(g: THREE.BufferGeometry, m: Float32Array, ancla?: readonly [number, number, number]): Planos {
+  const o = planos(g);
+  if (ancla) {
+    const sx = Math.hypot(m[0], m[1], m[2]) || 1, sy = Math.hypot(m[4], m[5], m[6]) || 1, sz = Math.hypot(m[8], m[9], m[10]) || 1;
+    const c = aLocal(geoPunto(ancla), m).pos;
+    const P = o.pos;
+    for (let v = 0; v < P.length; v += 3) { P[v] = c[0] + (P[v] - ancla[0]) / sx; P[v + 1] = c[1] + (P[v + 1] - ancla[1]) / sy; P[v + 2] = c[2] + (P[v + 2] - ancla[2]) / sz; }
+    return o;
+  }
+  const a = [m[0], m[1], m[2]], b = [m[4], m[5], m[6]], c = [m[8], m[9], m[10]];
+  const cr = (u: number[], v: number[]) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const bc = cr(b, c), ca = cr(c, a), ab = cr(a, b), det = a[0] * bc[0] + a[1] * bc[1] + a[2] * bc[2];
+  const P = o.pos, N = o.nor, C = o.col, pos = new Float32Array(P.length), nor = new Float32Array(P.length), col = new Float32Array(P.length);
+  for (let t = 0; t < P.length / 9; t++) for (let v = 0; v < 3; v++) {
+    const s = (t * 3 + (det < 0 && v ? 3 - v : v)) * 3, d = (t * 3 + v) * 3;
+    const x = P[s] - m[12], y = P[s + 1] - m[13], z = P[s + 2] - m[14];
+    pos[d] = (bc[0] * x + bc[1] * y + bc[2] * z) / det; pos[d + 1] = (ca[0] * x + ca[1] * y + ca[2] * z) / det; pos[d + 2] = (ab[0] * x + ab[1] * y + ab[2] * z) / det;
+    const nx = N[s], ny = N[s + 1], nz = N[s + 2];
+    const X = a[0] * nx + a[1] * ny + a[2] * nz, Y = b[0] * nx + b[1] * ny + b[2] * nz, Z = c[0] * nx + c[1] * ny + c[2] * nz, l = Math.hypot(X, Y, Z) || 1;
+    nor[d] = X / l; nor[d + 1] = Y / l; nor[d + 2] = Z / l;
+    col[d] = C[s]; col[d + 1] = C[s + 1]; col[d + 2] = C[s + 2];
+  }
+  return { pos, nor, col };
+}
+/** Un triángulo de un punto (para llevar el ancla al marco de la pieza con la misma cuenta). */
+const geoPunto = (p: readonly [number, number, number]): THREE.BufferGeometry => {
+  const g = new THREE.BufferGeometry(), a = new Float32Array([...p, ...p, ...p]);
+  g.setAttribute("position", new THREE.BufferAttribute(a, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
+  g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(9), 3));
+  return g;
+};
+const juntar = (a: Planos, b: Planos): Planos => {
+  if (!b.pos.length) return a;
+  const j = (x: Float32Array, y: Float32Array) => { const o = new Float32Array(x.length + y.length); o.set(x); o.set(y, x.length); return o; };
+  return { pos: j(a.pos, b.pos), nor: j(a.nor, b.nor), col: j(a.col, b.col) };
+};
+const VACIO: Planos = { pos: new Float32Array(0), nor: new Float32Array(0), col: new Float32Array(0) };
+
+const cacheEsq = new Map<string, Esqueleto>();
+const posturaTmp = nuevaPostura();
+/** El esqueleto de una Grande: cuerpo × piel × arma × tamaño × herida, por detalle. Una vez (caché). */
+export function esqueleto(f: FormaGrande, d: Detalle): Esqueleto {
+  const key = claveGrande(f, d);
+  const c = cacheEsq.get(key);
+  if (c) return c;
+  const alto = d === "alto";
+  const herido = f.herida?.lado === "izquierda" ? 1 : f.herida?.lado === "derecha" ? -1 : 0;
+  const forma = FORMAS[f.cuerpo], ti = tinte(f.piel), brillo = f.piel ? PIEL_COLOR[f.piel].brillo : forma.brillo;
+  // Las piezas, una vez cada una.
+  const piezas = new Map<string, { op: Planos; br: Planos }>();
+  let sem = 9000;
+  for (const [n, p] of Object.entries(forma.piezas)) {
+    const k = new ForjaTinte(d, sem++, ti), b = new ForjaTinte(d, 9001, (c) => (typeof c === "number" && luma(c) > 0.3 ? brillo : c));
+    p(k, b, { herido });
+    piezas.set(n, { op: planos(k.hacer()), br: planos(b.hacer()) });
+  }
+  // La postura de reposo, y dónde queda cada pieza puesta.
+  const pr = posar(f.cuerpo, { ...NEUTRO, herido }, alto, posturaTmp);
+  const n = pr.n, mats = pr.m.slice(0, n).map((m) => m.slice()), nombres = pr.pieza.slice(0, n);
+  const caja = nombres.map((nm, i) => {
+    const pz = piezas.get(nm);
+    if (!pz) throw new Error(`Grande ${f.cuerpo}: falta la pieza ${nm}`);
+    const tmp: Planos = { pos: new Float32Array(pz.op.pos.length), nor: new Float32Array(pz.op.pos.length), col: new Float32Array(0) };
+    escribir(pz.op, mats[i], { ...tmp, col: null as unknown as Float32Array }, 0, Infinity);
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let v = 0; v < tmp.pos.length; v += 3) {
+      const x = tmp.pos[v], y = tmp.pos[v + 1], z = tmp.pos[v + 2];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    return { x0, y0, z0, x1, y1, z1, pos: tmp.pos };
+  });
+  const occ = (nm: string) => nombres.map((x, i) => (x === nm ? i : -1)).filter((i) => i >= 0);
+  // Las anclas en el mundo de reposo (lomo, cabeza, boca, cola, pies) y a qué pieza puesta van.
+  const A = ANCLAS[f.cuerpo];
+  const anclas: { p: [number, number, number]; i: number; lomo?: boolean }[] = [];
+  const lomo: [number, number, number][] = [];
+  const lo = occ(A.lomo), elegidos = A.lomoDe ? A.lomoDe(lo.length, alto).map((j) => lo[Math.min(lo.length - 1, j)]) : [lo[0]];
+  if (elegidos.length === 1) {
+    const i = elegidos[0], b = caja[i], cx = (b.x0 + b.x1) / 2, K = alto ? 6 : 4;
+    for (let j = 0; j < K; j++) {
+      const z = b.z0 + (b.z1 - b.z0) * (0.18 + (0.64 * j) / (K - 1));
+      let y = b.y0;
+      for (let v = 0; v < b.pos.length; v += 3) if (Math.abs(b.pos[v + 2] - z) < 0.14 && Math.abs(b.pos[v] - cx) < 0.3 && b.pos[v + 1] > y) y = b.pos[v + 1];
+      lomo.push([cx, y, z]);
+      anclas.push({ p: [cx, y, z], i, lomo: true });
+    }
+  } else for (const i of elegidos) {
+    const b = caja[i], p: [number, number, number] = [(b.x0 + b.x1) / 2, b.y1, (b.z0 + b.z1) / 2];
+    lomo.push(p);
+    anclas.push({ p, i, lomo: true });
+  }
+  const ic = occ(A.cabeza)[0], bc = caja[ic];
+  const cabeza: [number, number, number, number] = [(bc.x0 + bc.x1) / 2, (bc.y0 + bc.y1) / 2, (bc.z0 + bc.z1) / 2, (bc.x1 - bc.x0) / 2];
+  const boca: [number, number, number] = [cabeza[0], bc.y0 + (bc.y1 - bc.y0) * 0.3, bc.z1 - 0.04];
+  anclas.push({ p: [cabeza[0], cabeza[1], cabeza[2]], i: ic }, { p: boca, i: ic });
+  const co = occ(A.cola), icl = A.colaDe ? co[Math.min(co.length - 1, A.colaDe(co.length, alto))] : co[co.length - 1], bl = caja[icl];
+  const cola: [number, number, number] = [(bl.x0 + bl.x1) / 2, (bl.y0 + bl.y1) / 2, bl.z0];
+  anclas.push({ p: cola, i: icl });
+  const pies: [number, number][] = [];
+  if (A.pies) for (const i of occ(A.pies).slice(0, 8)) {
+    const b = caja[i], x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+    pies.push([x, z]);
+    anclas.push({ p: [x, 0, z], i });
+  }
+  // Lo que suma la piel, el arma, el tamaño y la herida: lo de siempre, cada cosa a la pieza puesta más cercana.
+  // Por pieza y ancla del lomo (cada una con su orientación propia) o -1 (lo demás, con la inversa exacta).
+  const extras = new Map<string, { i: number; ancla?: [number, number, number]; k: Forja; b: Forja }>();
+  const forjaDe = (an: (typeof anclas)[number]) => {
+    const key = `${an.i}|${an.lomo ? anclas.indexOf(an) : -1}`;
+    let e = extras.get(key);
+    if (!e) extras.set(key, (e = { i: an.i, ancla: an.lomo ? an.p : undefined, k: new Forja(d, 7300 + extras.size), b: new Forja(d, 7400 + extras.size) }));
+    return e;
+  };
+  const despacha = (cual: "k" | "b") => new Proxy({ alto } as Record<string, unknown>, {
+    get(t, m: string) {
+      if (m === "alto") return alto;
+      if (m === "tris") return 0;
+      return (...a: unknown[]) => {
+        const o = a[a.length - 1];
+        const op = o && typeof o === "object" && !Array.isArray(o) ? (o as { x?: number; y?: number; z?: number }) : {};
+        const x = op.x ?? 0, y = op.y ?? 0, z = op.z ?? 0;
+        let mejor = anclas[0], dm = Infinity;
+        for (const an of anclas) { const dd = (an.p[0] - x) ** 2 + (an.p[1] - y) ** 2 + (an.p[2] - z) ** 2; if (dd < dm) { dm = dd; mejor = an; } }
+        (forjaDe(mejor)[cual] as unknown as Record<string, (...b: unknown[]) => unknown>)[m](...a);
+        return t;
+      };
+    },
+  });
+  const g = new Bestia(f, d) as unknown as Bestia & { k: Forja; b: Forja; lomo: typeof lomo; cabeza: typeof cabeza; boca: typeof boca; cola: typeof cola; pies: typeof pies };
+  Object.assign(g, { k: despacha("k"), b: despacha("b"), lomo, cabeza, boca, cola, pies });
+  if (f.piel) PIEL[f.piel](g);
+  if (f.arma) ARMA[f.arma](g);
+  porTamano(g);
+  if (lomo.length) { const b = caja[elegidos[Math.floor(elegidos.length / 2)]]; g.cicatriz((b.y0 + b.y1) / 2 + 0.1, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2); }
+  const huesos: Hueso[] = nombres.map((nm, i) => {
+    const pz = piezas.get(nm)!;
+    let op = pz.op, br = pz.br;
+    for (const e of extras.values()) if (e.i === i) { op = juntar(op, aLocal(e.k.hacer(), mats[i], e.ancla)); br = juntar(br, aLocal(e.b.hacer(), mats[i], e.ancla)); }
+    return { pieza: nm, op, br };
+  });
+  void VACIO;
+  const out: Esqueleto = { cuerpo: f.cuerpo, alto, huesos, herido, trisOp: huesos.reduce((s, h) => s + h.op.pos.length / 9, 0), trisBr: huesos.reduce((s, h) => s + h.br.pos.length / 9, 0) };
+  if (cacheEsq.size > 64) cacheEsq.clear();
+  cacheEsq.set(key, out);
+  return out;
+}
+
+/** Posa un esqueleto con sus canales en dos destinos (lo opaco y lo que brilla). Devuelve los triángulos de cada uno. */
+export function posarEsqueleto(e: Esqueleto, c: Canales, op: Planos, br: Planos, conColor = true): [number, number] {
+  const p = posar(e.cuerpo, c, e.alto, posturaTmp);
+  if (p.n !== e.huesos.length) throw new Error(`Grande ${e.cuerpo}: la postura cambió de piezas`);
+  let to = 0, tb = 0;
+  const maxO = op.pos.length / 9, maxB = br.pos.length / 9;
+  const sinCol = (d: Planos) => (conColor ? d : { pos: d.pos, nor: d.nor, col: null as unknown as Float32Array });
+  for (let i = 0; i < p.n; i++) {
+    to += escribir(e.huesos[i].op, p.m[i], sinCol(op), to, maxO);
+    tb += escribir(e.huesos[i].br, p.m[i], sinCol(br), tb, maxB);
+  }
+  return [to, tb];
+}
+
 /** Una Grande armada: las dos geometrías en arreglos planos (posición, normal y color) y sus triángulos. */
 export interface GrandeArmada {
-  opaca: { pos: Float32Array; nor: Float32Array; col: Float32Array };
-  brillo: { pos: Float32Array; nor: Float32Array; col: Float32Array };
+  opaca: Planos;
+  brillo: Planos;
   tris: number;
 }
 const cacheGrandes = new Map<string, GrandeArmada>();
 /** Clave de la caché: lo que cambia la forma (no el tamaño de la escala ni el nombre). */
 export const claveGrande = (f: FormaGrande, d: Detalle): string => `${d}|${f.cuerpo}|${f.piel ?? "-"}|${f.arma ?? "-"}|${f.tamano}|${f.herida?.lado ?? "-"}`;
 
-const planos = (g: THREE.BufferGeometry) => {
+const planos = (g: THREE.BufferGeometry): Planos => {
   const o = {
     pos: (g.getAttribute("position").array as Float32Array).slice(),
     nor: (g.getAttribute("normal").array as Float32Array).slice(),
@@ -522,20 +591,19 @@ const planos = (g: THREE.BufferGeometry) => {
 };
 
 /**
- * Arma una Grande: cuerpo × piel × arma × tamaño, con la herida vieja a la vista. Una vez por forma y detalle (caché).
- * Mide como "grande" (2 × 2 casillas); `escalaGrande` da la escala de su tamaño.
+ * Arma una Grande quieta (su postura de reposo): cuerpo × piel × arma × tamaño, con la herida vieja a la vista. Una vez
+ * por forma y detalle (caché). Mide como "grande" (2 × 2 casillas); `escalaGrande` da la escala de su tamaño. La
+ * galería y las pruebas la usan; en la partida la Grande se mueve (`esqueleto` + `posarEsqueleto`).
  */
 export function armarGrande(f: FormaGrande, d: Detalle): GrandeArmada {
   const key = claveGrande(f, d);
   const c = cacheGrandes.get(key);
   if (c) return c;
-  const g = new Bestia(f, d);
-  CUERPO[f.cuerpo](g);
-  if (f.piel) PIEL[f.piel](g);
-  if (f.arma) ARMA[f.arma](g);
-  porTamano(g);
-  const tris = g.k.tris + g.b.tris;
-  const out: GrandeArmada = { opaca: planos(g.k.hacer()), brillo: planos(g.b.hacer()), tris };
+  const e = esqueleto(f, d);
+  const nuevo = (t: number): Planos => ({ pos: new Float32Array(t * 9), nor: new Float32Array(t * 9), col: new Float32Array(t * 9) });
+  const op = nuevo(e.trisOp), br = nuevo(e.trisBr);
+  posarEsqueleto(e, { ...NEUTRO, herido: e.herido }, op, br);
+  const out: GrandeArmada = { opaca: op, brillo: br, tris: e.trisOp + e.trisBr };
   if (cacheGrandes.size > 64) cacheGrandes.clear();
   cacheGrandes.set(key, out);
   return out;
@@ -546,9 +614,9 @@ export const escalaGrande = (t: Tamano): number => TAMANO_LADO[t] / 2;
 // ------------------------------------------------------------------------------------------------ ranuras de las Grandes
 
 /**
- * Ranuras: geometrías reservadas (del tope de triángulos del detalle) que se rellenan con la Grande que toca. En la
- * partida hay como mucho una Grande en el mapa (`GRANDES_LOCAL_MAX`): 2 ranuras (una más para el cambio). La galería
- * pide más con `ranurasGrandes(n)` antes de armar los modelos.
+ * Ranuras: geometrías reservadas (del tope de triángulos del detalle) donde se escribe, cada cuadro, la Grande posada.
+ * En la partida hay como mucho una Grande en el mapa (`GRANDES_LOCAL_MAX`): 2 ranuras (una más para el cambio). La
+ * galería pide más con `ranurasGrandes(n)` antes de armar los modelos.
  */
 let RANURAS = 2;
 export function ranurasGrandes(n: number): void {
@@ -567,43 +635,157 @@ function geoReservada(tris: number): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   for (const n of ["position", "normal", "color"]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(tris * 9), 3).setUsage(THREE.DynamicDrawUsage));
   g.setDrawRange(0, 0);
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3);
+  // Alzada, con las alas abiertas o la cresta desplegada, cabe en esta esfera (medida "grande").
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 4);
   return g;
 }
-function rellenar(g: THREE.BufferGeometry, a: { pos: Float32Array; nor: Float32Array; col: Float32Array }): void {
-  const max = (g.getAttribute("position").array as Float32Array).length;
-  const n = Math.min(max, a.pos.length);
-  for (const [k, v] of [["position", a.pos], ["normal", a.nor], ["color", a.col]] as const) {
-    const at = g.getAttribute(k) as THREE.BufferAttribute;
-    (at.array as Float32Array).set(v.subarray(0, n));
-    at.needsUpdate = true;
-  }
-  g.setDrawRange(0, n / 3);
-}
+const planosDe = (g: THREE.BufferGeometry): Planos => ({
+  pos: g.getAttribute("position").array as Float32Array,
+  nor: g.getAttribute("normal").array as Float32Array,
+  col: g.getAttribute("color").array as Float32Array,
+});
 
-/** La ranura de una Grande (la que ya la tiene, o la menos usada hace más tiempo). */
-function ranuraDe(f: FormaGrande, d: Detalle, ahora: number): number {
+/** La ranura de una Grande (la que ya la tiene, o la menos usada hace más tiempo), posada con estos canales. */
+function ranuraDe(id: number, f: FormaGrande, d: Detalle, ahora: number, c: Canales): number {
   const ranuras = ranurasDe[d] ?? [];
-  const key = claveGrande(f, d);
-  let libre = 0;
+  const key = `${id}|${claveGrande(f, d)}`;
+  let k = -1, libre = 0;
   for (let i = 0; i < ranuras.length; i++) {
-    if (ranuras[i].clave === key) { ranuras[i].usada = ahora; return i; }
+    if (ranuras[i].clave === key) { k = i; break; }
     if (ranuras[i].usada < ranuras[libre].usada) libre = i;
   }
-  const rn = ranuras[libre];
+  const nueva = k < 0;
+  if (nueva) k = libre;
+  const rn = ranuras[k];
   if (!rn) return -1;
-  const a = armarGrande(f, d);
-  rellenar(rn.opaca, a.opaca);
-  rellenar(rn.brillo, a.brillo);
+  if (rn.usada === ahora && !nueva) return k; // ya posada en este cuadro
+  const e = esqueleto(f, d);
+  const [to, tb] = posarEsqueleto(e, c, planosDe(rn.opaca), planosDe(rn.brillo), nueva);
+  for (const [g, t] of [[rn.opaca, to], [rn.brillo, tb]] as const) {
+    (g.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+    (g.getAttribute("normal") as THREE.BufferAttribute).needsUpdate = true;
+    if (nueva) (g.getAttribute("color") as THREE.BufferAttribute).needsUpdate = true;
+    g.setDrawRange(0, t * 3);
+  }
   rn.clave = key;
   rn.usada = ahora;
-  return libre;
+  return k;
+}
+
+// ------------------------------------------------------------------------------------------------ lo que hace cada una
+
+/** Lo que la vista recuerda de cada Grande entre cuadros (solo vista: dónde va, su paso y hacia dónde mira). */
+interface Andar { x: number; z: number; y: number; dx: number; dz: number; hx: number; hz: number; t0: number; ms: number; paso: number; anda: number; yaw: number; mira: number; ult: number }
+const andares = new Map<number, Andar>();
+const canal: Canales = { ...NEUTRO };
+const angulo = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Largo del paso (casillas por vuelta de `paso`), por cuerpo: lo que recorre mueve las patas, no el reloj. */
+const ZANCADA: Readonly<Record<Cuerpo, number>> = { serpentina: 1.2, mole: 0.9, alada: 0.8, coraza: 0.7, gusano: 1.2, seis_patas: 0.8, raigambre: 1.0, cresta: 0.75 };
+
+/**
+ * Los canales de una Grande en la pelea, por lo que el guion le hace hacer (la misma acción que a los demás, traducida
+ * a su cuerpo): embiste = su ataque (arma, toca y vuelve), recibe = dolor, de rodillas = dolor y se encoge, cae o sale
+ * despedida = se desploma de lado, huye = anda, el que ganó = ruge. Puro: lo prueba grandes.test.ts.
+ */
+export function canalesPelea(acc: string | undefined, k: number, t: number, sem: number, c: Canales): Canales {
+  Object.assign(c, NEUTRO, { t, herido: c.herido });
+  c.alza = 0.2 + 0.05 * Math.sin(t * 1.3);
+  c.boca = 0.14 + 0.08 * Math.sin(t * 2.1);
+  c.mira = Math.sin(t * 0.7) * 0.25;
+  c.lado = sem & 1 ? -1 : 1;
+  switch (acc) {
+    case "embiste":
+      c.ataca = lim(k);
+      c.alza = clave([[0, 0.2], [0.4, 0.55], [0.6, 0.25], [1, 0.2]], k);
+      c.boca = clave([[0, 0.15], [0.45, 0.95], [0.62, 0.95], [0.8, 0.1], [1, 0.14]], k);
+      break;
+    case "amago":
+      c.ataca = lim(k) * 0.48;
+      c.boca = 0.15 + 0.6 * Math.sin(lim(k) * Math.PI);
+      break;
+    case "bloquea": case "esquiva":
+      c.alza = 0.2 + 0.3 * Math.sin(lim(k) * Math.PI);
+      c.mira = (acc === "esquiva" ? 0.5 : -0.3) * Math.sin(lim(k) * Math.PI);
+      break;
+    case "recibe":
+      c.dolor = clave([[0, 0], [0.12, 1], [0.6, 0.4], [1, 0]], k);
+      c.boca = 0.2 + c.dolor * 0.6;
+      break;
+    case "rodilla":
+      c.dolor = clave([[0, 0], [0.15, 1], [0.7, 0.5], [1, 0.35]], k);
+      c.cae = clave([[0, 0], [0.3, 0.1], [1, 0.3]], k);
+      c.alza = 0;
+      c.boca = 0.2 + c.dolor * 0.6;
+      break;
+    case "cae": case "vuela":
+      c.dolor = clave([[0, 0], [0.12, 1], [0.6, 0.4], [1, 0]], k);
+      c.cae = clave([[0, 0], [0.2, 0.08], [0.85, 1]], k);
+      c.alza = clave([[0, 0.2], [0.2, 0.5], [0.8, 0]], k);
+      c.boca = clave([[0, 0.1], [0.3, 0.9], [1, 0.35]], k);
+      c.ruge = clave([[0, 0], [0.25, 0.5], [0.6, 0]], k);
+      c.mira = 0;
+      break;
+    case "huye":
+      c.anda = 1;
+      c.paso = k * 1.4;
+      c.alza = 0;
+      break;
+    case "grito": {
+      const r = clave([[0, 0], [0.35, 1], [1.8, 1], [2.3, 0], [3.4, 0]], k % 3.4);
+      c.ruge = r; c.alza = Math.max(c.alza, r); c.boca = 0.1 + r * (0.85 + 0.1 * Math.sin(t * 23));
+      break;
+    }
+  }
+  return c;
+}
+
+/** La demo de una Grande sola (`?demo=grande&cual=n`): anda en círculo, se para y mira, ruge, ataca dos veces, recibe,
+ *  cae, queda tendida y se levanta. Ciclo de 24,5 s. Devuelve también dónde está (corrimiento x, z) y su rumbo. */
+export const DEMO_CICLO = 24.5;
+export function canalesDemo(T: number, c: Canales): { ox: number; oz: number; yaw: number } {
+  const q = T % DEMO_CICLO;
+  Object.assign(c, NEUTRO, { t: T, herido: c.herido });
+  let ox = 0, oz = 0, yaw = 0;
+  if (q < 6) {
+    // Anda una vuelta de radio 1,8 (hacia atrás de la cámara) y vuelve al centro.
+    const a = (q / 6) * 2 * Math.PI;
+    ox = Math.sin(a) * 1.8; oz = -1.8 + Math.cos(a) * 1.8;
+    yaw = Math.atan2(Math.cos(a), -Math.sin(a));
+    c.anda = 1; c.paso = (q * 1.9) / 0.9;
+  } else {
+    const s = q - 6;
+    // Se vuelve hacia la cámara (+Z) en 0,6 s.
+    yaw = Math.PI / 2 * (1 - lim(s / 0.6));
+    c.anda = 1 - lim(s / 0.6);
+    if (s < 2.5) { c.mira = Math.sin(s * 2.4) * 0.8; c.boca = 0.12; }
+    else if (s < 5.9) { const r = clave([[0, 0], [0.4, 1], [2.3, 1], [3.0, 0]], s - 2.5); c.ruge = r; c.alza = r; c.boca = 0.08 + r * (0.85 + 0.12 * Math.sin(T * 23)); }
+    else if (s < 11.1) { const k = ((s - 5.9) % 2.6) / 2.6; canalesPelea("embiste", lim(k / 0.85), T, s < 8.5 ? 0 : 1, c); }
+    else if (s < 12.6) canalesPelea("recibe", (s - 11.1) / 1.5, T, 0, c);
+    else if (s < 17.2) canalesPelea("cae", Math.min(1, (s - 12.6) / 1.3), T, 0, c);
+    else { const k = (s - 17.2) / 1.3; c.cae = 1 - clave([[0, 0], [1, 1]], k); c.alza = 0.3 * Math.sin(lim(k) * Math.PI); c.boca = 0.2; }
+  }
+  return { ox, oz, yaw };
+}
+
+interface DemoGrande { x: number; y: number; z: number; cual: number; pelea?: boolean; piel?: Piel; arma?: Arma; t0?: number }
+const demoGrande = (): DemoGrande | null => (globalThis as { __grandeDemo?: DemoGrande }).__grandeDemo ?? null;
+/** Id de las Grandes de la demo (lejos de las de la partida). */
+export const DEMO_GRANDE = 900000;
+
+/** ¿Hay cuerpo para la Grande `id` (la vista la conoce, o es la de la demo)? Lo pregunta defensa.ts para esconder el bulto. */
+export function grandeConCuerpo(f: FotoModelos, id: number): boolean {
+  if (id >= DEMO_GRANDE && demoGrande()) return true;
+  return !!f.snap.criaturas?.grandes.some((g) => g.id === id);
+}
+/** ¿Hay una Grande en el mapa local de esta foto? (la bestia acampada se dibuja ahí con su cuerpo, no con el bulto).
+ *  Lee la foto (main.ts le pega siempre la última vista de criaturas), no lo que recuerda este módulo. */
+export function grandeEnMapa(f: FotoModelos): boolean {
+  return !!f.snap.criaturas?.grandes.some((g) => g.local && g.vida !== "muerta");
 }
 
 // ------------------------------------------------------------------------------------------------ el modelo
 
 const N_PIEZAS = Object.keys(I).length;
-const mc = new Marco();
 
 /** La última vista de criaturas (llega solo cuando cambia) y el nivel de la foto que la trajo. */
 let ultima: CriaturasVista | null = null;
@@ -619,20 +801,62 @@ function partes(d: Detalle): ParteModelo[] {
   return out;
 }
 
-function grandes(f: FormaGrande & { local: NonNullable<GrandeVista["local"]> }, fm: FotoModelos, emitir: Emitir, id: number): void {
-  const L = f.local;
-  if (L.z < fm.corte || L.z > fm.hasta) return;
-  const k = ranuraDe(f, fm.detalle, fm.ahora);
+/** Dibuja una Grande posada en (X, Y, Z) del mundo (el centro de su lado), con su rumbo y su escala. */
+function dibujar(id: number, f: FormaGrande, fm: FotoModelos, emitir: Emitir, X: number, Y: number, Z: number, yaw: number, c: Canales): void {
+  const k = ranuraDe(id, f, fm.detalle, fm.ahora, c);
   if (k < 0) return;
-  const lado = TAMANO_LADO[f.tamano];
   const s = escalaGrande(f.tamano);
-  // Respira despacio (más despacio la vieja y la dormidora).
-  const lento = f.piel === "vieja" || f.piel === "dormidora" ? 0.5 : 1;
-  const resp = 1 + Math.sin((fm.ahora / 1000) * 1.3 * lento + id) * 0.012;
-  mc.fijar(L.x + lado / 2, -L.z, L.y + lado / 2, L.yaw, 0, s);
-  emitir(N_PIEZAS + k, mc.X, mc.Y, mc.Z, L.yaw, [s, s * resp, s], undefined, -1000 - id);
-  emitir(N_PIEZAS + (ranurasDe[fm.detalle]?.length ?? 0) + k, mc.X, mc.Y, mc.Z, L.yaw, [s, s * resp, s]);
+  emitir(N_PIEZAS + k, X, Y, Z, yaw, s, undefined, -1000 - id);
+  emitir(N_PIEZAS + (ranurasDe[fm.detalle]?.length ?? 0) + k, X, Y, Z, yaw, s);
 }
+
+/** La Grande en el mapa local: interpola el paso entre casillas, mueve las patas según lo recorrido y mira al más cercano. */
+function enMapa(gv: GrandeVista, L: NonNullable<GrandeVista["local"]>, fm: FotoModelos, emitir: Emitir): void {
+  if (L.z < fm.corte || L.z > fm.hasta) return;
+  const lado = TAMANO_LADO[gv.tamano], t = fm.ahora / 1000;
+  const hx = L.x + lado / 2, hz = L.y + lado / 2;
+  let a = andares.get(gv.id);
+  if (!a || fm.ahora - a.ult > 3000) a = { x: hx, z: hz, y: -L.z, dx: hx, dz: hz, hx, hz, t0: fm.ahora, ms: 1, paso: 0, anda: 0, yaw: L.yaw, mira: 0, ult: fm.ahora };
+  if (a.hx !== hx || a.hz !== hz) { a.dx = a.x; a.dz = a.z; a.hx = hx; a.hz = hz; a.t0 = fm.ahora; a.ms = Math.min(900, Math.max(250, Math.hypot(hx - a.x, hz - a.z) * 420)); }
+  const q = lim((fm.ahora - a.t0) / a.ms), nx = a.dx + (a.hx - a.dx) * q, nz = a.dz + (a.hz - a.dz) * q;
+  const dt = Math.max(1, fm.ahora - a.ult) / 1000, dist = Math.hypot(nx - a.x, nz - a.z);
+  if (dist > 0.002) a.yaw += angulo(Math.atan2(nx - a.x, nz - a.z) - a.yaw) * Math.min(1, dt * 6);
+  else a.yaw += angulo(L.yaw - a.yaw) * Math.min(1, dt * 2);
+  a.paso += dist / ZANCADA[gv.cuerpo];
+  a.anda += ((dist / dt > 0.3 ? 1 : 0) - a.anda) * Math.min(1, dt * 5);
+  a.x = nx; a.z = nz; a.y = -L.z; a.ult = fm.ahora;
+  // Mira al colono más cercano (a menos de 8 casillas), si no, alrededor.
+  let mira = Math.sin(t * 0.6 + gv.id) * 0.35, dmin = 64;
+  for (const c of fm.colonos) {
+    if (c.z !== L.z) continue;
+    const ddx = c.x + 0.5 - a.x, ddz = c.y + 0.5 - a.z, dd = ddx * ddx + ddz * ddz;
+    if (dd < dmin) { dmin = dd; mira = Math.max(-0.9, Math.min(0.9, angulo(Math.atan2(ddx, ddz) - a.yaw))); }
+  }
+  a.mira += (mira - a.mira) * Math.min(1, dt * 3);
+  andares.set(gv.id, a);
+  const lento = gv.piel === "vieja" || gv.piel === "dormidora" ? 0.5 : 1;
+  Object.assign(canal, NEUTRO, { t: t * lento + gv.id, paso: a.paso, anda: a.anda, mira: a.mira, boca: 0.1 + 0.05 * Math.sin(t * 1.7), herido: gv.herida?.lado === "izquierda" ? 1 : gv.herida?.lado === "derecha" ? -1 : 0 });
+  // Peleas, parte 3: al llegar sale de la tierra y ruge (src/tres/llegada.ts).
+  const ll = llegadaDe(fm).grande;
+  let y = a.y;
+  if (ll && ll.id === gv.id) {
+    y -= (1 - ll.sube) * ALTO_SALE * escalaGrande(gv.tamano);
+    if (ll.ruge > 0) conRugido(canal, ll.ruge, t);
+  }
+  dibujar(gv.id, formaDe(gv), fm, emitir, a.x, y, a.z, a.yaw, canal);
+}
+/** Cuánto se hunde una Grande "grande" antes de salir (lo que mide de alto, más o menos). */
+const ALTO_SALE = 1.6;
+/** El rugido de la llegada sobre lo que estaba haciendo: se alza, abre la boca y deja de andar. */
+function conRugido(c: Canales, r: number, t: number): void {
+  c.ruge = Math.max(c.ruge, r);
+  c.alza = Math.max(c.alza, r);
+  c.boca = Math.max(c.boca, 0.1 + r * (0.85 + 0.1 * Math.sin(t * 23)));
+  c.anda *= 1 - r;
+  c.mira *= 1 - r;
+}
+const formaDe = (gv: GrandeVista): FormaGrande => ({ cuerpo: gv.cuerpo, piel: gv.piel, arma: gv.arma, tamano: gv.tamano, herida: gv.herida ?? null });
+const heridoDe = (gv: GrandeVista) => (gv.herida?.lado === "izquierda" ? 1 : gv.herida?.lado === "derecha" ? -1 : 0);
 
 export const criaturas: Modelo3D = {
   clave: "criaturas",
@@ -641,8 +865,39 @@ export const criaturas: Modelo3D = {
     const cv = f.snap.criaturas;
     if (cv && cv !== ultima) { ultima = cv; zUltima = f.snap.z; }
     const v = ultima;
-    if (!v) return;
     const t = f.ahora / 1000;
+    // Peleas, parte 2: la Grande que pelea se dibuja donde pelea, con lo que el guion le hace hacer.
+    const pf = peleaDe(f);
+    const dm = demoGrande();
+    let enPelea = -1;
+    if (pf.grande) {
+      const gid = pf.grande.id;
+      const gv = gid >= DEMO_GRANDE && dm ? grandeDeDemo(dm) : v?.grandes.find((g) => g.id === gid);
+      const ac = pf.actores.get(pf.grande.clave);
+      if (gv && ac) {
+        enPelea = gid;
+        canal.herido = heridoDe(gv);
+        canalesPelea(ac.acc, ac.k ?? 0, t, ac.sem ?? 0, canal);
+        dibujar(gid, formaDe(gv), f, emitir, pf.grande.X + ac.ox, pf.grande.Y, pf.grande.Z + ac.oz, ac.yaw, canal);
+      }
+    }
+    // La demo de una Grande sola.
+    if (dm && !dm.pelea) {
+      dm.t0 ??= f.ahora;
+      const gv = grandeDeDemo(dm);
+      canal.herido = heridoDe(gv);
+      const p = canalesDemo((f.ahora - dm.t0) / 1000, canal);
+      dibujar(gv.id, formaDe(gv), f, emitir, dm.x + 0.5 + p.ox, -dm.z, dm.y + 0.5 + p.oz, p.yaw, canal);
+    }
+    // Peleas, parte 3: la Grande de la demo de la llegada (`?demo=llegada&cual=n`).
+    const gd = llegadaDe(f).grandeDemo;
+    if (gd) {
+      const gv = grandeDeDemo({ x: 0, y: 0, z: 0, cual: gd.cual, piel: gd.piel, arma: gd.arma });
+      Object.assign(canal, NEUTRO, { t: gd.t + gd.cual, herido: heridoDe(gv), boca: 0.1 + 0.05 * Math.sin(gd.t * 1.7), mira: Math.sin(gd.t * 0.6) * 0.3 });
+      if (gd.ruge > 0) conRugido(canal, gd.ruge, gd.t);
+      if (gd.sube > 0.001) dibujar(gv.id, formaDe(gv), f, emitir, gd.X, gd.Y - (1 - gd.sube) * ALTO_SALE * escalaGrande(gv.tamano), gd.Z, gd.yaw, canal);
+    }
+    if (!v) return;
     if (zUltima >= f.corte && zUltima <= f.hasta) {
       const Y = -zUltima;
       cadaUno(v.rastros, RASTRO_STRIDE, (o) => {
@@ -676,8 +931,8 @@ export const criaturas: Modelo3D = {
       });
     }
     for (const gv of v.grandes) {
-      if (!gv.local || gv.vida === "muerta") continue;
-      grandes({ cuerpo: gv.cuerpo, piel: gv.piel, arma: gv.arma, tamano: gv.tamano, herida: gv.herida ?? null, local: gv.local }, f, emitir, gv.id);
+      if (!gv.local || gv.vida === "muerta" || gv.id === enPelea) continue;
+      enMapa(gv, gv.local, f, emitir);
     }
   },
   luces(f, luz) {
@@ -691,6 +946,11 @@ export const criaturas: Modelo3D = {
   },
 };
 
+/** La Grande de la demo (`?demo=grande&cual=n`): una de las ocho, de tamaño "grande", con la piel y el arma que pida. */
+function grandeDeDemo(dm: DemoGrande): GrandeVista {
+  const cuerpo = CUERPOS[((dm.cual % 8) + 8) % 8];
+  return { id: DEMO_GRANDE + (dm.cual & 7), nombre: "", glosa: "", epiteto: "", otros: [], cuerpo, tamano: "grande", texto: "", escalon: "llegada", vida: "ronda", sabe: "vista", dicen: false, apetito: null, aleja: null, leyenda: [], piel: dm.piel, arma: dm.arma };
+}
 /** Para la galería y las pruebas: colores de piel (la tarjeta los usa para el dibujo de la silueta). */
 export const colorDePiel = (p?: Piel): number => (p ? PIEL_COLOR[p].base : SIN_PIEL.base);
 void mezcla;

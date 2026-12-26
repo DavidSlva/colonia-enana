@@ -180,7 +180,7 @@ function choqueVista(sim: Sim, cv: CV, h: HostilV, inicio: number): ChoqueVista 
     donde: cv.donde,
     lance: cv.lance,
     max: cv.max,
-    ellos: { nombre: h.nombre, clan: h.bando.k === "clan" ? h.bando.clan & 7 : 7, n: h.grupo.n, bajas: h.bajas, bestia: h.bestia },
+    ellos: { nombre: h.nombre, clan: h.bando.k === "clan" ? h.bando.clan & 7 : 7, n: h.grupo.n, bajas: h.bajas, bestia: h.bestia, ...(h.bando.k === "bestia" ? { grande: h.bando.id } : {}) },
     aguante: [pct(cv.ag[0]), pct(cv.ag[1])],
     nos: cv.nos.slice(),
     caidos: cv.caidos.slice(),

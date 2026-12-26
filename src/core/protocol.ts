@@ -1236,7 +1236,7 @@ export interface ChoqueVista {
   lance: number;
   max: number;
   /** Los de enfrente: nombre ("los Rok"), clan (para el color; 7 sin clan), cuántos quedan de pie y cuántos cayeron. */
-  ellos: { nombre: string; clan: number; n: number; bajas: number; bestia: boolean };
+  ellos: { nombre: string; clan: number; n: number; bajas: number; bestia: boolean; /** Peleas, parte 2 (2026-12-26): la Grande que pelea (su id), para dibujar su cuerpo y no el bulto. Solo vista. */ grande?: number };
   /** Aguante de cada lado (0..100: a 0 cede). */
   aguante: [number, number];
   /** Los nuestros en el frente (agentes) y los que cayeron (agentes). */

@@ -80,3 +80,8 @@ MODELOS.push(edades);
 // Fase 11, tramo 11j: lo de las eras 7 a 9 (vapor, humo, rayo, barrios, tren, sellado).
 import { industria } from "./industria";
 MODELOS.push(industria);
+
+// Peleas, parte 3 ("La llegada"): el polvo de los temblores, los pájaros que se van y la onda del rugido de una Grande
+// (src/tres/modelos/llegada.ts; los gestos de los enanos van en colono.ts y la Grande que sale, en criaturas.ts).
+import { llegada } from "./llegada";
+MODELOS.push(llegada);

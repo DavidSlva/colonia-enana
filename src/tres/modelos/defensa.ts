@@ -20,6 +20,7 @@ import { juego, ruidoCasilla } from "./comun";
 import type { Forja } from "./geo";
 import { mezcla } from "./geo";
 import { peleaDe, type PeleaFrame } from "./pelea";
+import { grandeConCuerpo, grandeEnMapa } from "./criaturas";
 
 const PI = Math.PI;
 const MADERA = 0x8a5a2b, MADERA_OSC = 0x5e3d1c, PIEDRA = 0x8d8a84, PIEDRA_CLARA = 0xb3b0a8, ROJO = 0xb3342a, HUESO = 0xefe4c8;
@@ -209,6 +210,8 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
     case T_ENEMIGO: {
       const bestiaE = (c & 1) !== 0, n = c >> 5;
       if (pelea?.sinFigura.has(n)) break; // Peleas, parte 1: pelea con el cuerpo del enano (colono.ts)
+      // Peleas, parte 2: la Grande pelea con su cuerpo (criaturas.ts); fuera del choque, la acampada también.
+      if (bestiaE && (conCuerpo(f, pelea, -1 - n) || (!pelea?.grande && grandeEnMapa(f)))) break;
       const dx = enemigoDx(x, y, c), dz = enemigoDz(x, y, c);
       const giro = ruidoCasilla(n, 7, 35) * 2 * PI;
       const ac = pelea?.actores.get(-1 - n);
@@ -242,6 +245,9 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
   }
 }
 
+/** ¿Es la Grande que criaturas.ts dibuja con su cuerpo en este choque? */
+const conCuerpo = (f: FotoModelos, pf: PeleaFrame | null | undefined, clave: number) => !!pf?.grande && pf.grande.clave === clave && grandeConCuerpo(f, pf.grande.id);
+
 export const defensa: Modelo3D = {
   clave: "defensa",
   partes: J.partes,
@@ -252,7 +258,7 @@ export const defensa: Modelo3D = {
     const pf = peleaDe(f);
     for (const fg of pf.figuras) {
       const ac = pf.actores.get(fg.clave);
-      if (ac) figuraEnPelea(emitir, ac, fg.X, fg.Y, fg.Z, fg.bestia, fg.clan, false);
+      if (ac && !(fg.bestia && conCuerpo(f, pf, fg.clave))) figuraEnPelea(emitir, ac, fg.X, fg.Y, fg.Z, fg.bestia, fg.clan, false);
     }
     if (!d || !d.length) return;
     // Índice de los colonos por agente (solo si hay registros por agente).
