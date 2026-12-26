@@ -26,6 +26,7 @@ import type { Armador, CasillaMalla, Mapa3, PiezaMalla } from "./api";
 import { Tile } from "../../core/map";
 import { colorDe, type C3 } from "../colores";
 import { cajaG } from "./piezas";
+import { TRES_ERA } from "../../core/protocol";
 
 /** Casillas que mira un muro para saber qué es (la casa entera, el paso más ancho). */
 export const MURO_MIRA = 5;
@@ -108,7 +109,7 @@ function rnd(a: number, b: number, c: number, k: number): number {
 export function esMuro(m: Mapa3, x: number, y: number): boolean {
   if (!m.muro || x < 0 || y < 0 || x >= m.w || y >= m.h) return false;
   const i = y * m.w + x;
-  return m.muro[i] !== 0 && m.tiles[i] === Tile.Rock;
+  return (m.muro[i] & TRES_ERA) !== 0 && m.tiles[i] === Tile.Rock;
 }
 
 /** Lo que devuelve `clasificar` (reusado: sin crear objetos por casilla). */
@@ -581,8 +582,8 @@ export const muroLevantado: PiezaMalla = {
   clave: "muro",
   tiles: [Tile.Rock],
   mallar(c, a) {
-    if (c.z !== 0 || !c.m.muro || !c.m.muro[c.i]) return false;
-    const e = estiloDe(c.m.muro[c.i]);
+    if (c.z !== 0 || !c.m.muro || !(c.m.muro[c.i] & TRES_ERA)) return false;
+    const e = estiloDe(c.m.muro[c.i] & TRES_ERA);
     const base = colorDe(Tile.Rock, c.mat);
     const f = clasificar(c.m, c.x, c.y);
     if (f.tipo === TipoMuro.Monumento) monumento(c, a, base);
@@ -730,7 +731,7 @@ export function casasArriba(m: Mapa3, out: CasaArriba[]): CasaArriba[] {
     // La esquina noroeste: muro, sin muro al oeste ni al norte que siga la casa.
     if (x + 4 >= m.w || y + 4 >= m.h || !esMuro(m, x, y) || !esMuro(m, x + 4, y + 4)) continue;
     const p = puertaDe(m, x, y);
-    if (p >= 0) out.push({ ox: x, oy: y, puerta: p, estilo: indiceEstilo(mu[i]) });
+    if (p >= 0) out.push({ ox: x, oy: y, puerta: p, estilo: indiceEstilo(mu[i] & TRES_ERA) });
   }
   return out;
 }

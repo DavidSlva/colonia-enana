@@ -13,6 +13,7 @@ import { manchas } from "./aspecto";
 import { MATERIAL_DEFS } from "../core/materials";
 import type { Armador as ArmadorApi, CasillaMalla, Detalle, Mapa3, PiezaMalla } from "./modelos/api";
 import { juntaDe, losaEn } from "./modelos/pisos";
+import { caraMuro, caraPulida, caraRoca, colorBloque, esGrabada, esLevantado, esPulida, type CaraPared } from "./modelos/paredes";
 
 export type { Mapa3 };
 
@@ -139,6 +140,14 @@ class Armador implements ArmadorApi {
   }
 }
 
+/** Muros, parte 4: la cara vertical k (0 −X, 1 +X, 2 −Z, 3 +Z) de la casilla (x, y, z), reusada. */
+const cara: CaraPared = { sx: 0, sz: 0, hx: 0, hz: 0, nx: 0, nz: 0, Y: 0, z: 0 };
+function caraDe(f: CaraPared, k: number, x: number, y: number, z: number): void {
+  f.Y = -z; f.z = z;
+  if (k < 2) { f.sx = k === 0 ? x : x + 1; f.sz = y; f.hx = 0; f.hz = 1; f.nx = k === 0 ? -1 : 1; f.nz = 0; }
+  else { f.sx = x; f.sz = k === 2 ? y : y + 1; f.hx = 1; f.hz = 0; f.nx = 0; f.nz = k === 2 ? -1 : 1; }
+}
+
 const opaca = new Armador(32768), agua = new Armador(4096), tapa = new Armador(8192), arriba = new Armador(8192);
 
 /** Azar fijo por punto (para la variación por vértice y por casilla). */
@@ -252,6 +261,12 @@ const PIZARRA: C3 = [100, 97, 104];
 function esquinaTapa(out: number[], o: number, m: Mapa3, x: number, y: number, z: number, vx: number, vy: number): void {
   const i = (z * m.h + y) * m.w + x, t = m.tiles[i], mat = m.mats[i];
   const c = colorDe(t, mat), d = MATERIAL_DEFS[mat];
+  // Muros, parte 4: la tapa de un muro levantado bajo tierra es de su piedra clara (no pizarra): se ve desde arriba.
+  if (t === Tile.Rock && m.muro && esLevantado(m.muro[i])) {
+    const b = colorBloque(c), br = 0.9 + 0.12 * manchas(vx, vy, 11 + z);
+    out[o] = cl(b[0] * br); out[o + 1] = cl(b[1] * br); out[o + 2] = cl(b[2] * br);
+    return;
+  }
   // Las menas y gemas se leen nítidas; los hongos (comida) un poco; roca y tierra casi iguales (no es damero).
   const k = t === Tile.Ore || d?.kind === "mineral" || d?.kind === "gema" ? 0.62 : t === Tile.Fungus ? 0.4 : 0.1;
   const br = 0.84 + 0.2 * manchas(vx, vy, 11 + z);
@@ -353,10 +368,33 @@ export function mallarRegion(m: Mapa3, x0: number, y0: number, x1: number, y1: n
           }
           opaca.quad(px, Y0, pz, ux, uy, uz, vx, vy, vz, nx, 0, nz, cs);
         };
-        if (!maciza(m, x - 1, y, z)) lado(true, x, y, 0, 0, 1, 0, 1, 0, -1, 0);
-        if (!maciza(m, x + 1, y, z)) lado(false, x + 1, y, 0, 1, 0, 0, 0, 1, 1, 0);
-        if (!maciza(m, x, y - 1, z)) lado(false, x, y, 0, 1, 0, 1, 0, 0, 0, -1);
-        if (!maciza(m, x, y + 1, z)) lado(true, x, y + 1, 1, 0, 0, 0, 1, 0, 0, 1);
+        // Muros, parte 4 ("Salas bajo tierra", paredes.ts): bajo tierra, la roca viva va en facetas, el muro levantado en
+        // bloques claros y lo pulido con zócalo y cornisa (y su friso si está grabado). El borde del mapa y la superficie,
+        // como siempre.
+        const bp = z > 0 && m.muro ? m.muro[i] : 0;
+        const roca = t === Tile.Rock || t === Tile.Ore;
+        const trabajada = z > 0 && roca && (esPulida(bp) || t === Tile.Rock && esLevantado(bp));
+        const viva = z > 0 && roca && !trabajada;
+        const alto = detalle === "alto";
+        for (let k = 0; k < 4; k++) {
+          const dx = k === 0 ? -1 : k === 1 ? 1 : 0, dy = k === 2 ? -1 : k === 3 ? 1 : 0;
+          if (maciza(m, x + dx, y + dy, z)) continue;
+          const dentro = x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H;
+          if (dentro && (trabajada || viva)) {
+            caraDe(cara, k, x, y, z);
+            if (!trabajada) caraRoca(opaca, cara, c, alto);
+            else if (esPulida(bp)) {
+              // Esquina de afuera en la punta u = 0 / u = 1: la cara de al lado de la misma casilla también da a lo abierto.
+              const ex = cara.hx, ez = cara.hz;
+              caraPulida(opaca, cara, colorDe(t, mat), alto, !maciza(m, x - ex, y - ez, z), !maciza(m, x + ex, y + ez, z), esGrabada(bp));
+            } else caraMuro(opaca, cara, colorDe(t, mat), alto);
+            continue;
+          }
+          if (k === 0) lado(true, x, y, 0, 0, 1, 0, 1, 0, -1, 0);
+          else if (k === 1) lado(false, x + 1, y, 0, 1, 0, 0, 0, 1, 1, 0);
+          else if (k === 2) lado(false, x, y, 0, 1, 0, 1, 0, 0, 0, -1);
+          else lado(true, x, y + 1, 1, 0, 0, 0, 1, 0, 0, 1);
+        }
         continue;
       }
       // Lo que no tapa: suelo propio si abajo no hay macizo, y los objetos de la casilla.

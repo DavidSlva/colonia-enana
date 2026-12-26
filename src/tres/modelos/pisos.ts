@@ -18,7 +18,7 @@
  */
 import type { Armador, CasillaMalla, Mapa3, PiezaMalla } from "./api";
 import { Tile } from "../../core/map";
-import { TRES_LOSA } from "../../core/protocol";
+import { TRES_ERA, TRES_LOSA } from "../../core/protocol";
 import { MATERIAL_DEFS } from "../../core/materials";
 import { colorDe, type C3 } from "../colores";
 import { cajaG } from "./piezas";
@@ -30,7 +30,8 @@ export const corteDeEra = (era: number): Corte => (era <= 0 ? Corte.Lajas : era 
 /** ¿La casilla i es un suelo de losas? Devuelve 1 + la era, o 0. */
 export function losaEn(m: Mapa3, i: number): number {
   const v = m.muro ? m.muro[i] : 0;
-  return v >= TRES_LOSA && m.tiles[i] === Tile.Open ? 1 + v - TRES_LOSA : 0;
+  // Muros, parte 4: el bit TRES_MARCO (la boca de una sala) puede ir encima; la era va en los seis bits de abajo.
+  return v >= TRES_LOSA && m.tiles[i] === Tile.Open ? 1 + (v & TRES_ERA) : 0;
 }
 
 const PIEDRA_SUELTA: C3 = [150, 142, 132], TIERRA: C3 = [96, 76, 56];

@@ -21,13 +21,14 @@ import { defensa } from "./defensa";
 import { PIEZAS_MALLA } from "./piezas";
 import { muroLevantado } from "./muros";
 import { sueloLosas } from "./pisos";
+import { marcoSala } from "./paredes";
 
 import { techos } from "./techos";
 
 /** Muros, parte 2: el techo de las casas (se abre al acercar la cámara; techos.ts). */
 export const MODELOS: Modelo3D[] = [colono, fauna, hoguera, objetos, obras, agua, huertos, construir, senales, humo, defensa, techos];
 /** Muros de verdad (parte 1): el muro levantado va primero (si no, la roca de arriba sería un peñasco). Parte 3: el suelo de losas. */
-export const PIEZAS: PiezaMalla[] = [muroLevantado, sueloLosas, ...PIEZAS_MALLA];
+export const PIEZAS: PiezaMalla[] = [muroLevantado, marcoSala, sueloLosas, ...PIEZAS_MALLA];
 
 export { nivelAgua } from "./agua";
 

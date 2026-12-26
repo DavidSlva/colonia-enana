@@ -184,6 +184,16 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       esperar();
       break;
     }
+    // Muros, parte 4 ("Salas bajo tierra"): `?demo=salas3d`, sin consola: en cuanto hay partida, dos niveles abajo del
+    // primer colono, un pasillo de roca viva y cuatro salas con su marco (roca viva, pulida y grabada, a medias, y una
+    // partida por un muro levantado). La demo no se autoguarda. demoSalas3d() la vuelve a poner.
+    case "salas3d": {
+      w.demoSalas3d = () => send({ type: "demo_construir", caso: "salas3d" });
+      const t0 = Date.now();
+      const esperar = () => (c.snap() ? send({ type: "demo_construir", caso: "salas3d" }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
+      esperar();
+      break;
+    }
     // Fase 7, tramo 2: demoSociedad(): doctrina, cisma, ritos, ronda en un pozo y un pleito.
     case "sociedad":
       w.demoSociedad = () => send({ type: "demo_sociedad" });
