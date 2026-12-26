@@ -81,6 +81,17 @@ export const BATALLA = {
   /** Puntos de una ruta (la flecha, ya simplificada) y a cuántas casillas cuenta como llegado a cada punto. */
   rutaMax: 12,
   llegaDist: 2,
+  // ---------------------------------------------------------------- parte 4: romper, cavar y quemar
+  /**
+   * Romper muros (Clásico y Desquiciado): los de ellos que no tienen camino hasta los nuestros (o hasta la boca o la
+   * puerta) van por el muro que más los acerca y lo golpean. Cada paso suman su fuerza en ese muro; cada `muroDiv` de
+   * fuerza junta le quita 1 de aguante (con tres golpeando, un muro de 40 cae en unas 4 horas). Cruzar un muro cuesta
+   * en su campo lo que `muroCosto` casillas: prefieren rodear por poco antes que romper. [M]
+   */
+  muroDiv: 100,
+  muroCosto: 8,
+  /** Muros que entran en la batalla como mucho (los más cercanos a su centro). */
+  murosMax: 256,
 } as const;
 
 /** Papel de una escuadra (diseño: escudos, lanzas, honderos, golpe; zapadores y cuidadores en la parte 4). */
@@ -113,11 +124,13 @@ export interface BatallaDif {
    * que ponen los cabos). 100 = hasta que se rompan, como en la parte 1. En Calmo, con la mitad: es el refugio.
    */
   vuelveCabo: number;
+  /** Parte 4: aguante de cada casilla de muro (en la escala de la puerta; 0 en Calmo: no rompen nada tuyo). [M] */
+  muro: number;
 }
 export const BATALLA_DIF: Readonly<Record<DificultadId, BatallaDif>> = {
-  calmo: { rompe: false, vuelveCabo: 50 },
-  clasico: { rompe: true, vuelveCabo: 100 },
-  caotico: { rompe: true, vuelveCabo: 100 },
+  calmo: { rompe: false, vuelveCabo: 50, muro: 0 },
+  clasico: { rompe: true, vuelveCabo: 100, muro: 40 },
+  caotico: { rompe: true, vuelveCabo: 100, muro: 30 },
 };
 
 export const BATALLA_TX = {
@@ -156,6 +169,10 @@ export const BATALLA_TX = {
   sinHondas: "No tienen hondas: hace falta que la mitad lleve una.",
   llena: "Esa escuadra ya tiene ocho.",
   nadieEspera: "Nadie espera la señal.",
+  // Parte 4: romper muros (en pasado y con su causa).
+  muroCae: (quienes: string, lado: string) => `${quienes} rompieron el muro ${lado}: no tenían otro camino hasta nosotros.`,
+  causaMuro: "Rompieron un muro para pasar",
+  muroOtraVez: (n: number) => (n === 1 ? "Marcaron el muro que rompieron para levantarlo de nuevo." : `Marcaron los ${n} muros que rompieron para levantarlos de nuevo.`),
 } as const;
 
 // ---------------------------------------------------------------- parte 3: el enemigo piensa
@@ -163,8 +180,8 @@ export const BATALLA_TX = {
 /**
  * La guerra, parte 3: "El enemigo piensa" (decisión en `docs/decisiones.md`). Los planes del jefe de una hueste (no los
  * de las bestias): mirar antes (exploradores), ir todos juntos por la entrada más débil que conocen, sujetar de frente
- * y entrar por el costado a la vez, abrir paso rompiendo lo cerrado, cercar o irse. Fingir y cansar son de la parte 7;
- * cavar y quemar, de la parte 4.
+ * y entrar por el costado a la vez, abrir paso rompiendo lo cerrado, cercar o irse. Fingir y cansar son de la parte 7.
+ * Parte 4 (solo Desquiciado): cavar un túnel junto a una boca cerrada que aguanta mucho y quemar lo que arde afuera.
  */
 export const enum PlanE {
   Tantear = 0,
@@ -173,6 +190,8 @@ export const enum PlanE {
   AbrirPaso = 3,
   Cercar = 4,
   Irse = 5,
+  Cavar = 6,
+  Quemar = 7,
 }
 
 export const PENSAR = {
@@ -201,6 +220,13 @@ export const PENSAR = {
   gritoCada: 60,
   /** Tope de decisiones que se guardan por hueste (lo que se lee después). */
   decisionesMax: 24,
+  /**
+   * Parte 4, cavar (Desquiciado): horas de pico para abrir un túnel de dos casillas (la boca nueva arriba y su pie
+   * abajo) junto a una boca cerrada. Cavan con ruido (lo rápido): se oye desde la primera hora, y esa es la señal. [M]
+   */
+  cavaHoras: 6,
+  /** Huertos que recuerdan haber visto para quemar (los primeros que vieron). */
+  quemaMax: 4,
 } as const;
 
 /** Lo que cambia por modo (diseño, tabla "Según el modo": cambia la calidad, no la fuerza). */
@@ -221,14 +247,14 @@ export interface PensarDif {
 export const PENSAR_DIF: Readonly<Record<DificultadId, PensarDif>> = {
   calmo: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.Irse], exploradores: 1, reaccion: 300, memoriaAnios: 0, terco: 0 },
   clasico: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.DosFrentes, PlanE.AbrirPaso, PlanE.Cercar, PlanE.Irse], exploradores: 2, reaccion: 150, memoriaAnios: 10, terco: 20 },
-  caotico: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.DosFrentes, PlanE.AbrirPaso, PlanE.Cercar, PlanE.Irse], exploradores: 3, reaccion: 80, memoriaAnios: 60, terco: 50 },
+  caotico: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.DosFrentes, PlanE.AbrirPaso, PlanE.Cercar, PlanE.Irse, PlanE.Cavar, PlanE.Quemar], exploradores: 3, reaccion: 80, memoriaAnios: 60, terco: 50 },
 };
 
 /** Lado de una boca respecto de la principal, en palabras ("del norte"). */
 const LADO = ["del norte", "del noreste", "del este", "del sureste", "del sur", "del suroeste", "del oeste", "del noroeste"];
 
 export const PENSAR_TX = {
-  plan: ["mirar antes", "ir todos juntos", "sujetar de frente y rodear", "romper lo cerrado", "cercar", "irse"] as readonly string[],
+  plan: ["mirar antes", "ir todos juntos", "sujetar de frente y rodear", "romper lo cerrado", "cercar", "irse", "cavar al lado", "quemar lo de afuera"] as readonly string[],
   lado: (s: number) => (s < 0 ? "principal" : LADO[s & 7]),
   /** Lo que grita su jefe al cambiar de plan (solo si es verdad: se vuelve a evaluar contra lo que saben en ese tick). */
   grito: (jefe: string, plan: number, donde: string): string => {
@@ -239,6 +265,8 @@ export const PENSAR_TX = {
       `«¡A romper la boca ${donde}!»`,
       "«Nadie entra ni sale: que se coman las piedras.»",
       "«¡Nos vamos! Esto no vale lo que cuesta.»",
+      `«¡Esa puerta no cede: piquen al lado de la boca ${donde}!»`,
+      "«¡Fuego a sus huertos! Que tengan hambre adentro.»",
     ][plan];
     return `${jefe} grita: ${g}`;
   },
@@ -260,11 +288,22 @@ export const PENSAR_TX = {
     noRompen: "no podían romper lo cerrado",
     paciencia: "su jefe es paciente",
     nada: "no veían otra cosa que hacer",
+    dura: (d: string, hp: number, max: number) => `la boca ${d} aguantaba mucho (${hp} de ${max})`,
+    tapiada: (d: string) => `la boca ${d} estaba tapiada con muros`,
+    huerto: "vieron huertos afuera, al alcance del fuego",
+    encerrados: "nos vieron encerrados",
   },
   /** Lo que se lee después: por qué lo hicieron y en qué se equivocaron (solo lo que nosotros podemos saber). */
   despues: (quienes: string, hechos: string[], errores: string[]): string =>
     `Lo que hicieron ${quienes}: ${hechos.join("; ")}.${errores.length ? ` ${errores.join(" ")}` : ""}`,
-  hecho: (plan: number, r: string) => `${["miraron alrededor", "fueron todos juntos", "nos sujetaron de frente y rodearon", "rompieron lo cerrado", "nos cercaron", "se fueron"][plan]} porque ${r}`,
+  hecho: (plan: number, r: string) =>
+    `${["miraron alrededor", "fueron todos juntos", "nos sujetaron de frente y rodearon", "rompieron lo cerrado", "nos cercaron", "se fueron", "cavaron un túnel", "quemaron lo de afuera"][plan]} porque ${r}`,
+  // Parte 4: cavar y quemar (en pasado y con su causa; el ruido del pico es la señal).
+  cavan: (quienes: string, d: string) => `Se oyó picar la roca junto a la boca ${d}: ${quienes} empezaron a cavar para entrar.`,
+  cavaron: (quienes: string, d: string) => `${quienes} abrieron un túnel junto a la boca ${d}, porque la puerta no cedía, y entraron por ahí.`,
+  noCavan: (quienes: string, d: string, ninos = false) =>
+    `${quienes} dejaron de cavar junto a la boca ${d}: ${ninos ? "debajo se oían nuestros niños" : "dieron con agua o con roca labrada"}.`,
+  quemaCausa: (quienes: string) => `${quienes} le prendieron fuego para que pasáramos hambre adentro.`,
   noSabian: (d: string) => `No sabían de la boca ${d}.`,
   noSabianTrampa: (t: string) => `No sabían de ${t}.`,
   recuerdan: (quienes: string) => `${quienes} recuerdan la última guerra: vienen sabiendo por dónde entrar.`,

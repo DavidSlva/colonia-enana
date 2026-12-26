@@ -9,10 +9,15 @@
  * `piensa` cierra dos bocas (la segunda al otro lado) y los deja acampados: sus exploradores dan la vuelta, ven lo que
  * ven, y su jefe grita lo que decide (romper la más floja, cercar o irse); al irse, la barra dice por qué. `rodean` es
  * el campo con una hueste que sabe que solemos salir: una escuadra nos sujeta y las demás rodean (sus estandartes rojos
- * se ven cuando los nuestros los ven).
+ * se ven cuando los nuestros los ven). La guerra, parte 4: `muro` tapia la boca con cuatro muros de piedra (en Calmo la
+ * demo pasa a Clásico: en Calmo no rompen nada tuyo) y la cierra: golpean el muro que más los acerca hasta que cae, y
+ * la barra dice cuál y por qué; `tunel` (en Desquiciado) cierra la boca y su jefe manda cavar al lado: se oye el pico y a
+ * las seis horas sale la escalera nueva por donde bajan.
  */
 import type { Sim } from "../core/sim";
 import { Tile } from "../core/map";
+import { construirOf } from "../core/systems/construir";
+import { PlanE } from "../content/batalla";
 import { Activity, Tier } from "../core/agents";
 import { defensaOf, FaseHostil } from "../core/defensa";
 import { TICKS_POR_HORA } from "../core/guerra/api";
@@ -43,6 +48,19 @@ export function demoBatalla(sim: Sim, caso: string): string {
       m.setTile(m.idx(cx, y, 1), Tile.Stair);
     }
   }
+  let boca = -1;
+  if ((caso === "muro" || caso === "tunel") && m.d > 1) {
+    boca = m.idx(Math.min(m.w - 6, x + 5), y, 0);
+    d.dif = caso === "tunel" ? "caotico" : d.dif === "calmo" ? "clasico" : d.dif;
+  }
+  if (caso === "muro" && boca >= 0) {
+    const co = construirOf(sim);
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+      const i = m.idx(m.xOf(boca) + dx, m.yOf(boca) + dy, 0);
+      m.setTile(i, Tile.Rock);
+      co?.muros.add(i);
+    }
+  }
   sim.stock.food = Math.max(sim.stock.food, 500);
   sim.apply({ type: "defensa", act: "armar", on: true });
   if (caso === "escuadras") darHondas(sim, 4);
@@ -52,7 +70,20 @@ export function demoBatalla(sim: Sim, caso: string): string {
   // Ya acamparon: sin la marcha ni la carta de la postura.
   h.tCamp = sim.tick;
   h.tFase = sim.tick - 100 * TICKS_POR_HORA;
-  const priv = d as unknown as { empezar(h: unknown, donde: string): void; cerrarBocas(): void };
+  const priv = d as unknown as { empezar(h: unknown, donde: string, c?: unknown): void; cerrarBocas(): void; cavar(h: unknown, pl: unknown): void };
+  if (boca >= 0) {
+    h.postura = "cerrar";
+    priv.cerrarBocas();
+    h.fase = FaseHostil.Asedian;
+    h.tx = sim.tick;
+    if (caso === "muro") {
+      priv.empezar(h, "puerta", d.cerradas.find((c) => c.pos === boca));
+      return "Demo: la boca está tapiada con muros; no tienen otro camino que romper uno.";
+    }
+    h.pl = { plan: PlanE.Cavar, obj: boca, t: sim.tick, g: 0 };
+    priv.cavar(h, h.pl);
+    return h.cv ? "Demo: la puerta no cede; su jefe mandó cavar al lado." : "Demo: no hay dónde cavar junto a la boca (agua, roca labrada o niños abajo).";
+  }
   if (caso === "piensa" && d.bocas().length) {
     // Acampados frente a la boca que buscaban; cerramos todo y que miren.
     h.postura = "cerrar";

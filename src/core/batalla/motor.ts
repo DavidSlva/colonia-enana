@@ -122,6 +122,17 @@ export interface Batalla {
   p3?: 1;
   pT?: number;
   eVuelveE?: 1;
+  /**
+   * Parte 4 (romper muros, Clásico y Desquiciado): los muros que pueden romper (casillas del mapa, los pone quien arma la
+   * batalla; sin esto nadie rompe nada), el aguante que les queda y la fuerza juntada en cada uno. `romCae`: los que
+   * cayeron en el último paso (quien usa el motor los vuelve suelo y vacía la lista en el mismo tick). `rU`: el último
+   * tick en que alguien golpeó un muro (golpear un muro no es tocarse, pero la batalla no se calma mientras dura).
+   */
+  rom?: number[];
+  romHp?: number[];
+  romAcu?: number[];
+  romCae?: number[];
+  rU?: number;
 }
 
 /** Una batalla con todo lo de la parte 2 (después de `asegurar`). */
@@ -257,6 +268,9 @@ export function tamEscuadra(n: number, nuestros: boolean): number {
 let buf: Int16Array[] = [];
 let cola = new Int32Array(0);
 let occ = new Int16Array(0);
+/** Parte 4: el campo que cruza muros y qué muro hay en cada casilla de la caja (índice + 1). */
+let dMuro = new Int16Array(0);
+let romDe = new Int32Array(0);
 const LEJOS = 0x7fff;
 
 function scratch(n: number): void {
@@ -266,6 +280,8 @@ function scratch(n: number): void {
   buf = Array.from({ length: 4 + 8 }, () => new Int16Array(s)); // 4 de siempre + campos de ruta, puestos y casa (parte 2)
   cola = new Int32Array(s);
   occ = new Int16Array(s);
+  dMuro = new Int16Array(s);
+  romDe = new Int32Array(s);
 }
 
 const enCaja = (b: Batalla, m: GameMap, p: number): number => {
@@ -339,6 +355,51 @@ function campo(b: Batalla, m: GameMap, fuentes: number[], d: Int16Array): void {
     if (v & 64 && d[(q = l + W)] === LEJOS && occ[q] === 0 && mk[q] & 1) (d[q] = nd), (cola[fin++] = q);
     if (v & 2 && d[(q = l - P)] === LEJOS && occ[q] === 0) (d[q] = nd), (cola[fin++] = q);
     if (v & 4 && d[(q = l + P)] === LEJOS && occ[q] === 0) (d[q] = nd), (cola[fin++] = q);
+  }
+}
+
+/**
+ * Parte 4: distancia a `fuentes` cruzando muros que se pueden romper (`romDe`): una casilla caminable cuesta 1 y un
+ * muro `muroCosto`. Dijkstra de enteros chicos con cubos, en orden fijo (determinista). No mira quién ocupa qué.
+ */
+function campoMuros(b: Batalla, fuentes: number[], d: Int16Array): void {
+  const n = b.bw * b.bh * b.bd;
+  const mk = mkHoy;
+  const K = R.muroCosto, nb = K + 1;
+  d.fill(LEJOS, 0, n);
+  const cub: number[][] = Array.from({ length: nb }, () => []);
+  let pend = 0;
+  for (const l of fuentes) if (d[l] !== 0) (d[l] = 0), cub[0].push(l), pend++;
+  const W = b.bw, P = b.bw * b.bh;
+  const vs = [0, 0, 0, 0, 0, 0];
+  for (let cur = 0; pend > 0 && cur < LEJOS; cur++) {
+    const lista = cub[cur % nb];
+    // Los de este costo, en el orden en que entraron (los que se agregan con el mismo costo también).
+    for (let i = 0; i < lista.length; i++) {
+      const l = lista[i];
+      pend--;
+      if (d[l] !== cur) continue;
+      const v = mk[l];
+      let k = 0;
+      if (v & 8) vs[k++] = l - 1;
+      if (v & 16) vs[k++] = l + 1;
+      if (v & 32) vs[k++] = l - W;
+      if (v & 64) vs[k++] = l + W;
+      if (v & 2) vs[k++] = l - P;
+      if (v & 4) vs[k++] = l + P;
+      for (let j = 0; j < k; j++) {
+        const q = vs[j];
+        const w = romDe[q] ? K : mk[q] & 1 ? 1 : 0;
+        if (!w) continue;
+        const nd = cur + w;
+        if (nd < d[q] && nd < LEJOS) {
+          d[q] = nd;
+          cub[nd % nb].push(q);
+          pend++;
+        }
+      }
+    }
+    lista.length = 0;
   }
 }
 
@@ -446,6 +507,50 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
     let best = LEJOS;
     for (let j = 0; j < k; j++) if (d[vs[j]] < best) best = d[vs[j]];
     return best === LEJOS ? LEJOS : best + 1;
+  };
+  // Parte 4: los de ellos sin camino van por el muro que más los acerca y lo golpean (solo si la batalla trae muros).
+  const conMuros = !!(b.rom && b.rom.length && b.romHp);
+  if (conMuros) b.romAcu ??= b.rom!.map(() => 0);
+  let dW: Int16Array | null = null;
+  const campoW = (): Int16Array => {
+    if (dW) return dW;
+    romDe.fill(0, 0, n);
+    for (let k = 0; k < b.rom!.length; k++) {
+      if (b.romHp![k] <= 0 || m.walkable(b.rom![k])) continue;
+      const l = local(b, m, b.rom![k]);
+      if (l >= 0) romDe[l] = k + 1;
+    }
+    const pl = local(b, m, b.puerta);
+    campoMuros(b, conPuerta ? (pl >= 0 ? [pl] : []) : f0.length ? f0 : metaL >= 0 ? [metaL] : [], dMuro);
+    return (dW = dMuro);
+  };
+  const romper = (u: number, l: number): boolean => {
+    const dw = campoW();
+    const k = vecinos(b, m, l, vs);
+    let mejor = -1;
+    for (let j = 0; j < k; j++) {
+      const c = vs[(j + u + par) % k];
+      // La mejor dirección sin mirar quién ocupa qué: solo se golpea el muro si el camino más corto pasa por él.
+      if (dw[c] === LEJOS || (romDe[c] === 0 && !(mkHoy[c] & 1))) continue;
+      if (mejor < 0 || dw[c] < dw[mejor]) mejor = c;
+    }
+    if (mejor < 0 || dw[mejor] >= dw[l] || (romDe[mejor] === 0 && occ[mejor] !== 0)) return false;
+    if (romDe[mejor] > 0) {
+      const q = romDe[mejor] - 1;
+      const acu = b.romAcu!, hp = b.romHp!;
+      acu[q] += b.fz[u];
+      b.rU = tick;
+      while (acu[q] >= R.muroDiv && hp[q] > 0) (acu[q] -= R.muroDiv), hp[q]--;
+      if (hp[q] <= 0) {
+        romDe[mejor] = 0;
+        (b.romCae ??= []).push(b.rom![q]);
+      }
+      return false;
+    }
+    occ[l] = 0;
+    occ[mejor] = u + 1;
+    b.pos[u] = deCaja(b, m, mejor);
+    return true;
   };
   const cand: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   // ¿Qué escuadras ya tocan a alguien? (la escuadra va junta; y la regla de ayudar al vecino).
@@ -556,6 +661,10 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
         d = dv;
         aPunto = true;
       } else {
+        if (b.lado[u] === 1 && dl === LEJOS && conMuros && !b.eEsp[e]) {
+          if (romper(u, l)) movio = true;
+          continue;
+        }
         const conRuta = (b.lado[u] === 0 || !!b.p3) && b.eRi[e] < b.eRuta[e].length && hacia[e] !== null;
         // Los honderos tiran desde donde están si tienen a alguien a tiro (y se apartan si hostigan y se les vienen).
         if (b.ePa[e] === Papel.Honderos && md !== Modo.Empujar && !conRuta) {

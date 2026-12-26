@@ -49,9 +49,10 @@ function rarezasEras(r: R, o: O): void {
 }
 
 /** La guerra, parte 3 (batalla/pensar.ts): las bocas que vio una hueste. */
-const ENTRADA_VISTA = ["p", "t", "cer", "hp", "max", "def", "caen", "trampa"];
+const ENTRADA_VISTA = ["p", "t", "cer", "hp", "max", "def", "caen", "trampa", "tap"];
 function creenciaCasillas(r: R, cr: unknown, donde: string): void {
-  r.obj(cr, ["c"], [], ["c", "ent", "mir", "nos", "nosT", "hab", "hue"], donde);
+  // Parte 4: `q`, los huertos que vieron (casillas).
+  r.obj(cr, ["c"], ["q"], ["c", "ent", "mir", "nos", "nosT", "hab", "hue", "q"], donde);
   if (cr && typeof cr === "object") r.objs((cr as O).ent, ["p"], [], ENTRADA_VISTA, `${donde}ent.`);
 }
 /** Las decisiones de su jefe: la boca del plan y, en las razones que nombran una boca, su casilla (las demás son cuentas). */
@@ -471,23 +472,29 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
     // bocas cerradas y el uso de las bocas. El camino de marcha no se guarda: sale de la boca y el borde.
     claves: [
       "f", "dif", "nivel", "armar", "guardia", "fuera", "dentro", "obras", "vistas", "hostiles", "choque", "muertes", "cautivos", "secuelas", "cerradas",
-      "caidos", "uso", "usoDesde", "vetos", "victoria", "muertos", "vega", "sig", "hechas",
+      "caidos", "uso", "usoDesde", "vetos", "victoria", "muertos", "vega", "sig", "hechas", "mh", "rotos",
     ],
     f: (r, o) => {
       r.objs(o.obras, ["pos"], [], ["id", "k", "pos", "e", "t", "card", "causa", "hp", "tranca", "n"], "obras.");
       r.objs(o.hostiles, ["boca", "camp", "frente"], [], [
         "id", "bando", "guerra", "nombre", "razon", "piedra", "mineral", "grupo", "comida", "fase", "t0", "tCamp", "tFase", "borde", "boca", "camp", "frente",
-        "card", "postura", "diaChoque", "choques", "dias", "bajas", "llevan", "bestia", "cr", "pl", "dec", "tx", "gr", "n0", "ts",
+        "card", "postura", "diaChoque", "choques", "dias", "bajas", "llevan", "bestia", "cr", "pl", "dec", "tx", "gr", "n0", "ts", "cv", "nc", "qd",
       ], "hostiles.");
       // La guerra, parte 3: lo que cada hueste sabe (la boca que buscaba, las bocas vistas, su plan y sus decisiones).
       for (const h of (o.hostiles as O[]) ?? []) {
         creenciaCasillas(r, h.cr, "hostiles.cr.");
         r.obj(h.pl, ["obj"], [], ["plan", "obj", "t", "g"], "hostiles.pl.");
         decisionesCasillas(r, h.dec);
+        // La guerra, parte 4: el túnel que cavan (casilla de arriba y la boca) y las bocas donde no se pudo.
+        r.obj(h.cv, ["s", "b"], [], ["s", "b", "h"], "hostiles.cv.");
+        r.lista(h.nc);
       }
       r.obj(o.choque, ["boca"], [], ["h", "lance", "max", "donde", "ag", "nos", "caidos", "golpes", "causas", "boca", "mods", "saltaron"], "choque.");
       r.objs(o.cerradas, ["pos"], [], ["pos", "hp", "max", "tile"], "cerradas.");
       r.filas(o.uso, [0]);
+      // La guerra, parte 4: los muros golpeados [casilla, aguante] y los rotos que se levantan de nuevo.
+      r.pasos(o.mh, 0, 2);
+      r.lista(o.rotos);
     },
   },
   // La guerra, parte 3 (batalla/memoria.ts): lo que recuerda cada pueblo, con las casillas de las bocas que vieron.

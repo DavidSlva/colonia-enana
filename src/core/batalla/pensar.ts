@@ -39,6 +39,8 @@ export interface EntradaVista {
   def: number;
   caen: number;
   trampa: number;
+  /** Parte 4: la vieron tapiada (la escalera rodeada de muros; solo se pone si es así). */
+  tap?: 1;
 }
 
 /** Lo que sabe una hueste (enteros: se guarda en el bloque "defensa" con el grupo). */
@@ -55,6 +57,8 @@ export interface Creencia {
   hab: [number, number];
   /** Exploradores que se vieron vistos y escaparon sin mirar (huecos). */
   hue: number;
+  /** Parte 4 (Desquiciado): huertos de afuera que vieron (casillas), los primeros `PENSAR.quemaMax`. Solo si vieron alguno. */
+  q?: number[];
 }
 
 /** El carácter del jefe (0..100), de la semilla y su pueblo: no sube por vencer a nadie (no son jefes que asciendan). */
@@ -75,6 +79,11 @@ export interface Propias {
   rompe: boolean;
   /** ¿Les cerramos la boca? (para cercar). */
   cerrado: boolean;
+  /** Parte 4: ¿saben cavar y tienen con qué (no en Calmo ni en Clásico), y las bocas donde ya probaron y no se pudo? */
+  cava?: boolean;
+  noCava?: number[];
+  /** Parte 4: ¿pueden quemar hoy? (Desquiciado, una vez por día). */
+  quema?: boolean;
 }
 
 export interface Decision {
@@ -127,8 +136,10 @@ const cheb = (m: GameMap, a: number, c: number) => Math.max(Math.abs(m.xOf(a) - 
 
 /** Lo que hay de verdad cerca de un ojo (lo pone quien llama; `ver` deja pasar a la creencia solo lo que se ve). */
 export interface Mundo {
-  /** Las bocas (casilla de la superficie), cerrada y aguante. */
-  bocas: { p: number; cer: number; hp: number; max: number }[];
+  /** Las bocas (casilla de la superficie), cerrada y aguante; `tap` 1 si la escalera está rodeada de muros. */
+  bocas: { p: number; cer: number; hp: number; max: number; tap?: 1 }[];
+  /** Parte 4 (solo Desquiciado): huertos de la superficie cerca de los ojos (lo que puede arder afuera). */
+  arden?: number[];
   /** Posiciones de los nuestros a la vista posible (vivos, en la superficie). */
   nuestros: number[];
 }
@@ -147,9 +158,18 @@ export function ver(cr: Creencia, m: GameMap, ojo: number, r: number, w: Mundo, 
     const e = cr.ent.find((x) => x.p === b.p);
     if (e) Object.assign(e, { t: tick, cer: b.cer, hp: b.hp, max: b.max, def });
     else cr.ent.push({ p: b.p, t: tick, cer: b.cer, hp: b.hp, max: b.max, def, caen: 0, trampa: 0 });
+    const en = e ?? cr.ent[cr.ent.length - 1];
+    if (b.tap) en.tap = 1;
+    else delete en.tap;
     // La boca tiene su lado mirado aunque el ojo esté en otro (se ve desde lejos).
     const sb = lado(m, cr.c, b.p);
     if (sb >= 0) cr.mir[sb] = tick;
+  }
+  // Parte 4: los huertos que ven (para quemar), los primeros que vieron.
+  if (w.arden) for (const q of w.arden) {
+    if ((cr.q?.length ?? 0) >= R.quemaMax) break;
+    if (cr.q?.includes(q) || cheb(m, ojo, q) > r || !vistaLibreMapa(m, ojo, q)) continue;
+    (cr.q ??= []).push(q);
   }
   let n = 0;
   for (const q of w.nuestros) if (cheb(m, ojo, q) <= r && vistaLibreMapa(m, ojo, q)) n++;
@@ -221,18 +241,27 @@ export function decidir(cr: Creencia, pr: Propias, j: Jefe, dif: DificultadId, a
       const v = 55 + Math.max(-30, Math.min(30, Math.floor((ventaja - 100) / 3))) - peligro - 2 * e.def + Math.floor(j.audacia / 5);
       cands.push({ plan: PlanE.Masa, obj: e.p, v, r: [["abierta", e.p, 0], ventaja >= 100 ? ["muchos", cr.nos, pr.n] : ["pocos", cr.nos, pr.n], ...r] });
     } else {
-      if (!permite(PlanE.AbrirPaso) || !pr.rompe) continue;
       const max = Math.max(1, e.max), hp = e.hp < 0 ? max : e.hp;
-      const v = 40 + Math.floor(((max - hp) * 30) / max) + (hp * 2 <= max ? 10 : 0) - Math.floor(hp / 10) - peligro + Math.floor(j.audacia / 6) + Math.floor(cr.hab[0] / 6);
-      cands.push({ plan: PlanE.AbrirPaso, obj: e.p, v, r: [["floja", e.p, hp * 1000 + max], ...r, ...(cr.hab[0] >= 40 ? [["cierra", 0, 0] as Razon] : [])] });
+      if (permite(PlanE.AbrirPaso) && pr.rompe) {
+        const v = 40 + Math.floor(((max - hp) * 30) / max) + (hp * 2 <= max ? 10 : 0) - Math.floor(hp / 10) - peligro + Math.floor(j.audacia / 6) + Math.floor(cr.hab[0] / 6);
+        const porque: Razon = e.tap ? ["tapiada", e.p, 0] : ["floja", e.p, hp * 1000 + max];
+        cands.push({ plan: PlanE.AbrirPaso, obj: e.p, v, r: [porque, ...r, ...(cr.hab[0] >= 40 ? [["cierra", 0, 0] as Razon] : [])] });
+      }
+      // Parte 4 (Desquiciado): la puerta que aguanta mucho se rodea por abajo, cavando al lado (no a la tapiada: no hay puerta que evitar).
+      if (permite(PlanE.Cavar) && pr.cava && !e.tap && !(pr.noCava ?? []).includes(e.p)) {
+        const v = 15 + Math.floor(hp / 5) + Math.floor(j.paciencia / 6) + Math.floor(j.astucia / 6) - Math.floor(peligro / 2);
+        cands.push({ plan: PlanE.Cavar, obj: e.p, v, r: [["dura", e.p, hp * 1000 + max], ...r, ["paciencia", j.paciencia, 0]] });
+      }
     }
   }
   if (permite(PlanE.Cercar) && pr.cerrado && pr.comidaH >= 72) {
     const v = 15 + Math.floor(j.paciencia / 3) + Math.floor(cr.hab[0] / 5) - (pr.n < 6 ? 10 : 0);
     cands.push({ plan: PlanE.Cercar, obj: -1, v, r: [["paciencia", j.paciencia, 0], ["comida", pr.comidaH, 0]] });
   }
-  if (!pr.rompe && pr.cerrado && !cr.ent.some((e) => e.cer === 0)) {
-    // En Calmo, con todo cerrado, no hay entrada que valga: lo dicen las razones de irse.
+  // Parte 4 (Desquiciado): quemar los huertos que vieron afuera, para que el hambre apure (una vez por día).
+  if (permite(PlanE.Quemar) && pr.quema && cr.q?.length) {
+    const v = 20 + Math.floor(j.orgullo / 5) + Math.floor(cr.hab[0] / 5) + (pr.cerrado ? 15 : 0);
+    cands.push({ plan: PlanE.Quemar, obj: cr.q[0], v, r: [["huerto", 0, 0], pr.cerrado ? ["encerrados", 0, 0] : ["comida", pr.comidaH, 0]] });
   }
   const mejorOtro = cands.reduce((a, c) => Math.max(a, c.v), -999);
   if (permite(PlanE.Irse)) {
@@ -289,6 +318,10 @@ export function razonTx(m: GameMap, centro: number, r: Razon): string {
     case "sale": return T.sale;
     case "noRompen": return T.noRompen;
     case "paciencia": return T.paciencia;
+    case "dura": return T.dura(d(r[1]), Math.floor(r[2] / 1000), r[2] % 1000);
+    case "tapiada": return T.tapiada(d(r[1]));
+    case "huerto": return T.huerto;
+    case "encerrados": return T.encerrados;
     default: return T.nada;
   }
 }
