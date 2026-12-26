@@ -114,6 +114,14 @@ export interface Batalla {
   eFr?: number[];
   /** Adónde vuelven los nuestros que se repliegan (en la caja); −1: salen enseguida y los lleva el camino de siempre. */
   casa?: number;
+  /**
+   * Parte 3 (el enemigo piensa): la forma de ellos cuenta (su fila cerrada anda más lento con nosotros cerca, como la
+   * nuestra), sus escuadras van por rutas (rodear), esperan juntarse y vuelven en orden a su campamento. Sin esto (una
+   * batalla guardada antes) andan como en la parte 2. `pT`: tick del plan de ellos; `eVuelveE`: se retiran.
+   */
+  p3?: 1;
+  pT?: number;
+  eVuelveE?: 1;
 }
 
 /** Una batalla con todo lo de la parte 2 (después de `asegurar`). */
@@ -405,14 +413,17 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
   campo(b, m, conPuerta ? juntoPuerta(b, m) : f0.length ? f0 : metaL >= 0 ? [metaL] : [], d0);
   campo(b, m, f1, d1);
   const campL = local(b, m, b.camp), refL = local(b, m, b.ref0);
-  if (huyen[1]) campo(b, m, campL >= 0 ? [campL] : [], d2);
+  // Parte 3: los de ellos que vuelven en orden van a su campamento por el mismo campo que los que huyen.
+  let vuelve1 = !!b.eVuelveE;
+  if (b.p3) for (let e = 0; e < b.eLado.length && !vuelve1; e++) vuelve1 = b.eLado[e] === 1 && b.eModo[e] === Modo.Volver && !b.eRota[e];
+  if (huyen[1] || vuelve1) campo(b, m, campL >= 0 ? [campL] : [], d2);
   if (huyen[0]) campo(b, m, refL >= 0 ? [refL] : [], d3);
   const vs: number[] = [0, 0, 0, 0, 0, 0];
   const N = b.lado.length;
   const E = b.eLado.length;
   const kPaso = dt / R.paso;
-  // La fila cerrada da 5 pasos de cada 8 (con el enemigo cerca): el mismo reloj, sin otro campo. Solo las nuestras: la
-  // forma y el plan de las escuadras de ellos son de la parte 3 (hasta entonces andan como en la parte 1).
+  // La fila cerrada da 5 pasos de cada 8 (con el enemigo cerca): el mismo reloj, sin otro campo. Desde la parte 3 (`p3`)
+  // también la de ellos; una batalla guardada antes sigue con la de ellos al paso de la parte 1.
   const nCerr = Math.floor((kPaso * R.paso) / R.pasoCerrada);
   const cerradaMueve = nCerr !== Math.floor(((kPaso - 1) * R.paso) / R.pasoCerrada);
   // Quién pisa primero se alterna; en los pasos de la fila cerrada, alternando entre ellos (si no, un lado pisaría primero 3 de cada 5).
@@ -469,8 +480,9 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
   let casaD: Int16Array | null = null;
   const casaL = local(b, m, b.casa);
   for (let e = 0; e < E; e++) {
-    if (b.eLado[e] !== 0 || b.eRota[e] || !sn[e]) continue;
+    if ((b.eLado[e] !== 0 && !b.p3) || b.eRota[e] || !sn[e]) continue;
     if (b.eModo[e] === Modo.Volver) {
+      if (b.eLado[e] === 1) continue; // ellos vuelven por `d2` (su campamento)
       if (casaL >= 0) hacia[e] = casaD ??= campoA([casaL]);
       continue;
     }
@@ -526,23 +538,25 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
     } else {
       const e = b.es[u];
       const md = b.eModo[e];
-      const vuelve = b.lado[u] === 0 && md === Modo.Volver;
+      const vuelve = (b.lado[u] === 0 || !!b.p3) && md === Modo.Volver;
       // Al lado de uno de los otros: pega, no camina (el que se repliega da la cara: se aparta un paso de cada dos).
       if (alLado(b, m, u, cand) > 0 && !(vuelve && par)) continue;
       const dE = b.lado[u] === 1 ? d0 : d1;
       const dl = dDe(dE, l);
       if (vuelve) {
-        // Vuelven adentro: sin casa en la caja (o al llegar), salen y los lleva el camino de siempre.
-        const dc = casaD ? propia(casaD, l) : LEJOS;
-        if (!casaD || dc <= 1 || dc === LEJOS) {
+        // Vuelven adentro: sin casa en la caja (o al llegar), salen y los lleva el camino de siempre. Parte 3: los de
+        // ellos vuelven a su campamento (`d2`).
+        const dv = b.lado[u] === 1 ? (campL >= 0 && vuelve1 ? d2 : null) : casaD;
+        const dc = dv ? propia(dv, l) : LEJOS;
+        if (!dv || dc <= 1 || dc === LEJOS) {
           b.st[u] = Est.Fuera;
           occ[l] = 0;
           continue;
         }
-        d = casaD;
+        d = dv;
         aPunto = true;
       } else {
-        const conRuta = b.lado[u] === 0 && b.eRi[e] < b.eRuta[e].length && hacia[e] !== null;
+        const conRuta = (b.lado[u] === 0 || !!b.p3) && b.eRi[e] < b.eRuta[e].length && hacia[e] !== null;
         // Los honderos tiran desde donde están si tienen a alguien a tiro (y se apartan si hostigan y se les vienen).
         if (b.ePa[e] === Papel.Honderos && md !== Modo.Empujar && !conRuta) {
           const r = aTiro(b, m, u, R.hondaAlcance);
@@ -579,14 +593,14 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
             if (!va && dl <= R.ayudaDist + alcance) for (let f = 0; f < E && !va; f++) if (traba[f] && b.eLado[f] === b.lado[u] && !b.eEsp[f]) va = true;
           }
           if (va && dl > 1 && dl !== LEJOS) d = dE;
-          else if (b.lado[u] === 0 && hacia[e] && !(va && dl <= 1)) {
+          else if ((b.lado[u] === 0 || b.p3) && hacia[e] && !(va && dl <= 1)) {
             d = hacia[e]!; // aguantan en sus puestos
             aPunto = true;
           } else continue;
         }
       }
-      // La fila cerrada, con el enemigo cerca, anda más lento.
-      if (b.lado[u] === 0 && b.eFo[e] === 1 && !cerradaMueve && dl <= R.cierraDist) continue;
+      // La fila cerrada, con el enemigo cerca, anda más lento (parte 3: también la de ellos).
+      if ((b.lado[u] === 0 || b.p3) && b.eFo[e] === 1 && !cerradaMueve && dl <= R.cierraDist) continue;
     }
     const k = vecinos(b, m, l, vs);
     let mejor = -1;

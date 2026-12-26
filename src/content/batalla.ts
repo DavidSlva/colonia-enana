@@ -157,3 +157,115 @@ export const BATALLA_TX = {
   llena: "Esa escuadra ya tiene ocho.",
   nadieEspera: "Nadie espera la señal.",
 } as const;
+
+// ---------------------------------------------------------------- parte 3: el enemigo piensa
+
+/**
+ * La guerra, parte 3: "El enemigo piensa" (decisión en `docs/decisiones.md`). Los planes del jefe de una hueste (no los
+ * de las bestias): mirar antes (exploradores), ir todos juntos por la entrada más débil que conocen, sujetar de frente
+ * y entrar por el costado a la vez, abrir paso rompiendo lo cerrado, cercar o irse. Fingir y cansar son de la parte 7;
+ * cavar y quemar, de la parte 4.
+ */
+export const enum PlanE {
+  Tantear = 0,
+  Masa = 1,
+  DosFrentes = 2,
+  AbrirPaso = 3,
+  Cercar = 4,
+  Irse = 5,
+}
+
+export const PENSAR = {
+  /** Lo que ve uno de ellos en la superficie (casillas, con la vista libre): de día y de noche. [M] */
+  vistaDia: 12,
+  vistaNoche: 6,
+  /** Los exploradores dan la vuelta a la colonia en dos anillos alrededor de la boca (casillas), un punto cada tantas horas. [M] */
+  anillos: [10, 18] as readonly number[],
+  explHoras: 2,
+  /** A cuántas casillas de uno de los nuestros (de la guardia o reclutado) el explorador se ve visto y escapa sin mirar. */
+  espantaDist: 3,
+  /** Inercia: el plan de ahora vale un 15 % más. */
+  inerciaPct: 115,
+  /** Caídos en una entrada que pesan contra volver a ella (por cada uno). */
+  caenPeso: 12,
+  trampaPeso: 15,
+  /** En la batalla del campo: la escuadra que rodea va a tantas casillas al costado de nuestra fila, y espera a las demás hasta tanto (ticks). [M] */
+  flancoDist: 7,
+  flancoEspera: 150,
+  /** Cada cuántos ticks miran las escuadras de ellos en la batalla (la capa de escuadra del anexo). */
+  escuadraCada: 25,
+  /** Se van de la batalla con la mitad de los suyos caída y viéndonos al menos 3 por cada 2 de ellos. */
+  irseCaidosPct: 50,
+  irseRazonPct: 150,
+  /** Un grito como mucho cada tantos ticks. */
+  gritoCada: 60,
+  /** Tope de decisiones que se guardan por hueste (lo que se lee después). */
+  decisionesMax: 24,
+} as const;
+
+/** Lo que cambia por modo (diseño, tabla "Según el modo": cambia la calidad, no la fuerza). */
+export interface PensarDif {
+  planes: readonly PlanE[];
+  /** Exploradores que salen ("mira la mitad" en Calmo). */
+  exploradores: number;
+  /** Cada cuántos ticks vuelve a pensar el jefe. */
+  reaccion: number;
+  /** Años que recuerda el pueblo lo que contaron los que volvieron (0: solo esta guerra). */
+  memoriaAnios: number;
+  /**
+   * Cuánto les cuesta irse mientras tengan comida (se resta a "irse"). En Desquiciado son tercos: encerrarse sigue siendo
+   * peligroso (David, "Dos respuestas"), no se van solo por vernos muchos. [M]
+   */
+  terco: number;
+}
+export const PENSAR_DIF: Readonly<Record<DificultadId, PensarDif>> = {
+  calmo: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.Irse], exploradores: 1, reaccion: 300, memoriaAnios: 0, terco: 0 },
+  clasico: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.DosFrentes, PlanE.AbrirPaso, PlanE.Cercar, PlanE.Irse], exploradores: 2, reaccion: 150, memoriaAnios: 10, terco: 20 },
+  caotico: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.DosFrentes, PlanE.AbrirPaso, PlanE.Cercar, PlanE.Irse], exploradores: 3, reaccion: 80, memoriaAnios: 60, terco: 50 },
+};
+
+/** Lado de una boca respecto de la principal, en palabras ("del norte"). */
+const LADO = ["del norte", "del noreste", "del este", "del sureste", "del sur", "del suroeste", "del oeste", "del noroeste"];
+
+export const PENSAR_TX = {
+  plan: ["mirar antes", "ir todos juntos", "sujetar de frente y rodear", "romper lo cerrado", "cercar", "irse"] as readonly string[],
+  lado: (s: number) => (s < 0 ? "principal" : LADO[s & 7]),
+  /** Lo que grita su jefe al cambiar de plan (solo si es verdad: se vuelve a evaluar contra lo que saben en ese tick). */
+  grito: (jefe: string, plan: number, donde: string): string => {
+    const g = [
+      "«¡Den la vuelta y miren por dónde entrar!»",
+      `«¡Todos juntos a la boca ${donde}!»`,
+      "«¡Ustedes los sujetan; los demás, conmigo por el costado!»",
+      `«¡A romper la boca ${donde}!»`,
+      "«Nadie entra ni sale: que se coman las piedras.»",
+      "«¡Nos vamos! Esto no vale lo que cuesta.»",
+    ][plan];
+    return `${jefe} grita: ${g}`;
+  },
+  gritoAgrupan: (jefe: string) => `${jefe} grita: «¡Ahora, todos a la vez!»`,
+  gritoVuelven: (jefe: string) => `${jefe} grita: «¡A las tiendas!» Los suyos se retiran sin romperse.`,
+  espantado: (quienes: string) => `Uno de ${quienes} rondaba mirando y escapó al vernos.`,
+  /** Las razones (dos por decisión, con su puntaje real; la carta de después las dice). */
+  razon: {
+    sinMirar: (n: number) => `no habían mirado ${n === 1 ? "un lado" : `${n} lados`} de la colonia`,
+    abierta: (d: string) => `vieron abierta la boca ${d}`,
+    floja: (d: string, hp: number, max: number) => `la boca ${d} se veía floja (${hp} de ${max})`,
+    caen: (d: string, n: number) => `en la boca ${d} les cayeron ${n}`,
+    trampa: (d: string) => `en la boca ${d} les saltó una trampa`,
+    comida: (h: number) => (h <= 0 ? "no les quedaba comida" : `les quedaba comida para ${Math.max(1, Math.round(h / 24))} ${Math.round(h / 24) <= 1 ? "día" : "días"}`),
+    pocos: (nos: number, ellos: number) => `nos vieron ${nos} contra sus ${ellos}`,
+    muchos: (nos: number, ellos: number) => `eran ${ellos} y solo vieron ${nos} de los nuestros`,
+    cierra: "sabían que solemos cerrar la boca",
+    sale: "sabían que solemos salir al paso",
+    noRompen: "no podían romper lo cerrado",
+    paciencia: "su jefe es paciente",
+    nada: "no veían otra cosa que hacer",
+  },
+  /** Lo que se lee después: por qué lo hicieron y en qué se equivocaron (solo lo que nosotros podemos saber). */
+  despues: (quienes: string, hechos: string[], errores: string[]): string =>
+    `Lo que hicieron ${quienes}: ${hechos.join("; ")}.${errores.length ? ` ${errores.join(" ")}` : ""}`,
+  hecho: (plan: number, r: string) => `${["miraron alrededor", "fueron todos juntos", "nos sujetaron de frente y rodearon", "rompieron lo cerrado", "nos cercaron", "se fueron"][plan]} porque ${r}`,
+  noSabian: (d: string) => `No sabían de la boca ${d}.`,
+  noSabianTrampa: (t: string) => `No sabían de ${t}.`,
+  recuerdan: (quienes: string) => `${quienes} recuerdan la última guerra: vienen sabiendo por dónde entrar.`,
+} as const;

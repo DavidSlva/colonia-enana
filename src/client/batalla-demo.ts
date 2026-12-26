@@ -5,7 +5,11 @@
  * y se pelea en el pie de la boca; `puerta`: la boca cerrada con su barricada, la golpean y, si cede, bajan. Todo pasa
  * de verdad (el motor de `core/batalla`): la cámara no se mueve sola; «Seguir la pelea» la lleva. La guerra, parte 2:
  * `escuadras` es el campo con cuatro de honda de verdad (hondas de fibra en la mano): los cabos arman una escuadra de
- * honderos que tira desde atrás, y los estandartes se arrastran para mandarlas.
+ * honderos que tira desde atrás, y los estandartes se arrastran para mandarlas. La guerra, parte 3 (el enemigo piensa):
+ * `piensa` cierra dos bocas (la segunda al otro lado) y los deja acampados: sus exploradores dan la vuelta, ven lo que
+ * ven, y su jefe grita lo que decide (romper la más floja, cercar o irse); al irse, la barra dice por qué. `rodean` es
+ * el campo con una hueste que sabe que solemos salir: una escuadra nos sujeta y las demás rodean (sus estandartes rojos
+ * se ven cuando los nuestros los ven).
  */
 import type { Sim } from "../core/sim";
 import { Tile } from "../core/map";
@@ -25,12 +29,19 @@ export function demoBatalla(sim: Sim, caso: string): string {
   for (let a = 0; a < ag.count && a0 < 0; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && ag.pos[a] < m.w * m.h) a0 = a;
   if (a0 < 0) return "No hay nadie arriba para la demo.";
   const x = m.xOf(ag.pos[a0]), y = m.yOf(ag.pos[a0]);
-  if (caso !== "campo" && m.d > 1) {
+  if (caso !== "campo" && caso !== "rodean" && m.d > 1) {
     // Una boca con su sala al pie (la de una colonia que ya bajó).
     const bx = Math.min(m.w - 6, x + 5);
     for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = bx - 4; xx <= bx + 4; xx++) if (m.inBounds(xx, yy, 1)) m.setTile(m.idx(xx, yy, 1), Tile.Open);
     m.setTile(m.idx(bx, y, 0), Tile.Stair);
     m.setTile(m.idx(bx, y, 1), Tile.Stair);
+    if (caso === "piensa") {
+      // La segunda boca, al otro lado, con su pasillo abajo hasta la sala.
+      const cx = Math.max(5, x - 9);
+      for (let xx = cx; xx <= bx - 4; xx++) if (m.inBounds(xx, y, 1)) m.setTile(m.idx(xx, y, 1), Tile.Open);
+      m.setTile(m.idx(cx, y, 0), Tile.Stair);
+      m.setTile(m.idx(cx, y, 1), Tile.Stair);
+    }
   }
   sim.stock.food = Math.max(sim.stock.food, 500);
   sim.apply({ type: "defensa", act: "armar", on: true });
@@ -42,11 +53,24 @@ export function demoBatalla(sim: Sim, caso: string): string {
   h.tCamp = sim.tick;
   h.tFase = sim.tick - 100 * TICKS_POR_HORA;
   const priv = d as unknown as { empezar(h: unknown, donde: string): void; cerrarBocas(): void };
-  if (caso === "campo" || caso === "escuadras" || !d.bocas().length) {
+  if (caso === "piensa" && d.bocas().length) {
+    // Acampados frente a la boca que buscaban; cerramos todo y que miren.
+    h.postura = "cerrar";
+    priv.cerrarBocas();
+    h.fase = FaseHostil.Asedian;
+    h.tx = sim.tick;
+    return "Demo: cerramos las dos bocas; ellos salen a mirar y su jefe decide con lo que ve.";
+  }
+  if (caso === "rodean" && h.cr) {
+    // Su pueblo recuerda que salimos al paso: vienen a rodear.
+    h.cr.hab = [0, 100];
+    h.cr.nos = 16;
+  }
+  if (caso === "campo" || caso === "escuadras" || caso === "rodean" || !d.bocas().length) {
     h.fase = FaseHostil.Acampan;
     h.postura = "salir";
     priv.empezar(h, "campo");
-    return "Demo: salimos al paso; la batalla es en el campo.";
+    return caso === "rodean" ? "Demo: salimos al paso y ellos saben que salimos: miren los costados." : "Demo: salimos al paso; la batalla es en el campo.";
   }
   h.postura = "cerrar";
   h.fase = FaseHostil.Asedian;

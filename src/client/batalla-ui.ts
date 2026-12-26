@@ -12,6 +12,9 @@
  *   señal) y ¡Atrás!. La hoja de una escuadra: papel, cuándo vuelven, esperar la señal, que siga el cabo y quién va
  *   con quién (pasar a uno a otra escuadra).
  * - La cámara nunca se mueve sola. Si no tocas nada, los cabos siguen su plan.
+ * - Parte 3: las escuadras de ellos que los nuestros ven llevan un estandarte rojo oscuro que no se toca (fila cerrada o
+ *   sueltos, cuántos se ven, si vuelven a sus tiendas o huyen) y el último grito de su jefe va arriba un rato. La que
+ *   rodea sin que nadie la vea no sale.
  */
 import type { BatallaVista, Snapshot, ToSim } from "../core/protocol";
 import type { EscuadraVista } from "../core/batalla/escuadras";
@@ -58,6 +61,9 @@ let hojaQ = -1;
 let barraClave = "";
 let raf = 0;
 const banderas = new Map<number, HTMLDivElement>();
+/** Parte 3: los estandartes de ellos (no se tocan) y el grito de su jefe. */
+const suyas = new Map<number, HTMLDivElement>();
+let gritoEl: HTMLDivElement | null = null;
 /** El arrastre de un estandarte en curso. */
 let arr: { id: number; q: number; sx: number; sy: number; libre: boolean; pts: [number, number, number][] } | null = null;
 /** Escuadra del menú de cuatro opciones abierto (−1 ninguno). */
@@ -117,9 +123,10 @@ function desmontar(): void {
   hoja?.close();
   capa.remove();
   barra?.remove();
-  capa = barra = null;
+  capa = barra = gritoEl = null;
   svg = null;
   banderas.clear();
+  suyas.clear();
   document.body.classList.remove("en-batalla");
 }
 
@@ -186,6 +193,7 @@ function posicionar(): void {
   }
   for (const [i, el] of banderas) if (!vivos.has(i)) (el.remove(), banderas.delete(i));
   if (svg.innerHTML !== lineas) svg.innerHTML = lineas;
+  ellos();
   if (menu && menuQ >= 0) {
     const q = escuadra(menuQ), el = banderas.get(menuQ);
     if (!q || q.rota || !el || el.hidden) cerrarMenu();
@@ -194,6 +202,41 @@ function posicionar(): void {
       // Cerca de arriba, las opciones van debajo del estandarte.
       menu.classList.toggle("abajo", el.getBoundingClientRect().top < 200);
     }
+  }
+}
+
+/** Parte 3: los estandartes de ellos donde caen hoy y el grito de su jefe (solo se ven; el dedo pasa de largo). */
+function ellos(): void {
+  if (!capa || !ult) return;
+  const vivas = new Set<number>();
+  for (const q of ult.ellos ?? []) {
+    vivas.add(q.i);
+    let el = suyas.get(q.i);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "estandarte suyo";
+      capa.appendChild(el);
+      suyas.set(q.i, el);
+    }
+    const txt = `${q.huye ? "💨" : q.mo === 3 ? "↩" : q.fo ? "⛨" : "⚔"}${q.n}`;
+    if (el.dataset.t !== txt) {
+      el.dataset.t = txt;
+      el.innerHTML = `<span class="asta"></span><span class="tela">${txt}</span>`;
+    }
+    const p = aPantalla(q.x, q.y, q.z, 1.8);
+    el.hidden = !p;
+    if (p) el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
+  }
+  for (const [i, el] of suyas) if (!vivas.has(i)) (el.remove(), suyas.delete(i));
+  const g = ult.grito ?? "";
+  if (g && !gritoEl) {
+    gritoEl = document.createElement("div");
+    gritoEl.id = "batalla-grito";
+    capa.appendChild(gritoEl);
+  }
+  if (gritoEl) {
+    if (gritoEl.textContent !== g) gritoEl.textContent = g;
+    gritoEl.hidden = !g;
   }
 }
 
@@ -452,6 +495,9 @@ function estilo(): void {
 .estandarte .tela { position: absolute; left: 2px; top: -40px; min-width: 30px; height: 26px; padding: 0 4px; border-radius: 2px 8px 8px 2px; font-size: 17px; line-height: 26px; text-align: center; box-shadow: 0 1px 4px #0009; border: 2px solid #fff6; }
 .estandarte.mando .tela { border-color: #fff; }
 .estandarte.rota { opacity: .45; }
+.estandarte.suyo .asta { background: #1a1010; }
+.estandarte.suyo .tela { background: #6b1e1e; color: #f3e6d0; font-size: 14px; border-color: #0006; }
+#batalla-grito { position: absolute; left: 50%; top: calc(var(--sat, 0px) + 56px); transform: translateX(-50%); max-width: min(92vw, 520px); padding: 6px 10px; border-radius: 8px; background: #2a1414e6; color: #f3e6d0; font-size: 14px; text-align: center; }
 #batalla-menu { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 5; }
 #batalla-menu button { position: absolute; width: 56px; height: 52px; margin: -26px 0 0 -28px; border-radius: 12px; background: #1d1813ee; color: #f3e6d0; border: 2px solid #8a6a3a; font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 #batalla-menu button span { font-size: 20px; line-height: 1; }

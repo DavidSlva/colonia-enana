@@ -9,6 +9,7 @@ import type { GameMap } from "../map";
 import { BATALLA, BATALLA_DIF, BATALLA_TX, Modo, Papel, Tiro } from "../../content/batalla";
 import type { DificultadId } from "../../content/dificultad";
 import { asegurar, local, puestosDe, Est, Plan, type Batalla, type BatallaP2 } from "./motor";
+import { vistaLibreMapa } from "./pensar";
 
 const R = BATALLA;
 const enPie = (s: number) => s === Est.Pelea || s === Est.Llega;
@@ -101,7 +102,7 @@ export function planCabos(b0: Batalla, m: GameMap, dif: DificultadId, ancla = -1
 }
 
 /** La casilla caminable de la caja más cercana a x, y, z (hasta 2 casillas), o −1. */
-function cercaPisable(b: Batalla, m: GameMap, x: number, y: number, z: number): number {
+export function cercaPisable(b: Batalla, m: GameMap, x: number, y: number, z: number): number {
   for (let r = 0; r <= 2; r++)
     for (let dy = -r; dy <= r; dy++)
       for (let dx = -r; dx <= r; dx++) {
@@ -322,6 +323,55 @@ export function vistaEscuadras(b0: Batalla, m: GameMap, nombre: (u: number) => s
       x: Math.round(x / gente.length), y: Math.round(y / gente.length), z, n: gente.length, n0: b.eN[e], animo: b.eMo[e], animo0: b.eMo0[e],
       ruta, puestos, prop: BATALLA_TX.proposito(b.ePa[e], b.eModo[e], b.plan, ruta.length > 0, !!b.eEsp[e]), honda, gente,
     });
+  }
+  return out;
+}
+
+/** Parte 3: una escuadra de ellos en pantalla (solo lo que los nuestros ven: sin tocar, sin órdenes). */
+export interface EscuadraEllos {
+  i: number;
+  x: number;
+  y: number;
+  z: number;
+  /** En pie, vistos. */
+  n: number;
+  /** 1 fila cerrada. */
+  fo: number;
+  mo: number;
+  /** Se rompió y huye. */
+  huye: boolean;
+}
+
+/**
+ * Las escuadras de ellos que algún vivo de los nuestros ve (mismo nivel, a `r` casillas, la vista libre): la que rodea
+ * sin que nadie la vea no sale (cimiento: se ve lo que se sabe). Sin pedir campos: lee posiciones.
+ */
+export function vistaEllos(b0: Batalla, m: GameMap, r: number): EscuadraEllos[] {
+  const b = asegurar(b0);
+  const nos: number[] = [];
+  for (let u = 0; u < b.lado.length; u++) if (b.lado[u] === 0 && b.st[u] === Est.Pelea) nos.push(b.pos[u]);
+  const out: EscuadraEllos[] = [];
+  for (let e = 0; e < b.eLado.length; e++) {
+    if (b.eLado[e] !== 1) continue;
+    let x = 0, y = 0, z = -1, n = 0;
+    for (let u = 0; u < b.lado.length; u++) {
+      if (b.es[u] !== e || (b.st[u] !== Est.Pelea && b.st[u] !== Est.Huye)) continue;
+      const p = b.pos[u];
+      let visto = false;
+      for (const q of nos) {
+        if (m.zOf(q) !== m.zOf(p) || Math.max(Math.abs(m.xOf(q) - m.xOf(p)), Math.abs(m.yOf(q) - m.yOf(p))) > r) continue;
+        if (vistaLibreMapa(m, q, p)) {
+          visto = true;
+          break;
+        }
+      }
+      if (!visto) continue;
+      x += m.xOf(p);
+      y += m.yOf(p);
+      if (z < 0) z = m.zOf(p);
+      n++;
+    }
+    if (n) out.push({ i: e, x: Math.round(x / n), y: Math.round(y / n), z, n, fo: b.eFo[e], mo: b.eModo[e], huye: !!b.eRota[e] });
   }
   return out;
 }

@@ -48,6 +48,19 @@ function rarezasEras(r: R, o: O): void {
   r.objs(o.vis, ["i"], [], ["n", "id", "des", "t", "p", "i", "c", "x", "u"], "vis.");
 }
 
+/** La guerra, parte 3 (batalla/pensar.ts): las bocas que vio una hueste. */
+const ENTRADA_VISTA = ["p", "t", "cer", "hp", "max", "def", "caen", "trampa"];
+function creenciaCasillas(r: R, cr: unknown, donde: string): void {
+  r.obj(cr, ["c"], [], ["c", "ent", "mir", "nos", "nosT", "hab", "hue"], donde);
+  if (cr && typeof cr === "object") r.objs((cr as O).ent, ["p"], [], ENTRADA_VISTA, `${donde}ent.`);
+}
+/** Las decisiones de su jefe: la boca del plan y, en las razones que nombran una boca, su casilla (las demás son cuentas). */
+function decisionesCasillas(r: R, dec: unknown): void {
+  r.objs(dec, ["obj"], [], ["t", "plan", "obj", "r", "v", "alt", "altV"], "hostiles.dec.");
+  for (const d of (Array.isArray(dec) ? dec : []) as O[])
+    for (const z of (Array.isArray(d.r) ? d.r : []) as unknown[][]) if (["abierta", "floja", "caen", "trampa"].includes(z[0] as string)) z[1] = r.i(z[1]);
+}
+
 /** Los bloques JSON: claves conocidas y cómo se renumeran. */
 const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) => void }> = {
   agua: {
@@ -452,11 +465,27 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       r.objs(o.obras, ["pos"], [], ["id", "k", "pos", "e", "t", "card", "causa", "hp", "tranca", "n"], "obras.");
       r.objs(o.hostiles, ["boca", "camp", "frente"], [], [
         "id", "bando", "guerra", "nombre", "razon", "piedra", "mineral", "grupo", "comida", "fase", "t0", "tCamp", "tFase", "borde", "boca", "camp", "frente",
-        "card", "postura", "diaChoque", "choques", "dias", "bajas", "llevan", "bestia",
+        "card", "postura", "diaChoque", "choques", "dias", "bajas", "llevan", "bestia", "cr", "pl", "dec", "tx", "gr", "n0", "ts",
       ], "hostiles.");
+      // La guerra, parte 3: lo que cada hueste sabe (la boca que buscaba, las bocas vistas, su plan y sus decisiones).
+      for (const h of (o.hostiles as O[]) ?? []) {
+        creenciaCasillas(r, h.cr, "hostiles.cr.");
+        r.obj(h.pl, ["obj"], [], ["plan", "obj", "t", "g"], "hostiles.pl.");
+        decisionesCasillas(r, h.dec);
+      }
       r.obj(o.choque, ["boca"], [], ["h", "lance", "max", "donde", "ag", "nos", "caidos", "golpes", "causas", "boca", "mods", "saltaron"], "choque.");
       r.objs(o.cerradas, ["pos"], [], ["pos", "hp", "max", "tile"], "cerradas.");
       r.filas(o.uso, [0]);
+    },
+  },
+  // La guerra, parte 3 (batalla/memoria.ts): lo que recuerda cada pueblo, con las casillas de las bocas que vieron.
+  "guerra-memoria": {
+    claves: ["f", "m"],
+    f: (r, o) => {
+      for (const [k, mp] of Object.entries((o.m as Record<string, O>) ?? {})) {
+        r.claves(mp, ["t", "ent", "hab", "mir"], `m.${k}.`);
+        r.objs(mp.ent, ["p"], [], ENTRADA_VISTA, `m.${k}.ent.`);
+      }
     },
   },
   // Peleas, parte 7 (defensa/huellas.ts): [tick, casilla del frente, dónde, golpes, caídos, bajas, quién cedió].
