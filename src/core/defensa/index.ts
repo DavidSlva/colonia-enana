@@ -43,7 +43,7 @@
  */
 import { salasOf } from "../systems/salas";
 import { Activity, Tier } from "../agents";
-import { Tile } from "../map";
+import { Tile, type GameMap } from "../map";
 import type { Sim, Command } from "../sim";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { HechoTipo } from "../cronica/api";
@@ -461,10 +461,27 @@ export class Defensa {
   /** Las bocas: escaleras de la superficie (y las cerradas por la defensa). En orden del mapa. */
   bocas(): number[] {
     const m = this.sim.map;
+    // Guerra, parte 3 (costo): la hueste que piensa las pide cada hora. Lo mismo mientras el mapa (su `version`, que sube
+    // con cada `setTile`) y las cerradas no cambien; se devuelve una copia.
+    const clave = `${m.version}:${m.size}:${this.cerradas.map((c) => c.pos).join(",")}`;
+    if (this.bocasCache && this.bocasCache[0] === m && this.bocasCache[1] === clave) return this.bocasCache[2].slice();
+    const out = this.bocasCalc();
+    this.bocasCache = [m, clave, out.slice()];
+    return out;
+  }
+  private bocasCache: [GameMap, string, number[]] | null = null;
+
+  private bocasCalc(): number[] {
+    const m = this.sim.map;
     const P = m.w * m.h;
     const out: number[] = [];
-    const cerr = new Set(this.cerradas.map((c) => c.pos));
-    for (let i = 0; i < P; i++) if (m.tiles[i] === Tile.Stair || cerr.has(i)) out.push(i);
+    // Las escaleras de arriba, en orden, y las cerradas que ya no son escalera (en su lugar del orden). Sin un Set por
+    // casilla: la parte 3 lo pide cada hora con mapas grandes.
+    const t = m.tiles;
+    for (let i = 0; i < P; i++) if (t[i] === Tile.Stair) out.push(i);
+    let extra = false;
+    for (const c of this.cerradas) if (c.pos >= 0 && c.pos < P && t[c.pos] !== Tile.Stair && !out.includes(c.pos)) (out.push(c.pos), (extra = true));
+    if (extra) out.sort((a, b) => a - b);
     return out;
   }
 
@@ -1120,7 +1137,11 @@ export class Defensa {
   }
 
   /** Lo que hay de verdad (para los ojos: `ver` deja pasar solo lo que se ve). */
-  private mundo(): Mundo {
+  /**
+   * Lo que hay de verdad cerca de los ojos de esta hora. Solo los nuestros a `r + 3` casillas de algún ojo: `ver` cuenta
+   * a los que están a `r` de un ojo y a 3 de una boca que ese ojo ve, así que los demás no cambian nada (costo).
+   */
+  private mundo(ojos: number[], r: number): Mundo {
     const m = this.sim.map;
     const P = m.w * m.h;
     const bocas = this.bocas().map((p) => {
@@ -1129,7 +1150,20 @@ export class Defensa {
     });
     const ag = this.sim.agents;
     const nuestros: number[] = [];
-    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && ag.pos[a] < P) nuestros.push(ag.pos[a]);
+    const R = r + 3;
+    const ox = ojos.map((o) => m.xOf(o)), oy = ojos.map((o) => m.yOf(o));
+    const tier = ag.tier, act = ag.activity, pos = ag.pos, W = m.w, n = ag.count;
+    for (let a = 0; a < n; a++) {
+      if (tier[a] !== Tier.Detailed) continue;
+      const p = pos[a];
+      if (act[a] === Activity.Dead || p >= P) continue;
+      const x = p % W, y = (p - x) / W;
+      for (let k = 0; k < ox.length; k++)
+        if (Math.abs(x - ox[k]) <= R && Math.abs(y - oy[k]) <= R) {
+          nuestros.push(p);
+          break;
+        }
+    }
     return { bocas, nuestros };
   }
 
@@ -1154,7 +1188,6 @@ export class Defensa {
     const m = sim.map;
     const P = m.w * m.h;
     const r = this.vistaR();
-    const w = this.mundo();
     // Al acampar salen los exploradores (dan la vuelta mientras el resto arma el campamento).
     if ((h.tx === undefined || h.tx < 0) && h.fase === FaseHostil.Acampan) h.tx = sim.tick;
     let vistos = 0;
@@ -1164,15 +1197,16 @@ export class Defensa {
       if (p >= 0 && p < P) ojos.push(p);
     } else if (h.fase !== FaseHostil.Retiran && h.fase !== FaseHostil.Fuera) ojos.push(h.camp % P);
     // Los exploradores: el que pasa a pocas casillas de uno de los nuestros armado se ve visto y escapa sin mirar.
-    const ex = this.st.extra;
-    const ag = sim.agents;
-    const guardia = new Set(this.agentesGuardia());
-    for (const p of this.exploradores(h)) {
+    const exs = this.exploradores(h);
+    // Los nuestros armados de arriba (la guardia y los reclutados), una vez por hora y no por explorador.
+    let armados: number[] | null = null;
+    for (const p of exs) {
       if (p < 0) continue;
+      armados ??= this.armadosArriba();
       let visto = false;
-      for (let a = 0; a < ag.count && !visto; a++) {
-        if (ag.activity[a] === Activity.Dead || ag.pos[a] >= P || !(guardia.has(a) || (a < ex.capacity && ex.drafted[a] === 1))) continue;
-        if (Math.max(Math.abs(m.xOf(ag.pos[a]) - m.xOf(p)), Math.abs(m.yOf(ag.pos[a]) - m.yOf(p))) <= PENSAR.espantaDist) visto = true;
+      for (let k = 0; k < armados.length && !visto; k++) {
+        const q = armados[k];
+        if (Math.max(Math.abs(m.xOf(q) - m.xOf(p)), Math.abs(m.yOf(q) - m.yOf(p))) <= PENSAR.espantaDist) visto = true;
       }
       if (visto) {
         if (!cr.hue) sim.say(PENSAR_TX.espantado(h.nombre));
@@ -1181,8 +1215,26 @@ export class Defensa {
       }
       ojos.push(p);
     }
+    const w = this.mundo(ojos, r);
     for (const o of ojos) vistos = Math.max(vistos, ver(cr, m, o, r, w, sim.tick));
     contar(cr, vistos, sim.tick, DAY);
+  }
+
+  /** Dónde están los nuestros armados en la superficie (la guardia o reclutados, vivos). */
+  private armadosArriba(): number[] {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const ex = this.st.extra;
+    const P = sim.map.w * sim.map.h;
+    const out: number[] = [];
+    const guardia = new Uint8Array(ag.count);
+    for (const a of this.agentesGuardia()) guardia[a] = 1;
+    const dr = ex.drafted, cap = ex.capacity, act = ag.activity, pos = ag.pos, n = ag.count;
+    for (let a = 0; a < n; a++) {
+      if (!(guardia[a] === 1 || (a < cap && dr[a] === 1)) || act[a] === Activity.Dead || pos[a] >= P) continue;
+      out.push(pos[a]);
+    }
+    return out;
   }
 
   private propias(h: Hostil): Propias {

@@ -19,6 +19,8 @@ import { vistaEllos } from "./escuadras";
 import { creenciaNueva, decidir, jefeDe, planCampo, escuadrasEllos, ver, verdad, type Mundo } from "./pensar";
 import { MEMORIA_BLOB } from "./memoria";
 import { aguanteInicial } from "../guerra/formula";
+import { Tier } from "../agents";
+import { perfLimit, mejorDe } from "../testing/perf";
 
 const DAY = TICKS_PER_DAY;
 const OPTS = (dif?: DificultadId) => ({ events: { director: false, goals: false }, eras: false, ...(dif ? { dificultad: dif } : {}) }) as Parameters<typeof registerSystems>[1];
@@ -269,4 +271,49 @@ describe("guerra, parte 3: en el campo", () => {
     expect(b.dichos).toEqual(a.dichos);
     expect([PlanE.Masa, PlanE.DosFrentes]).toContain(a.h.dec?.[0]?.plan);
   }, 240_000);
+});
+
+describe("guerra, parte 3: costo (cimiento 7)", () => {
+  it("lo que piensa una hueste por hora (mirar con los exploradores y decidir) con 500 N0 + 10 000 N1 cuesta poco", () => {
+    const sim = new Sim({ w: 128, h: 128, d: 3, seed: 81, colonists: 500 });
+    const m = sim.map;
+    const P = m.w * m.h;
+    for (let i = 0; i < P; i++) m.tiles[i] = Tile.Open;
+    for (let i = P; i < 3 * P; i++) m.tiles[i] = Tile.Rock;
+    for (let y = 54; y <= 74; y++) for (let x = 54; x <= 74; x++) m.tiles[m.idx(x, y, 1)] = Tile.Open;
+    for (const [x, y] of [[64, 64], [56, 56], [72, 72]]) {
+      m.tiles[m.idx(x, y, 0)] = Tile.Stair;
+      m.tiles[m.idx(x, y, 1)] = Tile.Stair;
+    }
+    m.version++;
+    registerSystems(sim, OPTS("caotico"));
+    const n1 = sim.freeSpotsNear(64, 64, 0, 4000);
+    for (let k = 0; k < 10_000; k++) sim.spawn(n1[k % n1.length], Tier.Simple);
+    sim.stock.food = 1e6;
+    const d = defensaOf(sim)!;
+    d.dif = "caotico";
+    d.nivel = "muchos";
+    d.elegirGuardia();
+    const id = d.llega({ k: "clan", clan: 1 }, 1, 40, { nombre: "los Rok", razon: "Por el grano", piedra: 0, mineral: 0, borde: 0 });
+    const h = d.hostiles.find((x) => x.id === id)!;
+    for (let k = 0; k < 2 * DAY && h.card < 0; k++) sim.step();
+    sim.apply({ type: "choose", card: h.card, option: d.opciones(h).indexOf("cerrar") });
+    for (let k = 0; k < DAY && h.fase !== FaseHostil.Asedian; k++) sim.step();
+    expect(h.fase).toBe(FaseHostil.Asedian);
+    h.tx = sim.tick; // los exploradores afuera (la medida más cara)
+    h.cr!.mir.fill(-1);
+    const priv = d as unknown as { mirar(h: Hostil): void; propias(h: Hostil): { n: number; n0: number; comidaH: number; rompe: boolean; cerrado: boolean } };
+    const N = 50;
+    const tope = perfLimit(0.5);
+    const r = mejorDe({ ms: tope }, () => {
+      const t0 = performance.now();
+      for (let k = 0; k < N; k++) {
+        priv.mirar(h);
+        decidir(h.cr!, priv.propias(h), jefeDe(sim.seed, "clan:1"), "caotico", { plan: -1, obj: -1 }, sim.tick);
+      }
+      return { ms: (performance.now() - t0) / N };
+    });
+    console.log(`[pensar] una hora de una hueste de 40 con 3 exploradores, 500 N0 + 10 000 N1, 128 × 128: ${r.ms.toFixed(3)} ms`);
+    expect(r.ms).toBeLessThan(tope);
+  }, 120_000);
 });
