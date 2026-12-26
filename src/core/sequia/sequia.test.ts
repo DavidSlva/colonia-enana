@@ -11,7 +11,11 @@ import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { worldCase, checkSaveResume } from "../testing/guardado";
 import { huertosOf } from "../systems/huertos";
 import { aguaOf } from "../systems/agua";
-import { climateOf } from "../systems/clima";
+import { climateOf, ponerSequiaClima } from "../systems/clima";
+import { Tile } from "../map";
+import { Tier } from "../agents";
+import { CONTRAST_SITES } from "../testing/lugares";
+import { perfLimit, mejorDe } from "../testing/perf";
 import { topeSequia } from "../systems/sitio-huerto";
 import { TOPE_SEQUIA_PCT, TOPE_SEQUIA_RIO_PCT } from "../systems/tuning";
 import { HechoTipo } from "../cronica/api";
@@ -212,4 +216,52 @@ describe("Sequías: guardar a mitad y seguir", () => {
     expect(o.a[1]).toBe(2);
     expect(o.a[2]).toBe(2 * TICKS_PER_YEAR + 3 * TICKS_PER_DAY);
   });
+});
+
+describe("Sequías: costo", () => {
+  it("los bancales en sequía (con la busca del río) caben en el costo de la fase 6f: < 0,02 ms por tick, ninguna pasada > 8 ms", () => {
+    // La escena de huertos.test.ts (500 N0, 10 000 N1, 1 200 casillas de bancal secas en el desierto), con la sequía
+    // puesta: cada bancal pregunta además si le llega un río o un acuífero (`topeSequia`). Mismos topes.
+    const topes = { perTick: perfLimit(0.02), worst: perfLimit(8) };
+    let tope = 0;
+    const r = mejorDe(topes, () => {
+      const sim = new Sim({ w: 128, h: 128, d: 10, seed: 7, colonists: 0, site: CONTRAST_SITES.desierto });
+      const m = sim.map;
+      const plane = m.w * m.h;
+      for (let i = plane; i < 2 * plane; i++) m.tiles[i] = Tile.Rock;
+      for (let y = 10; y < 110; y++) for (let x = 10; x < 110; x++) m.tiles[m.idx(x, y, 1)] = Tile.Open;
+      for (let k = 0; k < 500; k++) sim.spawn(m.idx(10 + (k % 100), 100 + Math.floor(k / 100), 1));
+      for (let k = 0; k < 10_000; k++) {
+        const i = m.idx(10 + (k % 100), 10 + Math.floor(k / 100), 0);
+        if (m.tiles[i] !== Tile.Open) m.tiles[i] = Tile.Open;
+        sim.spawn(i, Tier.Simple);
+      }
+      registerSystems(sim, { events: false });
+      ponerSequiaClima(sim, () => true);
+      sim.stock.stone = 10_000;
+      sim.stock.food = 100_000;
+      sim.apply({ type: "farm", x0: 20, y0: 20, x1: 59, y1: 49, z: 1 });
+      sim.step();
+      const h = huertosOf(sim)!;
+      h.ensure();
+      const period = TICKS_PER_DAY / 24;
+      h.run();
+      const N = 24 * 20;
+      let worst = 0;
+      const t0 = performance.now();
+      for (let k = 0; k < N; k++) {
+        sim.tick += period;
+        const a = performance.now();
+        h.run();
+        worst = Math.max(worst, performance.now() - a);
+      }
+      const perTick = (performance.now() - t0) / (N * period);
+      tope = Math.max(...(h as unknown as { bancales: Bancal[] }).bancales.map((b) => b.pct));
+      return { perTick, worst };
+    });
+    console.log(`[perf] huertos en sequía: ${r.perTick.toFixed(4)} ms por tick, peor tajada ${r.worst.toFixed(2)} ms`);
+    expect(tope).toBeLessThanOrEqual(TOPE_SEQUIA_PCT);
+    expect(r.perTick).toBeLessThan(topes.perTick);
+    expect(r.worst).toBeLessThan(topes.worst);
+  }, 60_000);
 });
