@@ -8,7 +8,7 @@
 // que los paneles (los encuentra en el import() de main-*.js): sin conexión el 3D sigue andando. Cuesta ~150 KB
 // comprimidos una vez por versión; en un teléfono que se queda en 2D se descargan igual (no se piden al dibujar).
 // v5 (2026-12-26, bundle-1): las tarjetas de animal, hoguera y almacén pasan a los paneles y formas.ts sale del
-// bundle principal (main-*.js bajó de 259,7 a 237 KB).
+// bundle principal (main-*.js bajó de 259,9 a 237,3 KB).
 const CACHE = "colonia-v5";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 // Rutas entre comillas a archivos estáticos; se resuelven respecto al archivo que las nombra

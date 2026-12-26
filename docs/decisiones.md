@@ -6563,8 +6563,8 @@ La caída de la colonia no cambia de forma sistemática: los mismos días ± 3 (
 3. **Guardas nuevas en `revisar-bundle.mjs`**: "Rumiante de patas finas" (la tabla de especies, núcleo) en `DEL_NUCLEO` y "obsidiana escogida" (`formas.ts`) en `DE_PANELES`, para que no vuelvan por un import estático.
 4. `public/sw.js`: `CACHE` a `colonia-v5` (cambió cómo se parten los JS).
 
-**Resultado.** `main-*.js` 259,7 → 237,0 KB (−22,7 KB); `paneles-*.js` 142,8 → 149,4 KB; `formas.ts` queda en su propia parte compartida (la piden los paneles, las piezas y las demos; no está entre los import estáticos de `main-*.js`). Nada cambia en el juego ni en el `stateHash`.
+**Resultado.** `main-*.js` 259,9 → 237,3 KB (−22,6 KB, medido tras unir con main ya con ciudades-2); `paneles-*.js` 142,8 → 149,4 KB; `formas.ts` queda en su propia parte compartida (la piden los paneles, las piezas y las demos; no está entre los import estáticos de `main-*.js`). Nada cambia en el juego ni en el `stateHash`.
 
-**Verificado** con Playwright en Pixel 7 sobre `vite preview`: partida nueva, almacén, lista y ficha de un colono, crónica, mapa del mundo, defensa, la tarjeta de un animal (`?demo=crianza` + `verAnimal`) y `?demo=batalla&caso=escuadras`, sin errores en consola.
+**Verificado** con Playwright en Pixel 7 sobre `vite preview`: partida nueva, almacén, lista y ficha de un colono, crónica, mapa del mundo, defensa, la tarjeta de un animal (`?demo=crianza` + `verAnimal`) `?demo=batalla&caso=escuadras` y la visita de `?demo=ciudad&era=2&estado=viva`, sin errores en consola.
 
 **Pendiente (lo que queda grande en el principal).** `main.ts` mismo: los manejadores de la tarjeta de casilla (`onTileInfo`), del saber, la crónica, la guerra y la defensa, las crías y las criaturas en la tarjeta se podrían mover a módulos perezosos que reciban el contexto; es más invasivo y conviene hacerlo cuando una parte nueva lo pida.
