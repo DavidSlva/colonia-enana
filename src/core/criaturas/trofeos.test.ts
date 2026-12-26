@@ -259,7 +259,11 @@ describe("C5e · guardar y seguir", () => {
 
     const g = caravana(21);
     const w = g.car.co.world;
-    const c = w.world.clans.filter((k) => !w.gone[k.id]).sort((a, b) => w.distance(a) - w.distance(b) || a.id - b.id).find((k) => g.car.plan(0, k.id).ok)!;
+    const c = w.world.clans.filter((k) => !w.gone[k.id]).sort((a, b) => w.distance(a) - w.distance(b) || a.id - b.id).find((k) => {
+      // Ciudades vecinas, parte 2: sin nada que llevar el plan también es "ok" (van a mirar); aquí se busca uno que lleve.
+      const p = g.car.plan(0, k.id);
+      return p.ok && !p.mirar;
+    })!;
     g.sim.apply({ type: "trato", act: "ir", clan: c.id });
     const cc = g.sim.cards.find((k) => k.source === "comercio:caravana" && k.options.length === 2)!;
     g.sim.apply({ type: "choose", card: cc.id, option: 1 });
