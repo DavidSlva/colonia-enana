@@ -48,6 +48,9 @@ export interface Actor {
   acc?: AccionId | "grito";
   k?: number;
   sem?: number;
+  /** Peleas, parte 5: lo que lleva en la mano mientras dura (`ColonoVista.gear`; el cazador que todavía no cargó la
+   *  presa, o que tiró la lanza). Sin él, lo de la foto. */
+  gear?: number;
 }
 /** Uno de ellos con cuerpo de enano. */
 export interface Cuerpo { clave: number; X: number; Y: number; Z: number; clan: number; jefe: boolean; arma: ArmaGolpe; /** Su cara: la misma de pie y caído. */ cara: number }

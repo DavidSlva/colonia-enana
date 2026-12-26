@@ -79,17 +79,28 @@ export function parte(detalle: Detalle, semilla: number, max: number, f: (k: For
  */
 export class Marco {
   X = 0; Y = 0; Z = 0; giro = 0; inclina = 0; s = 1;
-  private cy = 1; private sy = 0; private ci = 1; private si = 0;
+  /** Peleas, parte 5 (2026-12-26): de lado (giro alrededor del eje Z del cuerpo, antes de inclinar), sobre un eje a
+   *  `pivote` de alto (la presa que cae de costado). 0 por omisión: nada de lo de antes cambia. */
+  ladea = 0; pivote = 0;
+  private cy = 1; private sy = 0; private ci = 1; private si = 0; private cl = 1; private sl = 0;
   /** Último punto calculado por `punto` (en el mundo). */
   px = 0; py = 0; pz = 0;
-  fijar(X: number, Y: number, Z: number, giro: number, inclina: number, s: number): this {
+  fijar(X: number, Y: number, Z: number, giro: number, inclina: number, s: number, ladea = 0, pivote = 0): this {
     this.X = X; this.Y = Y; this.Z = Z; this.giro = giro; this.inclina = inclina; this.s = s;
     this.cy = Math.cos(giro); this.sy = Math.sin(giro); this.ci = Math.cos(inclina); this.si = Math.sin(inclina);
+    this.ladea = ladea; this.pivote = pivote; this.cl = Math.cos(ladea); this.sl = Math.sin(ladea);
     return this;
   }
   /** Punto (ox, oy, oz) del cuerpo en el mundo, en px/py/pz. */
   punto(ox: number, oy: number, oz: number): void {
     const s = this.s;
+    if (this.ladea !== 0) {
+      // Primero de lado (Z, sobre el eje a `pivote` de alto).
+      const y0 = oy - this.pivote;
+      const x2 = ox * this.cl - y0 * this.sl;
+      oy = ox * this.sl + y0 * this.cl + this.pivote;
+      ox = x2;
+    }
     // Primero X (inclina), después Y (giro): y' = y·cos − z·sin; z' = y·sin + z·cos; x'' = x·cos + z'·sin; z'' = −x·sin + z'·cos.
     const y1 = (oy * this.ci - oz * this.si) * s, z1 = (oy * this.si + oz * this.ci) * s, x1 = ox * s;
     this.px = this.X + x1 * this.cy + z1 * this.sy;
@@ -102,11 +113,13 @@ export class Marco {
   }
   poner(emitir: Emitir, p: number, ox: number, oy: number, oz: number, inc = 0, color?: number, id?: number, esc = 1, giroExtra = 0): void {
     this.punto(ox, oy, oz);
-    emitir(p, this.px, this.py, this.pz, this.giro + giroExtra, this.s * esc, color, id, this.inclina + inc);
+    if (this.ladea !== 0) emitir(p, this.px, this.py, this.pz, this.giro + giroExtra, this.s * esc, color, id, this.inclina + inc, this.ladea);
+    else emitir(p, this.px, this.py, this.pz, this.giro + giroExtra, this.s * esc, color, id, this.inclina + inc);
   }
   /** Emite en el último punto calculado. */
   aqui(emitir: Emitir, p: number, inc = 0, color?: number, id?: number, esc = 1, giroExtra = 0): void {
-    emitir(p, this.px, this.py, this.pz, this.giro + giroExtra, this.s * esc, color, id, this.inclina + inc);
+    if (this.ladea !== 0) emitir(p, this.px, this.py, this.pz, this.giro + giroExtra, this.s * esc, color, id, this.inclina + inc, this.ladea);
+    else emitir(p, this.px, this.py, this.pz, this.giro + giroExtra, this.s * esc, color, id, this.inclina + inc);
   }
 }
 

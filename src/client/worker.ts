@@ -12,6 +12,7 @@ import { demoEnfermeria } from "./enfermeria-demo"; // E5, ?demo=enfermeria
 import { guerraTres } from "./guerra-vista";
 import { llegadaTres } from "./llegada-vista"; // Peleas, parte 3
 import { asaltoTres } from "./asalto-vista"; // Peleas, parte 4
+import { cazaTres } from "./caza-vista"; // Peleas, parte 5
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
@@ -486,6 +487,9 @@ function snapshot(): void {
   // Peleas, parte 4: el ariete en la boca, las trampas que saltaron y los que huyen (src/client/asalto-vista.ts).
   const a3 = asaltoTres(sim);
   if (a3) snap.asalto3d = a3;
+  // Peleas, parte 5: la caza, las fieras chicas y las riñas (src/client/caza-vista.ts).
+  const c3 = cazaTres(sim);
+  if (c3) snap.caza3d = c3;
   // Enfermería E5: camas de curar y cuidado de cada colono para el 3D (src/client/enfermeria-vista.ts), en cada foto.
   const e3 = enfermeriaTres(sim);
   if (e3) snap.enfermeria3d = e3;

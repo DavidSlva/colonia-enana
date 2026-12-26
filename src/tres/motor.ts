@@ -542,10 +542,10 @@ export class Vista3D {
   private readonly eu = new THREE.Euler();
   private readonly col = new THREE.Color();
   private parteActual: ParteViva[] = [];
-  private readonly emitir = (parte: number, X: number, Y: number, Z: number, giro = 0, escala: number | readonly [number, number, number] = 1, color?: number, id = -1, inclina = 0): void => {
+  private readonly emitir = (parte: number, X: number, Y: number, Z: number, giro = 0, escala: number | readonly [number, number, number] = 1, color?: number, id = -1, inclina = 0, ladea = 0): void => {
     const p = this.parteActual[parte];
     if (!p || p.n >= p.max) return;
-    this.eu.set(inclina, giro, 0, "YXZ");
+    this.eu.set(inclina, giro, ladea, "YXZ");
     this.q4.setFromEuler(this.eu);
     this.v3.set(X, Y, Z);
     if (typeof escala === "number") this.s3.set(escala, escala, escala); else this.s3.set(escala[0], escala[1], escala[2]);

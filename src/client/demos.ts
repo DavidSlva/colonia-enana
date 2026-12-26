@@ -279,6 +279,12 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     // ejemplo frente a una boca, solo y sin consola: el ariete contra la puerta (o la barricada) hasta que cede, la zanja
     // que se abre bajo los primeros, el humo que los hace toser, el techo que se viene abajo y la huida con las armas
     // tiradas. Solo vista (`globalThis.__asaltoDemo`, src/tres/modelos/asalto.ts). `&quieta=1`: la misma escena como hoy.
+    // Peleas, parte 5 ("Caza, fieras chicas y riñas"): `?demo=caza&caso=caza|honda|fiera|ganado|rina`, solo y sin
+    // consola: el cazador que acecha agachado, apunta y tira (la presa cae y la carga, o queda herida y huye), la fiera
+    // que acecha y salta sobre un enano, el ganado que se espanta y el garrón criado que ladra, y la riña con quien los
+    // separa. Solo vista (`globalThis.__cazaDemo`, src/tres/modelos/caza.ts); `&vel=2|4` la velocidad, `&quieta=1` la
+    // misma escena sin nada de esto (para medir).
+    case "caza":
     case "asalto3d":
     case "llegada":
     case "grande":
@@ -295,7 +301,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         const libre = (x: number, y: number) => x >= 0 && y >= 0 && x < s.w && y < s.h && (s.tiles[y * s.w + x] === 0 || s.tiles[y * s.w + x] === 6);
         // Un claro de 6 × 6 lejos de los colonos (la pelea de ejemplo no se mezcla con la partida).
         const claro = (x: number, y: number) => {
-          for (let dy = demo === "asalto3d" ? -8 : -3; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if (!libre(x + dx, y + dy)) return false;
+          for (let dy = demo === "asalto3d" || demo === "caza" ? -8 : -3; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if (!libre(x + dx, y + dy)) return false;
           for (let k = 0; k + AGENT_STRIDE <= s.agents.length; k += AGENT_STRIDE) if (Math.abs(s.agents[k + A_X] - x) < 5 && Math.abs(s.agents[k + A_Y] - y) < 5) return false;
           return true;
         };
@@ -308,6 +314,11 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
               if (claro(cx + dx, cy + dy)) { hallado = [cx + dx, cy + dy]; break; }
             }
         const [x, y] = hallado ?? [cx, cy];
+        if (demo === "caza") {
+          (globalThis as { __cazaDemo?: unknown }).__cazaDemo = { x, y, z: s.z, caso: q.get("caso") ?? "caza", vel: Number(q.get("vel")) || 1, quieta: q.get("quieta") === "1" };
+          if (mover && hallado) c.goTile(x, y + 1, s.z);
+          return true;
+        }
         if (demo === "asalto3d") {
           (globalThis as { __asaltoDemo?: unknown }).__asaltoDemo = { x, y, z: s.z, caso: q.get("caso") ?? "puerta", quieta: q.get("quieta") === "1" };
           if (mover && hallado) c.goTile(x, y - 2, s.z);

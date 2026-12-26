@@ -89,3 +89,7 @@ MODELOS.push(llegada);
 // huyen (src/tres/modelos/asalto.ts; la puerta, las estacas, los puntales y los de ellos van en defensa.ts).
 import { asalto } from "./asalto";
 MODELOS.push(asalto);
+// Peleas, parte 5 ("Caza, fieras chicas y riñas", 2026-12-26): la lanza y la piedra en vuelo y el polvo del golpe
+// (src/tres/modelos/caza.ts; las poses van en colono.ts y los gestos de los animales en fauna.ts).
+import { caza } from "./caza";
+MODELOS.push(caza);

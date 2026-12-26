@@ -9,6 +9,7 @@
  * (dos o seis), lo que brilla por sí mismo (una parte con material sin luz) y la cinta de lo criado (`FA_CRIADO`).
  */
 import type { AnimalVista, Detalle, Emitir, FotoModelos, Modelo3D, ParteModelo } from "./api";
+import { cazaDe, type Gesto } from "./caza";
 import { parte, Marco } from "./comun";
 import type { Forja } from "./geo";
 import { FA_YOUNG, FA_MARKED, FA_HUNTED, FA_DANGEROUS, FA_CRIADO } from "../../core/protocol";
@@ -371,28 +372,35 @@ const m = new Marco();
 /** Para saber si se mueve: última posición y cuándo cambió. */
 const previo = new Map<number, { x: number; y: number; t: number }>();
 
-export function emitirAnimal(a: AnimalVista, t: number, detalle: Detalle, emitir: Emitir, anda: boolean): void {
+export function emitirAnimal(a: AnimalVista, t: number, detalle: Detalle, emitir: Emitir, anda: boolean, g?: Gesto | null): void {
   const e = ESPECIES_3D[a.sp];
   if (!e) return;
   const s = a.flags & FA_YOUNG ? 0.6 : 1;
   const fase = (a.id * 1.7) % (2 * PI);
   const w = Math.sin(t * 10 + fase) * (anda ? 0.5 : 0);
   const salto = anda ? Math.abs(Math.cos(t * 10 + fase)) * 0.03 : 0;
-  m.fijar(a.x + 0.5, -a.z + salto, a.y + 0.5, a.yaw, 0, s);
+  // Peleas, parte 5 (caza.ts): el gesto. Agachada baja el cuerpo y encoge las patas; de lado cae sobre un costado (gira
+  // sobre un eje a media altura y baja hasta apoyar el flanco).
+  const ag = g ? g.agacha : 0, lad = g ? g.ladea : 0;
+  const yaw = g && g.yaw !== undefined ? g.yaw : a.yaw;
+  const piv = e.alto * 0.6 * s;
+  const baja = ag * e.alto * 0.35 * s + (lad ? Math.abs(Math.sin(lad)) * Math.max(0, piv - (e.x + 0.06) * s) : 0);
+  m.fijar(a.x + 0.5 + (g ? g.ox : 0), -a.z + salto + (g ? g.sube : 0) - baja, a.y + 0.5 + (g ? g.oz : 0), yaw, 0, s, lad, lad ? e.alto * 0.6 : 0);
   m.poner(emitir, a.sp, 0, 0, 0, 0, undefined, a.id);
   const b = BRILLO_DE[a.sp];
   if (b >= 0) m.poner(emitir, b, 0, 0, 0);
-  const esc: [number, number, number] = [e.grueso * s, e.pata * s, e.grueso * s];
+  const esc: [number, number, number] = [e.grueso * s, e.pata * s * (1 - ag * 0.35), e.grueso * s];
   const pies = PIES[a.sp];
   for (let j = 0; j < pies.length; j++) {
     // Las patas van en diagonal: la delantera izquierda con la trasera derecha.
     const sg = (j & 1 ? -1 : 1) * ((j >> 1) & 1 ? -1 : 1);
-    m.punto(pies[j][0], e.alto, pies[j][1]);
-    emitir(PATA, m.px, m.py, m.pz, a.yaw, esc, e.colorPata, a.id, sg * w);
+    m.punto(pies[j][0], e.alto * (1 - ag * 0.35), pies[j][1]);
+    if (lad) emitir(PATA, m.px, m.py, m.pz, yaw, esc, e.colorPata, a.id, sg * w, lad);
+    else emitir(PATA, m.px, m.py, m.pz, yaw, esc, e.colorPata, a.id, sg * w);
   }
   if (e.ojos && a.flags & FA_DANGEROUS) {
     m.punto(0, e.ojos[1], e.ojos[2]);
-    emitir(OJOS, m.px, m.py, m.pz, a.yaw, s);
+    emitir(OJOS, m.px, m.py, m.pz, yaw, s);
   }
   if (a.flags & FA_CRIADO) m.poner(emitir, MARCA, 0, (e.lomo ?? e.alto + 0.3) + 0.02, 0, 0, colorCinta(a.id));
   if (a.flags & (FA_MARKED | FA_HUNTED) && detalle !== "minimo") {
@@ -407,12 +415,22 @@ export const fauna: Modelo3D = {
   instancias(f: FotoModelos, emitir: Emitir) {
     const t = f.ahora / 1000;
     tomarCrianza(f.snap.criaturas); // C2: los colores de las cintas
+    // Peleas, parte 5: los gestos de la caza, las fieras y el ganado, y la presa que cayó (caza.ts).
+    const cz = cazaDe(f);
+    const ges = cz.gestos.size ? cz.gestos : null;
     for (const a of f.animales) {
       if (a.z < f.corte || a.z > f.hasta) continue;
       let p = previo.get(a.id);
       if (!p) previo.set(a.id, (p = { x: a.x, y: a.y, t: -1e9 }));
       if (Math.abs(p.x - a.x) + Math.abs(p.y - a.y) > 0.001) { p.x = a.x; p.y = a.y; p.t = f.ahora; }
-      emitirAnimal(a, t, f.detalle, emitir, f.ahora - p.t < 250);
+      emitirAnimal(a, t, f.detalle, emitir, f.ahora - p.t < 250, ges ? ges.get(a.id) : null);
+    }
+    for (const { a, g } of cz.presas) {
+      if (a.z < f.corte || a.z > f.hasta) continue;
+      let p = previo.get(a.id);
+      if (!p) previo.set(a.id, (p = { x: a.x, y: a.y, t: -1e9 }));
+      if (Math.abs(p.x - a.x) + Math.abs(p.y - a.y) > 0.001) { p.x = a.x; p.y = a.y; p.t = f.ahora; }
+      emitirAnimal(a, t, f.detalle, emitir, f.ahora - p.t < 250, g);
     }
     if (extras.length) {
       // MD5b: lo que otros modelos piden dibujar como animal (el Mudado de MD3 en su noche, desde dioses.ts).
