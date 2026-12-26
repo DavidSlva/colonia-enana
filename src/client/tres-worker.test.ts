@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GameMap, Mark, Tile, TILE_LOG_SIZE, VISTA_LOG_SIZE } from "../core/map";
 import { TresEstado, anotarCambios, elegirBloques, tresFoto } from "./tres-worker";
+import { TRES_LOSA } from "../core/protocol";
 
 const vacio = () => new Int16Array(0);
 const foto = (st: TresEstado, g: GameMap) => tresFoto(st, g, () => 0, new Int16Array(0), 9, 4, vacio, vacio);
@@ -31,6 +32,34 @@ describe("vista 3D: la foto por bloques (solo lo que cambió)", () => {
     expect(Array.from(f.bloques)).toEqual([1]);
     expect(f.muros?.[3 * 16 + 4]).toBe(1);
     expect(f.muros?.reduce((a, b) => a + b, 0)).toBe(1);
+  });
+
+  it("muros, parte 3: la losa viaja con su era (TRES_LOSA + era), también la que no cambia el material, y se reenvía al cambiar de era", () => {
+    const g = new GameMap(32, 32, 2);
+    const st = new TresEstado();
+    const muros = new Set<number>(), losas = new Map<number, [number, number]>();
+    const i = g.idx(20, 3, 1);
+    g.setTile(i, Tile.Open);
+    let ver = 0;
+    const f = (era = 0) => tresFoto(st, g, () => 0, new Int16Array(0), 9, 4, vacio, vacio, muros, era, losas, ver);
+    expect(f().muros).toBeUndefined();
+    // Losa de "piedra suelta": no toca el material, solo sube la versión de Construir.
+    losas.set(i, [0, 0]);
+    ver++;
+    const f1 = f();
+    expect(Array.from(f1.bloques)).toEqual([5]);
+    expect(f1.muros?.[3 * 16 + 4]).toBe(TRES_LOSA);
+    expect(f().bloques.length).toBe(0);
+    // Otra era: el bloque va de nuevo, con el valor de esa era.
+    const f2 = f(3);
+    expect(Array.from(f2.bloques)).toEqual([5]);
+    expect(f2.muros?.[3 * 16 + 4]).toBe(TRES_LOSA + 3);
+    // Quitada (sin cambiar el material): el bloque va sin ella.
+    losas.delete(i);
+    ver++;
+    const f3 = f(3);
+    expect(Array.from(f3.bloques)).toEqual([5]);
+    expect(f3.muros).toBeUndefined();
   });
 
   it("las marcas (poner y borrar) y los materiales cambiados llegan sin huella", () => {

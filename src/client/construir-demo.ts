@@ -140,7 +140,7 @@ export function demoMuros(sim: Sim): [number, number, number] | null {
  * hechos (`Construir.muros`), como los de una partida. Devuelve adónde mirar. La era del dibujo la pone el worker
  * (`era` del mensaje: solo vista, la partida no cambia de era).
  */
-export function demoCasas(sim: Sim): [number, number, number] | null {
+export function demoCasas(sim: Sim, pisos = false): [number, number, number] | null {
   const c = construirOf(sim);
   if (!c) return null;
   const m = sim.map;
@@ -170,9 +170,11 @@ export function demoCasas(sim: Sim): [number, number, number] | null {
     m.setMat(i, mat);
   };
   const adentro: number[] = [];
+  const puertas: [number, number][] = [];
   const casa = (x0: number, y0: number, mat: number) => {
     const ccx = x0 + 2, ccy = y0 + 2, dx = cx - ccx, dy = cy - ccy;
     const puerta = Math.abs(dx) >= Math.abs(dy) ? [dx < 0 ? x0 : x0 + 4, ccy] : [ccx, dy < 0 ? y0 : y0 + 4];
+    puertas.push([puerta[0] + Math.sign(puerta[0] - ccx), puerta[1] + Math.sign(puerta[1] - ccy)]);
     for (let y = y0; y <= y0 + 4; y++)
       for (let x = x0; x <= x0 + 4; x++) {
         const borde = x === x0 || x === x0 + 4 || y === y0 || y === y0 + 4;
@@ -189,10 +191,48 @@ export function demoCasas(sim: Sim): [number, number, number] | null {
   casa(cx + 5, cy + 6, Mat.Granito);
   // La plaza: losas de caliza.
   for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) losa(x, y, Mat.Caliza);
+  if (pisos) caminosYSala(sim, cx, cy, puertas, losa);
   // Uno adentro de cada casa; el resto, en la plaza (nadie queda adentro de la piedra).
   const libre = m.idx(cx, cy, 0);
   vivos.forEach((a, k) => { if (k < adentro.length) ag.pos[a] = adentro[k]; });
   for (let a = 0; a < ag.count; a++) if (m.tiles[ag.pos[a]] === Tile.Rock && m.zOf(ag.pos[a]) === 0) ag.pos[a] = libre;
   c.version++;
   return [cx, cy, 0];
+}
+
+/**
+ * Muros, parte 3 ("Pisos y caminos"): `?demo=casas&pisos=1`. Un camino de losas de cada puerta a la plaza, cada uno de
+ * otra piedra (granito, caliza, arenisca, basalto y mármol: su color real), y dos niveles abajo de la plaza una sala de
+ * 9 × 5 enlosada en franjas de cinco piedras, rodeada de granito (se ve bajando el nivel). Solo para ver los pisos.
+ */
+function caminosYSala(sim: Sim, cx: number, cy: number, puertas: [number, number][], losa: (x: number, y: number, mat: number) => void): void {
+  const m = sim.map, c = construirOf(sim)!;
+  const piedras = [Mat.Granito, Mat.Caliza, Mat.Arenisca, Mat.Basalto, Mat.Marmol];
+  puertas.forEach(([x0, y0], k) => {
+    let x = x0, y = y0;
+    for (let n = 0; n < 40; n++) {
+      if (Math.abs(x - cx) <= 2 && Math.abs(y - cy) <= 2) break;
+      const i = m.idx(x, y, 0);
+      if (m.tiles[i] !== Tile.Open) break;
+      if (!c.losas.has(i)) losa(x, y, piedras[k % piedras.length]);
+      if (Math.abs(y - cy) > 2) y += Math.sign(cy - y);
+      else x += Math.sign(cx - x);
+    }
+  });
+  const z = 2;
+  if (m.d <= z + 1) return;
+  for (let y = cy - 3; y <= cy + 3; y++)
+    for (let x = cx - 5; x <= cx + 5; x++) {
+      const sala = Math.abs(x - cx) <= 4 && Math.abs(y - cy) <= 2;
+      const i = m.idx(x, y, z), j = m.idx(x, y, z + 1);
+      m.setTile(i, sala ? Tile.Open : Tile.Rock);
+      m.setMat(i, Mat.Granito);
+      if (m.marks[i]) m.clearMark(i);
+      if (m.tiles[j] !== Tile.Rock) { m.setTile(j, Tile.Rock); m.setMat(j, Mat.Granito); }
+      if (sala) {
+        const mat = piedras[(y - cy + 2) % piedras.length];
+        c.losas.set(i, [Mat.Granito, mat]);
+        m.setMat(i, mat);
+      }
+    }
 }

@@ -17,6 +17,7 @@ import { Capas, cadaUno, carasAbiertas, idx, juego, pared } from "./comun";
 import { colorDe } from "../colores";
 import { hexDe } from "./geo";
 import { Tile } from "../../core/map";
+import { losaEn } from "./pisos";
 
 const PI = Math.PI;
 const AMBAR = 0xebc846, ROJO = 0xe0623a, AZUL = 0xe8f2ff, ORO = 0xe6c25a;
@@ -129,7 +130,9 @@ export function emitirAcabado(emitir: Emitir, f: FotoModelos | null, x: number, 
   const esPared = f ? pared(f.mapa, x, y, z) : false;
   if (bits & 8) emitir(I.columna, X, Y, Z, 0, 1, LOSA_TONOS[mat % LOSA_TONOS.length]);
   if (bits & 16) emitir(I.columnaF, X, Y, Z, 0);
-  if (bits & 2) emitir(I.losa, X, Y, Z, 0, 1, LOSA_TONOS[mat % LOSA_TONOS.length] ?? hexDe(colorDe(Tile.Rock, mat)));
+  // Muros, parte 3: la losa va en la malla del terreno (pisos.ts) cuando llega su dato; esta queda de respaldo.
+  const enMalla = !!f && losaEn(f.mapa, idx(f.mapa, x, y, z)) > 0;
+  if (bits & 2 && !enMalla) emitir(I.losa, X, Y, Z, 0, 1, LOSA_TONOS[mat % LOSA_TONOS.length] ?? hexDe(colorDe(Tile.Rock, mat)));
   if (esPared) {
     carasAbiertas(f!.mapa, x, y, z, caras);
     for (const g of caras) {
@@ -138,7 +141,7 @@ export function emitirAcabado(emitir: Emitir, f: FotoModelos | null, x: number, 
     }
   } else {
     if (bits & 1 && !(bits & 2)) emitir(I.pulidoPiso, X, Y, Z, 0);
-    if (bits & 4) emitir(I.grabadoPiso, X, Y + (bits & 2 ? 0.035 : 0.005), Z, 0);
+    if (bits & 4) emitir(I.grabadoPiso, X, Y + (bits & 2 ? (enMalla ? 0.05 : 0.035) : 0.005), Z, 0);
   }
 }
 

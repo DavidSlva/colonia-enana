@@ -447,7 +447,7 @@ function snapshot(): void {
     // Vista 3D: los colonos de los niveles pedidos van aparte (`tres.agents`); `snap.agents` sigue siendo del nivel visible.
     const tz0 = Math.max(0, tres.z0), tz1 = Math.min(m.d - 1, tres.z1);
     const tAg = agentesEntre(tz0 * n, (tz1 + 1) * n);
-    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt, co?.muros, eraVistaDemo ?? erasOf(sim!)?.st.era ?? 0);
+    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt, co?.muros, eraVistaDemo ?? erasOf(sim!)?.st.era ?? 0, co?.losas, co?.version);
     const dz = diosesOf(sim!); // MD1 → MD5: altares, luces y avatar del nivel pedido
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
     const mgz = magiaOf(sim!); // MD2 → MD5: marcas, lugares de poder y quienes usan lo arcano
@@ -1447,7 +1447,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         sinAutoguardar = true;
         eraVistaDemo = typeof msg.era === "number" ? msg.era : null;
       }
-      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : msg.caso === "casas" ? demoCasas(sim) : demoConstruir(sim) });
+      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : msg.caso === "casas" ? demoCasas(sim, !!msg.pisos) : demoConstruir(sim) });
       dirty = true;
       lastSnap = 0;
       break;

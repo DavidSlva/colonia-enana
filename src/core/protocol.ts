@@ -98,7 +98,7 @@ export type ToSim =
    * caso "muros", un pueblo arriba con casas, muralla, torre y monumento (muros de verdad, parte 1); caso "casas", cinco
    * casas con techo y puerta (parte 2; `era`: la del dibujo, solo vista).
    */
-  | { type: "demo_construir"; caso?: string; era?: number }
+  | { type: "demo_construir"; caso?: string; era?: number; pisos?: boolean }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   /**
@@ -1168,6 +1168,8 @@ export const FLAG_CURTE = 0x20, FLAG_ABARCAS = 0x40, FLAG_TELA = 0x80;
  * foto trae aquí los colonos de los niveles pedidos (`agents`) y el nivel de cada uno (`agentZ`), en el mismo orden.
  */
 export const TRES_B = 16;
+/** Muros, parte 3: en `TresFoto.muros`, los valores desde aquí son losas (TRES_LOSA + era); los de abajo, muros (1 + era). */
+export const TRES_LOSA = 128;
 export interface TresFoto {
   /** Tramo 2: ids en 32 bits (mapas grandes) y solo de los niveles pedidos (ToSim "tres" z0–z1). */
   bloques: Uint32Array;
@@ -1178,6 +1180,8 @@ export interface TresFoto {
    * Muros de verdad, parte 1 (2026-12-26): por casilla de los mismos bloques, 0 si no es un muro levantado por la
    * colonia (`Construir.muros`) y 1 + su estilo si lo es (estilo 0 = Piedra Viva; la era de cada muro llega con la
    * parte 5). Ausente si ningún bloque de la foto tiene muros (entonces valen 0).
+   * Muros, parte 3 ("Pisos y caminos"): en un suelo de losas (`Construir.losas`, casilla abierta) vale TRES_LOSA + la
+   * era con que se dibuja la losa (lajas, losas o adoquín). El material de la losa ya viaja en `mats`.
    */
   muros?: Uint8Array;
   /** Tramo 2: los colonos de los niveles pedidos (como `Snapshot.agents`, que sigue siendo solo del nivel visible). */

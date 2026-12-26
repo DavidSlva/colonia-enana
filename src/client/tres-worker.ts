@@ -13,7 +13,7 @@
  * Solo lee: no toca la partida (guardar y seguir, stateHash). El estado de aquí es de la pantalla y no se guarda.
  */
 import { Tile, TILE_LOG_SIZE, VISTA_LOG_SIZE, type GameMap } from "../core/map";
-import { TRES_B, type TresFoto } from "../core/protocol";
+import { TRES_B, TRES_LOSA, type TresFoto } from "../core/protocol";
 
 /** Bloques como mucho por foto (≈ 0,8 MB con 16×16×3 bytes): el resto va en las fotos siguientes. */
 export const TRES_MAX_BLOQUES = 1024;
@@ -32,6 +32,9 @@ export class TresEstado {
   cy = 0;
   /** Muros, parte 2: el valor con que se mandaron los muros (1 + era); al cambiar, sus bloques se mandan de nuevo. */
   muroValor = MURO_PIEDRA_VIVA;
+  /** Muros, parte 3: las losas mandadas (una losa de "piedra suelta" no cambia el material: se nota aquí) y su versión. */
+  losasVistas = new Set<number>();
+  losasVer = -1;
   /** Niveles pedidos (los visibles ± 1) y el centro de la vista en casillas. Sin datos: todos. */
   pedir(z0?: number, z1?: number, cx?: number, cy?: number): void {
     if (typeof z0 === "number" && typeof z1 === "number" && z1 >= z0) { this.z0 = z0 | 0; this.z1 = z1 | 0; }
@@ -52,6 +55,8 @@ export function anotarCambios(st: TresEstado, m: GameMap): void {
     st.bw = Math.ceil(m.w / TRES_B);
     st.bh = Math.ceil(m.h / TRES_B);
     st.alDia = new Uint8Array(st.bw * st.bh * m.d);
+    st.losasVistas = new Set();
+    st.losasVer = -1;
     st.tileSeq = m.tileSeq;
     st.vistaSeq = m.vistaSeq;
     return;
@@ -112,26 +117,31 @@ export function copiarBloques(m: GameMap, bw: number, bh: number, ids: Uint32Arr
  * la vista elige el estilo con `estiloDe`, que cae al más cercano con dibujo). La parte 5 guardará la era de cada muro.
  */
 export const MURO_PIEDRA_VIVA = 1;
-export const muroDeEra = (era: number): number => 1 + Math.max(0, Math.min(254, era | 0));
+export const muroDeEra = (era: number): number => 1 + Math.max(0, Math.min(TRES_LOSA - 2, era | 0));
+/** Muros, parte 3: valor de un suelo de losas en `TresFoto.muros` (TRES_LOSA + la era con que se dibuja). */
+export const losaDeEra = (era: number): number => TRES_LOSA + Math.max(0, Math.min(255 - TRES_LOSA, era | 0));
 
 /**
  * Muros de verdad, parte 1: el arreglo `muros` de los bloques `ids` (TRES_B² por bloque, como `copiarBloques`), o
  * undefined si ninguno tiene un muro levantado. Recorre los muros (cientos), no el mapa. Un muro nuevo o quitado
  * cambia su casilla por `setTile`, así que su bloque ya viene en `ids`.
  */
-export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Array, muros: ReadonlySet<number> | undefined, valor = MURO_PIEDRA_VIVA): Uint8Array | undefined {
-  if (!muros || !muros.size || !ids.length) return undefined;
+export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Array, muros: ReadonlySet<number> | undefined, valor = MURO_PIEDRA_VIVA,
+  losas?: Iterable<number>, valorLosa = losaDeEra(0)): Uint8Array | undefined {
+  if ((!muros || !muros.size) && !losas || !ids.length) return undefined;
   const n = TRES_B * TRES_B;
   const pos = new Map<number, number>();
   for (let k = 0; k < ids.length; k++) pos.set(ids[k], k);
   let out: Uint8Array | undefined;
-  for (const i of muros) {
-    if (m.tiles[i] !== Tile.Rock) continue;
+  const poner = (i: number, v: number) => {
     const x = m.xOf(i), y = m.yOf(i), z = m.zOf(i);
     const k = pos.get((z * bh + ((y / TRES_B) | 0)) * bw + ((x / TRES_B) | 0));
-    if (k === undefined) continue;
-    (out ??= new Uint8Array(ids.length * n))[k * n + (y % TRES_B) * TRES_B + (x % TRES_B)] = valor;
-  }
+    if (k === undefined) return;
+    (out ??= new Uint8Array(ids.length * n))[k * n + (y % TRES_B) * TRES_B + (x % TRES_B)] = v;
+  };
+  if (muros) for (const i of muros) if (m.tiles[i] === Tile.Rock) poner(i, valor);
+  // Muros, parte 3: los suelos de losas (casilla abierta).
+  if (losas) for (const i of losas) if (m.tiles[i] === Tile.Open) poner(i, valorLosa);
   return out;
 }
 
@@ -140,17 +150,29 @@ export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Ar
  * `Construir`; `era`: la de la colonia (Muros, parte 2: con ella se dibujan; si cambia, se reenvían los bloques con muros).
  */
 export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => number, agents: Int16Array, stride: number, idOff: number,
-  faunaAt: (z: number) => Int16Array, hearthsAt: (z: number) => Int16Array, muros?: ReadonlySet<number>, era = 0): TresFoto {
+  faunaAt: (z: number) => Int16Array, hearthsAt: (z: number) => Int16Array, muros?: ReadonlySet<number>, era = 0,
+  losas?: ReadonlyMap<number, unknown>, losasVer = -1): TresFoto {
   const t0 = performance.now();
   anotarCambios(st, m);
   const valor = muroDeEra(era);
   if (valor !== st.muroValor) {
     st.muroValor = valor;
     if (muros) for (const i of muros) st.alDia[bloqueDe(st, m, i)] = 0;
+    for (const i of st.losasVistas) st.alDia[bloqueDe(st, m, i)] = 0;
+  }
+  // Muros, parte 3: una losa puesta o quitada sin cambiar el material no pasa por los registros del mapa: se compara con
+  // las mandadas cuando sube la versión de Construir (cientos de casillas, no el mapa).
+  if (losas && losasVer !== st.losasVer) {
+    st.losasVer = losasVer;
+    const ahora = new Set<number>();
+    for (const i of losas.keys()) if (m.tiles[i] === Tile.Open) ahora.add(i);
+    for (const i of ahora) if (!st.losasVistas.has(i)) st.alDia[bloqueDe(st, m, i)] = 0;
+    for (const i of st.losasVistas) if (!ahora.has(i)) st.alDia[bloqueDe(st, m, i)] = 0;
+    st.losasVistas = ahora;
   }
   const ids = elegirBloques(st, m);
   const { tiles, mats, marks } = copiarBloques(m, st.bw, st.bh, ids);
-  const mu = murosDeBloques(m, st.bw, st.bh, ids, muros, valor);
+  const mu = murosDeBloques(m, st.bw, st.bh, ids, muros, valor, losas ? st.losasVistas : undefined, losaDeEra(era));
   const na = agents.length / stride;
   const agentZ = new Uint8Array(na);
   for (let k = 0; k < na; k++) agentZ[k] = m.zOf(posOf(agents[k * stride + idOff]));

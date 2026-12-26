@@ -16,7 +16,7 @@ import { Tile, Mark } from "../../core/map";
 import { HAND_NAMES } from "../../art/dwarf";
 import { SPECIES, NUM_SPECIES_BASE, NUM_SPECIES } from "../../core/systems/fauna";
 import { ESPECIES_3D } from "./fauna";
-import { FA_CRIADO } from "../../core/protocol";
+import { FA_CRIADO, TRES_LOSA } from "../../core/protocol";
 import {
   CUI_ARRODILLA, CUI_CARGA, CUI_ACOSTADO, CUI_CARGADO, CUI_MANO_SHIFT, CUI_MANO_CUENCO, CUI_MANO_HILO, CUI_MANO_VARAS,
   CUI_VENDA_CABEZA, CUI_VENDA_BRAZO, CUI_VENDA_PIERNA, CUI_TABLILLA_BRAZO, CUI_TABLILLA_PIERNA, CUI_CABESTRILLO, CUI_FIEBRE, CUI_EN_CAMA,
@@ -92,6 +92,11 @@ export class Escena {
   muro(x: number, y: number, mat = 7, estilo = 0): void {
     this.casilla(x, y, Tile.Rock, mat);
     (this.mapa.muro ??= new Uint8Array(this.mapa.tiles.length))[y * this.w + x] = 1 + estilo;
+  }
+  /** Muros, parte 3: un suelo de losas de `mat` dibujado con la era `era` (`Mapa3.muro` = TRES_LOSA + era). */
+  losaMalla(x: number, y: number, mat = 4, era = 0): void {
+    this.casilla(x, y, Tile.Open, mat);
+    (this.mapa.muro ??= new Uint8Array(this.mapa.tiles.length))[y * this.w + x] = TRES_LOSA + era;
   }
   colono(x: number, y: number, o: Partial<ColonoVista>): void {
     this.colonos.push({ id: this.colonos.length, person: 7 + this.colonos.length * 13, x, y, z: 0, yaw: 0.5, act: 0, flags: 0, gear: 0, mood: 0, hunger: 0, ...o });
@@ -390,6 +395,13 @@ add(TE, "Techo de la casa", "Piedra Viva: pasto a cuatro aguas", "techo", "muro 
 add(TE, "Techo de la casa", "Asentamiento: paja a dos aguas", "techo", "muro (casa entera, era 1)", (e, x, y) => casaEntera(e, x - 3, y - 2, 1));
 MU("torre de 2 × 2 (su esquina)", (e, x, y) => { e.muro(x, y, 8); e.muro(x + 1, y, 8); e.muro(x, y + 1, 8); e.muro(x + 1, y + 1, 8); });
 MU("monumento: piedra parada", (e, x, y) => e.muro(x, y, 4));
+// Muros, parte 3 ("Pisos y caminos"): el suelo de losas en la malla, con el color de su piedra y el corte de su era.
+const PI = (estado: string, poner: (e: Escena, x: number, y: number) => void) => add(TE, "Suelo de losas", estado, "pieza:losa", "muro (losa)", poner);
+PI("Piedra Viva: lajas sueltas de caliza", (e, x, y) => { for (let k = -1; k <= 1; k++) e.losaMalla(x + k, y, 4, 0); });
+PI("Asentamiento: losas de granito", (e, x, y) => { for (let k = -1; k <= 1; k++) e.losaMalla(x + k, y, 7, 1); });
+PI("Bronce: losas de arenisca", (e, x, y) => { for (let k = -1; k <= 1; k++) e.losaMalla(x + k, y, 1, 2); });
+PI("Hierro: adoquín de basalto con cordón", (e, x, y) => e.losaMalla(x, y, 8, 3));
+PI("Hierro: camino de adoquín de mármol", (e, x, y) => { for (let k = -1; k <= 1; k++) e.losaMalla(x + k, y, 12, 3); });
 const RESTO = ["tiestos", "escoria", "pesas de telar", "tabla de muescas", "huesos", "tumba", "ceniza"];
 RESTO.forEach((n, j) => pieza(`Ruina: ${n}`, `mat ${42 + j}`, "restos", Tile.Open, 42 + j));
 pieza("Ruina: marcas de garras", "mat 49 (8e: la bestia que la hizo caer)", "restos", Tile.Open, 49);

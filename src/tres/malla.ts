@@ -12,6 +12,7 @@ import { colorDe, CULTIVO, HOJA, HOJA_OSCURA, type C3 } from "./colores";
 import { manchas } from "./aspecto";
 import { MATERIAL_DEFS } from "../core/materials";
 import type { Armador as ArmadorApi, CasillaMalla, Detalle, Mapa3, PiezaMalla } from "./modelos/api";
+import { juntaDe, losaEn } from "./modelos/pisos";
 
 export type { Mapa3 };
 
@@ -187,6 +188,9 @@ function sueloDe(m: Mapa3, x: number, y: number, z: number): C3 | null {
   if (z === 0) return c;
   const ia = i - W * H, ta = m.tiles[ia];
   if (ta === Tile.Farm) return colorDe(Tile.Farm, 0);
+  // Muros, parte 3: bajo un suelo de losas, la junta (lo que se ve entre piedra y piedra; pisos.ts).
+  const lo = ta === Tile.Open ? losaEn(m, ia) : 0;
+  if (lo) return juntaDe(m.mats[ia], lo - 1);
   if (ta === Tile.Water || !m.mats[ia]) return c;
   // Bajo un árbol, una mata o un peñasco, el suelo de al lado (la cubierta del bioma).
   let ma = m.mats[ia];
