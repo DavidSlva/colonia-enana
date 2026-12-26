@@ -167,7 +167,7 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
     claves: ["v", "n", "h", "pz", "tr", "ok", "no", "cam", "me", "ca", "es", "dg"],
     f: (r, o) => {
       // Parte 4 (FORMAT 5): la pieza suma historia, de quién la heredó y un tick (sin casillas; la guardada tiene −1);
-      // la tarea suma historia y heredero; dg son salas.
+      // la tarea suma historia y heredero; dg son salas. Parte 5 (FORMAT 6): las mismas filas (escalones nuevos, sin casillas).
       r.filas(o.pz, [8], [], 13, "pz");
       r.filas(o.tr, [3], [], 15, "tr");
     },

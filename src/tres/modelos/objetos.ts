@@ -176,6 +176,50 @@ const J = juego(5, 256, {
     k.cono(0.04, 0.08, BARRO, { x: 0.15, y: 0.55, z: -0.3, rz: -PI / 2, lados: 4, soloAlto: true });
   }],
   llama: [(k) => k.cono(0.06, 0.14, 0xffb050, { ao: false, vari: 0 }), { mat: "brillo", sombra: false, max: 512 }],
+  // Salas, parte 5 ("Del Bronce en adelante", 2026-12-26): la mesa y el banco de madera torneada (patas con su bulbo y
+  // un travesaño), los herrajes del arcón (bandas de hierro y cerradura), la lámpara de bronce (pie alto con plato y
+  // pico), la blanca (pie de piedra con un globo que luce, sin llama), las piezas de metal del tajo (abrazadera y
+  // placa, del color del metal) y la vasija de la despensa (vidriada o de vidrio, del color de cada una). Poco detalle.
+  mesaTorneada: [(k) => {
+    k.caja(0.86, 0.06, 0.58, MADERA, { y: 0.44 });
+    k.caja(0.9, 0.02, 0.62, MADERA_OSC, { y: 0.43, soloAlto: true, ao: false });
+    for (const [x, z] of [[-0.36, -0.22], [0.36, -0.22], [-0.36, 0.22], [0.36, 0.22]]) {
+      k.cil(0.025, 0.035, 0.44, MADERA_OSC, { x, z, lados: k.alto ? 6 : 4 });
+      k.bola(0.045, MADERA, { x, y: 0.22, z, det: 0, soloAlto: true });
+    }
+    k.caja(0.7, 0.03, 0.03, MADERA_OSC, { y: 0.12 });
+  }],
+  asientoTorneado: [(k) => {
+    k.caja(0.72, 0.05, 0.28, MADERA, { y: 0.26, z: -0.08 });
+    for (const x of [-0.28, 0.28]) for (const z of [-0.18, 0.02]) k.cil(0.02, 0.028, 0.26, MADERA_OSC, { x, z, lados: k.alto ? 6 : 4 });
+    for (const x of [-0.28, 0.28]) k.bola(0.035, MADERA, { x, y: 0.13, z: -0.08, det: 0, soloAlto: true });
+  }],
+  herrajes: [(k) => {
+    for (const x of [-0.26, 0.26]) k.caja(0.05, 0.42, 0.46, 0x4a4c50, { x, z: -0.1 });
+    k.caja(0.1, 0.12, 0.02, 0x6a6e74, { y: 0.26, z: 0.13 });
+    k.caja(0.8, 0.02, 0.48, 0x3e4044, { y: 0.45, z: -0.1, soloAlto: true, ao: false });
+  }],
+  lamparaBronce: [(k) => {
+    k.cil(0.12, 0.14, 0.04, 0x8a5a2a, { z: -0.3, lados: k.alto ? 8 : 5 });
+    k.cil(0.025, 0.035, 0.48, 0xb07a3a, { z: -0.3, lados: k.alto ? 6 : 4 });
+    k.cil(0.15, 0.07, 0.1, 0xc08a44, { y: 0.5, z: -0.3, lados: k.alto ? 10 : 6 });
+    k.cono(0.035, 0.08, 0xc08a44, { x: 0.15, y: 0.55, z: -0.3, rz: -PI / 2, lados: 4, soloAlto: true });
+  }],
+  lamparaBlanca: [(k) => {
+    k.cil(0.08, 0.1, 0.5, PIEDRA, { z: -0.3, lados: k.alto ? 8 : 5 });
+    k.cil(0.06, 0.06, 0.04, 0x9a6a3a, { y: 0.5, z: -0.3, lados: k.alto ? 8 : 5 });
+  }],
+  luzBlanca: [(k) => k.bola(0.09, 0xf4f6ff, { ao: false, vari: 0, det: k.alto ? 1 : 0 }), { mat: "brillo", sombra: false, max: 256 }],
+  piezasTajo: [(k) => {
+    k.caja(0.6, 0.06, 0.03, 0xffffff, { y: 0.3, z: 0.26, ao: false, vari: 0 });
+    k.caja(0.18, 0.02, 0.18, 0xffffff, { x: -0.16, y: 0.48, z: -0.08, ao: false, vari: 0 });
+    k.cil(0.025, 0.025, 0.04, 0xffffff, { x: 0.2, y: 0.48, z: -0.12, lados: 4, soloAlto: true, ao: false, vari: 0 });
+  }, { colorPorInstancia: true, max: 256 }],
+  vasijaSala: [(k) => {
+    k.bola(0.15, 0xffffff, { y: 0.16, s: [1, 1.1, 1], ao: false, vari: 0 });
+    k.cil(0.06, 0.08, 0.1, 0xffffff, { y: 0.29, ao: false, vari: 0, lados: k.alto ? 8 : 5 });
+    k.aro(0.07, 0.014, 0xffffff, { y: 0.39, ao: false, vari: 0, soloAlto: true });
+  }, { colorPorInstancia: true, max: 256 }],
   arcon: [(k) => {
     k.caja(0.76, 0.4, 0.44, MADERA, { z: -0.1 });
     k.caja(0.78, 0.06, 0.46, MADERA_OSC, { y: 0.4, z: -0.1 });
@@ -353,12 +397,26 @@ export function emitirObjeto(emitir: Emitir, tipo: number, x: number, y: number,
       // Salas equipadas: n = tinte × 256 + forma × 8 + grado (mesa 11, arcón 12, banco 25, lámpara 26, tajo 27,
       // anaquel 28), de piedra, de madera o, la lámpara, de barro cocido.
       // Parte 3: el tinte dice el material (7 madera, 8 barro cocido; lo demás, piedra).
-      const f = (n >> 3) & 31, g = n & 7, tinte = n >> 8, madera = tinte === 7;
+      // Parte 5: n >> 12 son los escalones que el material no dice (1 torneada o con herrajes; la vasija: 1 vidriada, 2 de
+      // vidrio); el tinte 10 es el bronce, 12 el cobre de la lámpara blanca y 13 el hierro.
+      const f = (n >> 3) & 31, g = n & 7, tinte = (n >> 8) & 15, extra = n >> 12, madera = tinte === 7;
       if (f === 26) {
-        en(0, 0, 0, tinte === 8 ? I.lamparaBarro : I.lamparaPiedra);
-        en(0, 0.62 + (alto ? Math.sin(t * 7 + x) * 0.015 : 0), -0.3, I.llama);
-      } else if (madera) en(0, 0, 0, f === 11 ? I.mesa : f === 12 ? I.arcon : f === 28 ? I.anaquelMadera : I.asientoMadera);
-      else en(0, 0, 0, f === 11 ? I.mesaPiedra : f === 12 ? I.arconPiedra : f === 27 ? I.tajoPiedra : f === 28 ? I.anaquelPiedra : I.asientoPiedra);
+        if (tinte === 12) {
+          en(0, 0, 0, I.lamparaBlanca);
+          en(0, 0.62, -0.3, I.luzBlanca);
+        } else {
+          en(0, 0, 0, tinte === 10 ? I.lamparaBronce : tinte === 8 ? I.lamparaBarro : I.lamparaPiedra);
+          en(0, 0.62 + (alto ? Math.sin(t * 7 + x) * 0.015 : 0), -0.3, I.llama);
+        }
+      } else if (f === 7) en(0, 0, 0, I.vasijaSala, 0, 1, extra >= 2 ? 0x9fd4dc : extra === 1 ? 0x3f8a76 : 0xb8683a);
+      else if (madera && extra > 0 && (f === 11 || f === 25)) en(0, 0, 0, f === 11 ? I.mesaTorneada : I.asientoTorneado);
+      else if (madera) {
+        en(0, 0, 0, f === 11 ? I.mesa : f === 12 ? I.arcon : f === 28 ? I.anaquelMadera : I.asientoMadera);
+        if (f === 12 && extra > 0) en(0, 0, 0, I.herrajes);
+      } else {
+        en(0, 0, 0, f === 11 ? I.mesaPiedra : f === 12 ? I.arconPiedra : f === 27 ? I.tajoPiedra : f === 28 ? I.anaquelPiedra : I.asientoPiedra);
+        if (f === 27 && (tinte === 10 || tinte === 13)) en(0, 0, 0, I.piezasTajo, 0, 1, tinte === 10 ? 0xc08a44 : 0x55585e);
+      }
       if (g >= 3 && alto && Math.sin(t * 1.5 + y) > 0.3) en(0.3, f === 11 ? 0.52 : f === 28 ? 0.78 : f === 27 ? 0.5 : 0.34, 0.1, I.brillo);
       return;
     }

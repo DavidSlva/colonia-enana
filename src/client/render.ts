@@ -1012,6 +1012,11 @@ export class Renderer {
           ctx.fillRect(cx - rx * 1.1, cy - ry * 0.6, rx * 2.2, ry * 1.9);
           ctx.fillStyle = "#5e3e20";
           ctx.fillRect(cx - rx * 1.2, cy - ry * 1.3, rx * 0.25, ry * 2.6);
+          if (ob[k + 2] & 32) {
+            // Salas, parte 5: la cama torneada, con un poste con su bulbo en cada esquina.
+            ctx.fillStyle = "#b07a44";
+            for (const [dx, dy] of [[-1.15, -0.75], [1.05, -0.75], [-1.15, 1.2], [1.05, 1.2]]) ctx.fillRect(cx + dx * rx - rx * 0.12, cy + dy * ry - ry * 0.25, rx * 0.28, ry * 0.5);
+          }
         }
         ctx.fillStyle = "#c9a55a";
         ctx.strokeStyle = "#4a3518";

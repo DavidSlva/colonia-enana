@@ -87,6 +87,18 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       break;
     case "cava":
       w.demoCava = (caso: string) => send({ type: "demo_cava", caso });
+      {
+        // Salas, parte 5: con `?demo=cava&caso=bronce` (o cualquier caso) corre solo en cuanto hay partida, para probarlo
+        // en el celular sin consola.
+        const caso = new URLSearchParams(location.search).get("caso");
+        if (caso) {
+          const id = setInterval(() => {
+            if (!c.snap()) return;
+            clearInterval(id);
+            send({ type: "demo_cava", caso });
+          }, 500);
+        }
+      }
       w.verCasilla = (x: number, y: number, z: number, tarjeta?: boolean) => {
         c.goTile(x, y, z);
         if (tarjeta && c.snap()) c.verTarjeta(x, y, z);

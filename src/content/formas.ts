@@ -739,6 +739,12 @@ export interface EscalonDef {
   clase: FormaDef["clase"];
   saber: string;
   nombre: string;
+  /**
+   * Parte 5 ("Del Bronce en adelante", 2026-12-26): los materiales que marcan justo este escalón (la lámpara de bronce,
+   * el tajo con piezas de hierro). Sin `mats`, el escalón se reconoce por la clase del material. Dos escalones de la
+   * misma clase sin `mats` (la madera y la madera torneada) solo se distinguen por el escalón que guarda la pieza.
+   */
+  mats?: readonly number[];
 }
 
 /**
@@ -748,40 +754,66 @@ export interface EscalonDef {
  * encaja") y la lámpara de barro cocido (con "Barro cocido"), y la cama de madera debajo del jergón.
  */
 export const ESCALONES: Readonly<Record<number, readonly EscalonDef[]>> = {
+  // Parte 5: el tercer escalón de la mesa, los bancos y la cama es la madera torneada ("Arco que gira", clave
+  // `madera_torneada`, que sigue en SABER_FUTURO: nadie lo indaga todavía); el del arcón, los herrajes de hierro
+  // ("Golpe que limpia", `forja`, del Hierro); la lámpara de bronce ("bronce", del Bronce) y la blanca ("Luz sin fuego",
+  // clave `lampara`, del Rayo); el tajo con piezas de bronce y de hierro; la vasija vidriada (`vidriado`, en SABER_FUTURO)
+  // y de vidrio ("Aliento que da forma", `soplado`, del Hierro).
   [Forma.Mesa]: [
     { clase: "piedra", saber: "", nombre: "de piedra" },
     { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
+    { clase: "madera", saber: "madera_torneada", nombre: "de madera torneada" },
   ],
   [Forma.Arcon]: [
     { clase: "piedra", saber: "", nombre: "de piedra" },
     { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
+    { clase: "madera", saber: "forja", nombre: "con herrajes de hierro" },
   ],
   [FORMA_ASIENTO]: [
     { clase: "piedra", saber: "", nombre: "de piedra" },
     { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
+    { clase: "madera", saber: "madera_torneada", nombre: "de madera torneada" },
   ],
   [FORMA_LAMPARA]: [
     { clase: "piedra", saber: "", nombre: "cuenco de piedra" },
     { clase: "arcilla", saber: "vasijas", nombre: "de barro cocido" },
+    { clase: "metal", saber: "bronce", nombre: "de bronce", mats: [MAT_BRONCE, MAT_BRONCE_GRIS] },
+    // "Luz sin fuego" abre la clave `lampara` (la de la lámpara del Rayo: su otra clave no la lee nadie).
+    { clase: "metal", saber: "lampara", nombre: "blanca", mats: [MAT_COBRE] },
   ],
-  [FORMA_TAJO]: [{ clase: "piedra", saber: "", nombre: "de piedra" }],
+  [FORMA_TAJO]: [
+    { clase: "piedra", saber: "", nombre: "de piedra" },
+    { clase: "metal", saber: "bronce", nombre: "con piezas de bronce", mats: [MAT_BRONCE, MAT_BRONCE_GRIS] },
+    { clase: "metal", saber: "forja", nombre: "con piezas de hierro", mats: [MAT_HIERRO] },
+  ],
+  [Forma.Vasija]: [
+    { clase: "arcilla", saber: "vasijas", nombre: "de barro" },
+    { clase: "arcilla", saber: "vidriado", nombre: "vidriada" },
+    { clase: "arcilla", saber: "soplado", nombre: "de vidrio" },
+  ],
   [FORMA_ANAQUEL]: [
     { clase: "piedra", saber: "", nombre: "de piedra" },
     { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
   ],
-  // El jergón solo (o el nicho) es el primero; la cama de madera, el segundo.
+  // El jergón solo (o el nicho) es el primero; la cama de madera, el segundo; la torneada, el tercero (parte 5).
   [FORMA_CAMA]: [
     { clase: "fibra", saber: "", nombre: "jergón en el suelo" },
     { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
+    { clase: "madera", saber: "madera_torneada", nombre: "torneada" },
   ],
 };
 
-/** El escalón de una pieza por su forma y material (0 si la forma no tiene escalones o el material no está). */
+/**
+ * El escalón de una pieza por su forma y material (0 si la forma no tiene escalones o el material no está). Parte 5: el
+ * material que marca un escalón (`mats`) manda; si no, el primero de su clase (la madera torneada, la vasija vidriada y
+ * la de vidrio los guarda la pieza: no se deducen del material).
+ */
 export function escalonDe(f: number, mat: number): number {
   const es = ESCALONES[f];
   if (!es) return 0;
+  for (let k = es.length - 1; k > 0; k--) if (es[k].mats?.includes(mat)) return k;
   const c = claseDeMat(mat);
-  const k = es.findIndex((e) => e.clase === c);
+  const k = es.findIndex((e) => e.clase === c && !e.mats);
   return k < 0 ? 0 : k;
 }
 
