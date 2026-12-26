@@ -69,7 +69,7 @@ import { rarezasGuerraOf } from "../core/events/rarezas/guerra";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
 import { demoHecho } from "./hecho-demo";
-import { demoConstruir, demoMuros } from "./construir-demo";
+import { demoCasas, demoConstruir, demoMuros } from "./construir-demo";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
@@ -136,6 +136,8 @@ let pf: PathFinder | null = null;
 let paused = true;
 /** Sequías, parte 2: una demo abierta por enlace (`?demo=sequia&caso=…`) no se autoguarda (no pisa la partida de verdad). */
 let sinAutoguardar = false;
+/** Muros, parte 2: la era con que se dibujan los muros en `?demo=casas&era=N` (solo vista), o null: la de la partida. */
+let eraVistaDemo: number | null = null;
 let tps = BASE_TPS;
 let viewZ = 0;
 /** Prototipo 3D (tres.html): bloques ya enviados a la pantalla 3D, o null si no la hay. */
@@ -445,7 +447,7 @@ function snapshot(): void {
     // Vista 3D: los colonos de los niveles pedidos van aparte (`tres.agents`); `snap.agents` sigue siendo del nivel visible.
     const tz0 = Math.max(0, tres.z0), tz1 = Math.min(m.d - 1, tres.z1);
     const tAg = agentesEntre(tz0 * n, (tz1 + 1) * n);
-    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt, co?.muros);
+    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt, co?.muros, eraVistaDemo ?? erasOf(sim!)?.st.era ?? 0);
     const dz = diosesOf(sim!); // MD1 → MD5: altares, luces y avatar del nivel pedido
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
     const mgz = magiaOf(sim!); // MD2 → MD5: marcas, lugares de poder y quienes usan lo arcano
@@ -1440,7 +1442,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "demo_construir":
       // Solo con `?demo=construir` (main.ts): losas, pulido y grabados para revisar el menú 🔨, tramo 2.
       if (!sim) break;
-      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : demoConstruir(sim) });
+      // Muros, parte 2: `caso` "casas" (cinco casas con su techo; `era` solo cambia el dibujo y la demo no se autoguarda).
+      if (msg.caso === "casas") {
+        sinAutoguardar = true;
+        eraVistaDemo = typeof msg.era === "number" ? msg.era : null;
+      }
+      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : msg.caso === "casas" ? demoCasas(sim) : demoConstruir(sim) });
       dirty = true;
       lastSnap = 0;
       break;

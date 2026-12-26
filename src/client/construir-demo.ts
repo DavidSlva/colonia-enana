@@ -132,3 +132,67 @@ export function demoMuros(sim: Sim): [number, number, number] | null {
   c.version++;
   return [cx, cy, 0];
 }
+
+/**
+ * Muros de verdad, parte 2 ("Casas con techo y puerta"): `demoConstruir("casas")` o, sin consola, `?demo=casas&era=0|1`.
+ * Un pueblo de cinco casas de 5 × 5 alrededor de una plaza de losas, arriba (nivel 0) junto al primer colono, cada una
+ * con su puerta hacia la plaza y uno de los colonos adentro (para ver quién está cuando el techo se abre). Son muros
+ * hechos (`Construir.muros`), como los de una partida. Devuelve adónde mirar. La era del dibujo la pone el worker
+ * (`era` del mensaje: solo vista, la partida no cambia de era).
+ */
+export function demoCasas(sim: Sim): [number, number, number] | null {
+  const c = construirOf(sim);
+  if (!c) return null;
+  const m = sim.map;
+  const ag = sim.agents;
+  const vivos: number[] = [];
+  for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) vivos.push(a);
+  if (!vivos.length) return null;
+  const R = 13;
+  const cx = Math.max(R + 2, Math.min(m.w - R - 3, m.xOf(ag.pos[vivos[0]]))), cy = Math.max(R + 2, Math.min(m.h - R - 3, m.yOf(ag.pos[vivos[0]])));
+  for (let y = cy - R - 1; y <= cy + R + 1; y++)
+    for (let x = cx - R - 1; x <= cx + R + 1; x++) {
+      const i = m.idx(x, y, 0), j = m.idx(x, y, 1);
+      if (m.tiles[j] !== Tile.Rock && m.tiles[j] !== Tile.Soil) { m.setTile(j, Tile.Soil); m.setMat(j, 23); }
+      if (m.tiles[i] !== Tile.Open) m.setTile(i, Tile.Open);
+      m.setMat(i, 29);
+      if (m.marks[i]) m.clearMark(i);
+    }
+  const muro = (x: number, y: number, mat: number) => {
+    const i = m.idx(x, y, 0);
+    m.setTile(i, Tile.Rock);
+    m.setMat(i, mat);
+    c.muros.add(i);
+  };
+  const losa = (x: number, y: number, mat: number) => {
+    const i = m.idx(x, y, 0);
+    c.losas.set(i, [m.mats[i], mat]);
+    m.setMat(i, mat);
+  };
+  const adentro: number[] = [];
+  const casa = (x0: number, y0: number, mat: number) => {
+    const ccx = x0 + 2, ccy = y0 + 2, dx = cx - ccx, dy = cy - ccy;
+    const puerta = Math.abs(dx) >= Math.abs(dy) ? [dx < 0 ? x0 : x0 + 4, ccy] : [ccx, dy < 0 ? y0 : y0 + 4];
+    for (let y = y0; y <= y0 + 4; y++)
+      for (let x = x0; x <= x0 + 4; x++) {
+        const borde = x === x0 || x === x0 + 4 || y === y0 || y === y0 + 4;
+        if (x === puerta[0] && y === puerta[1]) losa(x, y, mat);
+        else if (borde) muro(x, y, mat);
+        else losa(x, y, mat);
+      }
+    adentro.push(m.idx(ccx, ccy, 0));
+  };
+  casa(cx - 12, cy - 2, Mat.Granito);
+  casa(cx + 8, cy - 2, Mat.Caliza);
+  casa(cx - 2, cy - 12, Mat.Arenisca);
+  casa(cx - 9, cy + 6, Mat.Basalto);
+  casa(cx + 5, cy + 6, Mat.Granito);
+  // La plaza: losas de caliza.
+  for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) losa(x, y, Mat.Caliza);
+  // Uno adentro de cada casa; el resto, en la plaza (nadie queda adentro de la piedra).
+  const libre = m.idx(cx, cy, 0);
+  vivos.forEach((a, k) => { if (k < adentro.length) ag.pos[a] = adentro[k]; });
+  for (let a = 0; a < ag.count; a++) if (m.tiles[ag.pos[a]] === Tile.Rock && m.zOf(ag.pos[a]) === 0) ag.pos[a] = libre;
+  c.version++;
+  return [cx, cy, 0];
+}

@@ -30,6 +30,8 @@ export class TresEstado {
   z1 = 1 << 20;
   cx = 0;
   cy = 0;
+  /** Muros, parte 2: el valor con que se mandaron los muros (1 + era); al cambiar, sus bloques se mandan de nuevo. */
+  muroValor = MURO_PIEDRA_VIVA;
   /** Niveles pedidos (los visibles ± 1) y el centro de la vista en casillas. Sin datos: todos. */
   pedir(z0?: number, z1?: number, cx?: number, cy?: number): void {
     if (typeof z0 === "number" && typeof z1 === "number" && z1 >= z0) { this.z0 = z0 | 0; this.z1 = z1 | 0; }
@@ -105,15 +107,19 @@ export function copiarBloques(m: GameMap, bw: number, bh: number, ids: Uint32Arr
   return { tiles, mats, marks };
 }
 
-/** Estilo de un muro levantado (1 + estilo en `TresFoto.muros`): hoy todos de la Piedra Viva; la parte 5 guarda la era. */
+/**
+ * Valor de un muro levantado en `TresFoto.muros`: 1 + la era con que se dibuja (Muros, parte 2: la era de la colonia;
+ * la vista elige el estilo con `estiloDe`, que cae al más cercano con dibujo). La parte 5 guardará la era de cada muro.
+ */
 export const MURO_PIEDRA_VIVA = 1;
+export const muroDeEra = (era: number): number => 1 + Math.max(0, Math.min(254, era | 0));
 
 /**
  * Muros de verdad, parte 1: el arreglo `muros` de los bloques `ids` (TRES_B² por bloque, como `copiarBloques`), o
  * undefined si ninguno tiene un muro levantado. Recorre los muros (cientos), no el mapa. Un muro nuevo o quitado
  * cambia su casilla por `setTile`, así que su bloque ya viene en `ids`.
  */
-export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Array, muros: ReadonlySet<number> | undefined): Uint8Array | undefined {
+export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Array, muros: ReadonlySet<number> | undefined, valor = MURO_PIEDRA_VIVA): Uint8Array | undefined {
   if (!muros || !muros.size || !ids.length) return undefined;
   const n = TRES_B * TRES_B;
   const pos = new Map<number, number>();
@@ -124,19 +130,27 @@ export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Ar
     const x = m.xOf(i), y = m.yOf(i), z = m.zOf(i);
     const k = pos.get((z * bh + ((y / TRES_B) | 0)) * bw + ((x / TRES_B) | 0));
     if (k === undefined) continue;
-    (out ??= new Uint8Array(ids.length * n))[k * n + (y % TRES_B) * TRES_B + (x % TRES_B)] = MURO_PIEDRA_VIVA;
+    (out ??= new Uint8Array(ids.length * n))[k * n + (y % TRES_B) * TRES_B + (x % TRES_B)] = valor;
   }
   return out;
 }
 
-/** La parte 3D de la foto. `agents`: los colonos de los niveles pedidos (como `Snapshot.agents`). `muros`: los de `Construir`. */
+/**
+ * La parte 3D de la foto. `agents`: los colonos de los niveles pedidos (como `Snapshot.agents`). `muros`: los de
+ * `Construir`; `era`: la de la colonia (Muros, parte 2: con ella se dibujan; si cambia, se reenvían los bloques con muros).
+ */
 export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => number, agents: Int16Array, stride: number, idOff: number,
-  faunaAt: (z: number) => Int16Array, hearthsAt: (z: number) => Int16Array, muros?: ReadonlySet<number>): TresFoto {
+  faunaAt: (z: number) => Int16Array, hearthsAt: (z: number) => Int16Array, muros?: ReadonlySet<number>, era = 0): TresFoto {
   const t0 = performance.now();
   anotarCambios(st, m);
+  const valor = muroDeEra(era);
+  if (valor !== st.muroValor) {
+    st.muroValor = valor;
+    if (muros) for (const i of muros) st.alDia[bloqueDe(st, m, i)] = 0;
+  }
   const ids = elegirBloques(st, m);
   const { tiles, mats, marks } = copiarBloques(m, st.bw, st.bh, ids);
-  const mu = murosDeBloques(m, st.bw, st.bh, ids, muros);
+  const mu = murosDeBloques(m, st.bw, st.bh, ids, muros, valor);
   const na = agents.length / stride;
   const agentZ = new Uint8Array(na);
   for (let k = 0; k < na; k++) agentZ[k] = m.zOf(posOf(agents[k * stride + idOff]));

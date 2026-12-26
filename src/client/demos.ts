@@ -170,6 +170,18 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       w.demoConstruir = (caso?: string) => send({ type: "demo_construir", caso });
       w.verCasilla = (x: number, y: number, z: number) => c.verTarjeta(x, y, z);
       break;
+    // Muros, parte 2 ("Casas con techo y puerta"): `?demo=casas&era=0|1`, sin consola: en cuanto hay partida, cinco
+    // casas alrededor de una plaza junto al primer colono (era 0 Piedra Viva, 1 Asentamiento; solo cambia el dibujo),
+    // con uno adentro de cada una. Al acercar la cámara, el techo de la casa mirada se abre. La demo no se autoguarda:
+    // al recargar sin `?demo` vuelve tu partida. demoCasas(era) la vuelve a poner.
+    case "casas": {
+      const era = Number(new URLSearchParams(location.search).get("era") ?? 0) || 0;
+      w.demoCasas = (e = era) => send({ type: "demo_construir", caso: "casas", era: e });
+      const t0 = Date.now();
+      const esperar = () => (c.snap() ? send({ type: "demo_construir", caso: "casas", era }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
+      esperar();
+      break;
+    }
     // Fase 7, tramo 2: demoSociedad(): doctrina, cisma, ritos, ronda en un pozo y un pleito.
     case "sociedad":
       w.demoSociedad = () => send({ type: "demo_sociedad" });
