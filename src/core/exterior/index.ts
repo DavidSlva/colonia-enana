@@ -302,7 +302,7 @@ export class Exterior {
   }
 
   private crowd(c: number): number {
-    return idiv(this.w.total(c) * 100, Math.max(1, this.clan(c).capacity));
+    return idiv(this.w.total(c) * 100, Math.max(1, this.w.capacidad(c)));
   }
 
   private vivo(c: number): boolean {
@@ -463,7 +463,7 @@ export class Exterior {
     const d = p ? diosDePueblo(h, p.id) : undefined;
     if (!p || !d) return null;
     const anios = -p.nace + Math.floor(this.sim.tick / TICKS_PER_YEAR);
-    if (anios < DIOS_CLAN_ANIOS || this.w.total(c) * 100 < this.clan(c).capacity * DIOS_CLAN_GENTE) return null;
+    if (anios < DIOS_CLAN_ANIOS || this.w.total(c) * 100 < this.w.capacidad(c) * DIOS_CLAN_GENTE) return null;
     return { nombre: d.nombre, epiteto: d.epiteto, esfera: d.esfera, anios };
   }
 
@@ -492,7 +492,7 @@ export class Exterior {
       } else {
         g = this.nuevoHecho(Clase.Dios, A.id, -1, 0, "fe", DIOS_CLAN.causaBendicion(d.anios));
         g.q = DIOS_CLAN.bendicion(d.nombre, d.epiteto, A.name, BENDICION_CLAN[d.esfera]);
-        if (this.w.total(A.id) < A.capacity) this.w.pop[A.id * 3 + 1] += DIOS_CLAN_BENDICE;
+        if (this.w.total(A.id) < this.w.capacidad(A.id)) this.w.pop[A.id * 3 + 1] += DIOS_CLAN_BENDICE;
       }
       if (ult) ult[1] = sim.tick;
       else this.diosActo.push([A.id, sim.tick]);

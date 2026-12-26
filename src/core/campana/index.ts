@@ -43,6 +43,7 @@ import { comercioOf } from "../comercio";
 import { eventsOf } from "../events";
 import { injure } from "../events/effects";
 import { erasOf } from "../eras";
+import { eraDeClan } from "../vecinos";
 import { saberOf } from "../saber";
 import { sociedadOf } from "../sociedad";
 import { People } from "../people";
@@ -282,6 +283,11 @@ export class Campana {
     return erasOf(this.sim)?.eraDeLosClanes() ?? 0;
   }
 
+  /** Ciudades vecinas, parte 1: la era del clan `c` (la suya); sin ciudades vecinas, la de antes. */
+  private eraClan(c: number): number {
+    return eraDeClan(this.sim, c) ?? this.era();
+  }
+
   /** El agente vivo de una persona en el mapa (−1 si no está: afuera o muerta). Recorre los agentes (pocas veces). */
   agenteDe(p: number): number {
     const ag = this.sim.agents;
@@ -393,8 +399,8 @@ export class Campana {
 
   /** El grupo enemigo que espera allá (o el de la hueste a la que se va a hacer frente al socorrer). */
   private ellosDe(ck: "clan" | "hija", c: number, host: HuesteMundo | null, llegan = 0): GrupoResumido {
-    if (host) return grupoClan(host.n, this.clanNombre(host.a), this.w.world.clans[host.a]?.warlike ?? false, this.era());
-    if (ck === "clan") return grupoClan(defensores(this.adultos(c), llegan), this.clanNombre(c), this.w.world.clans[c]?.warlike ?? false, this.era());
+    if (host) return grupoClan(host.n, this.clanNombre(host.a), this.w.world.clans[host.a]?.warlike ?? false, this.eraClan(host.a));
+    if (ck === "clan") return grupoClan(defensores(this.adultos(c), llegan), this.clanNombre(c), this.w.world.clans[c]?.warlike ?? false, this.eraClan(c));
     const e = ciudadesOf(this.sim)?.entry(c);
     return e?.res ? grupoDormida(e.res, e.encargo === 4, e.nombre) : { n: 0, fuerza: 0, aguante: 0, nombrados: [] };
   }
@@ -943,8 +949,8 @@ export class Campana {
     h.ch = sim.tick;
     h.e = 2;
     this.version++;
-    const ellos = grupoClan(h.n, A.name, A.warlike, this.era());
-    const defienden = grupoClan(defensores(this.adultos(h.b), h.n), B.name, B.warlike, this.era());
+    const ellos = grupoClan(h.n, A.name, A.warlike, this.eraClan(h.a));
+    const defienden = grupoClan(defensores(this.adultos(h.b), h.n), B.name, B.warlike, this.eraClan(h.b));
     // ¿Hay de los nuestros esperando con el aliado? Pelean con ellos (socorrer).
     const m = this.marchas.find((q) => q.objetivo === "socorrer" && q.host === h.id && q.e === 1);
     let res: ChoqueResultado;
@@ -994,7 +1000,7 @@ export class Campana {
     if (!ci || !c || !c.res || ciudad === ci.actual || contra.k !== "clan" || !this.vivo(contra.clan)) return null;
     const clan = this.w.world.clans[contra.clan];
     const r = c.res;
-    const ellos = grupoClan(n > 0 ? n : hueste(this.adultos(contra.clan)), clan.name, clan.warlike, this.era());
+    const ellos = grupoClan(n > 0 ? n : hueste(this.adultos(contra.clan)), clan.name, clan.warlike, this.eraClan(contra.clan));
     const nuestros = grupoDormida(r, c.encargo === 4, c.nombre);
     const de: BandoId = { k: "colonia", ciudad };
     const rng = this.rng;

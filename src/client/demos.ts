@@ -16,6 +16,8 @@ export interface DemoCtx {
   verEnano(agente: number): void;
   /** Antes de cambiar de ciudad (el saber y la era esperan a la partida nueva). */
   cargaCiudad(): void;
+  /** Abre el mapa del mundo. */
+  verMundo?(): void;
 }
 
 export function instalarDemos(demo: string, c: DemoCtx): void {
@@ -214,6 +216,16 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         const esperar = () => (c.snap() ? enviar(caso) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
         esperar();
       }
+      break;
+    }
+    // Ciudades vecinas, parte 1: `?demo=vecinos`, sin consola: apenas hay partida (con mundo; si no, una de demo) un
+    // vecino se quiebra, otro nos adelanta una era, otro cae y una familia puebla su ruina; se abre el mapa del mundo.
+    // La partida de la demo no se autoguarda.
+    case "vecinos": {
+      const t0 = Date.now();
+      const esperar = () =>
+        c.snap() ? (send({ type: "demo_vecinos" }), setTimeout(() => c.verMundo?.(), 1500)) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500);
+      esperar();
       break;
     }
     // La guerra, parte 1 ("Batalla en casa"): `?demo=batalla&caso=campo|boca|puerta|escuadras` (parte 2), sin consola: una partida de demo

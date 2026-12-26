@@ -3472,6 +3472,7 @@ if (DEMO_PEDIDA)
         if (c) openPerson(c.person);
       },
       cargaCiudad: () => loadGate.begin(),
+      verMundo: () => openWorldMap(),
     }),
   );
 

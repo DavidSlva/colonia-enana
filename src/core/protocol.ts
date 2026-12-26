@@ -185,6 +185,7 @@ export type ToSim =
   /** Sequías, parte 1, `?demo=sequia`: una sequía ya de `dias` días (o "lluvia": que llueva ahora). */
   /** `caso` (por enlace, `?demo=sequia&caso=…`): "sequia" o "irse"; la partida de la demo no se autoguarda. */
   | { type: "demo_sequia"; dias?: number; lluvia?: boolean; caso?: string }
+  | { type: "demo_vecinos" }
   | { type: "demo_batalla"; caso: string }
   /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
   | { type: "demo_enfermeria"; caso?: string }

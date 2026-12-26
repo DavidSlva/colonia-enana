@@ -20,7 +20,7 @@ import { Clase } from "../../content/exterior";
 import { GUERRA_BLOB, guerraOf } from "../guerra";
 import type { DificultadId } from "../../content/dificultad";
 
-function game(seed = 31, opts: { dificultad?: DificultadId; exterior?: false; grandes?: false } = {}) {
+function game(seed = 31, opts: { dificultad?: DificultadId; exterior?: false; grandes?: false; vecinos?: false } = {}) {
   const world = generateWorld(seed);
   const s = suggestSites(world)[0];
   const sim = new Sim({ w: 48, h: 48, d: 4, seed, colonists: 14, site: siteAt(world, s.x, s.y) });
@@ -138,8 +138,11 @@ describe("mundo exterior (fase 8)", () => {
     // Sin las Grandes de C4 en las dos: con ellas, una Grande con hambre cae sobre una aldea el primer día (un hecho
     // de fuera que solo pasa con el exterior), y no queda ningún día "sin que pase nada fuera" que comparar
     // (docs/decisiones.md, "Arreglos de la batería lenta"). Las Grandes tienen sus propias pruebas.
+    // Sin las ciudades vecinas en `b` (2026-12-26): su tierra que se cansa y su era cambian lo que sostiene cada clan
+    // desde la primera estación (son reglas del mundo de fuera por diseño, con sus pruebas en vecinos/vecinos.test.ts);
+    // lo que esta prueba mide (el exterior sin hechos no toca la partida) sigue igual.
     const a = game(11, { exterior: false, grandes: false });
-    const b = game(11, { grandes: false });
+    const b = game(11, { grandes: false, vecinos: false });
     const ex = exteriorOf(b)!;
     let comparados = 0;
     for (let d = 0; d < 20; d++) {
