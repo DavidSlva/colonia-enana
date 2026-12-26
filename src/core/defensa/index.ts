@@ -1190,19 +1190,24 @@ export class Defensa {
     const huyeron: number[] = [];
     for (const [a, l] of cv.huyen ?? []) if (l === ant && a < sim.agents.count) huyeron.push(sim.agents.nameId[a]);
     const pe = sim.people as unknown as { relationKind?: (a: number, b: number) => number } | null;
-    const lin = (p: number) => sim.people?.lineage?.(p);
+    // Madre y padre de cada persona (1 + id; 0 = nadie): padre, madre o hijo se sabe en O(1). `lineage` recorre a todos
+    // para los hijos y pedirlo por cada par costaba 25 ms por lance con 500 personas.
+    const par = sim.people as unknown as { mother?: Int32Array | Uint32Array | Uint16Array; father?: Int32Array | Uint32Array | Uint16Array } | null;
+    const pm = par?.mother, pf = par?.father;
+    // El sexo directo de la columna (0 = mujer): `card()` arma la ficha entera, hijos y nietos incluidos.
+    const sexo = (sim.people as unknown as { sex?: Uint8Array } | null)?.sex;
+    const esMujer = (p: number) => (sexo ? sexo[p] === 0 : sim.people?.card(p).sex === "mujer");
     const rng = new Rng(sim.seed, `miedo:${cv.h}:${cv.lance}`);
     const r = decidirMiedo(
       {
         cfg, nos, cayeron, huyeron, heridos,
         valentia: (p) => valentia(sim, p),
         nombre: (p) => this.nombreDe(p).split(" ")[0],
-        mujer: (p) => sim.people?.card(p).sex === "mujer",
+        mujer: esMujer,
         cercanos: (p, q) => {
           const k = pe?.relationKind?.(p, q) ?? -1;
           if (k >= 1 && k <= 3) return true; // familia, pareja, amistad
-          const l = lin(p);
-          return !!l && (l.mother === q || l.father === q || l.children.includes(q));
+          return !!pm && !!pf && (pm[p] === q + 1 || pf[p] === q + 1 || pm[q] === p + 1 || pf[q] === p + 1);
         },
         bestia: h.bestia ? h.nombre : null,
         ruge: h.bestia && cv.lance === 1,
@@ -1237,7 +1242,7 @@ export class Defensa {
         if (p < 0 || h.grupo.n <= 0 || rng.int(100) >= cfg.alcanzaPct) return;
         const he = herida(rng, gradoDe(rng, ENEMIGO.arma, 0), this.dif);
         const gl: Golpe = { lance: cv.lance, bando: 0, a, persona: p, grado: he.grado, de: MIEDO_TX.deEspalda(h.grupo.causa ?? h.nombre), avisoHoras: he.avisoHoras, enElActo: he.enElActo, secuela: he.secuela };
-        sim.say(MIEDO_TX.espalda(this.nombreDe(p).split(" ")[0], sim.people?.card(p).sex === "mujer"));
+        sim.say(MIEDO_TX.espalda(this.nombreDe(p).split(" ")[0], esMujer(p)));
         cv.golpes.push(gl);
         this.herir(gl);
       });
