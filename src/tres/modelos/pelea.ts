@@ -44,7 +44,7 @@ export interface Actor {
   camina: boolean;
 }
 /** Uno de ellos con cuerpo de enano. */
-export interface Cuerpo { clave: number; X: number; Y: number; Z: number; clan: number; jefe: boolean; arma: ArmaGolpe }
+export interface Cuerpo { clave: number; X: number; Y: number; Z: number; clan: number; jefe: boolean; arma: ArmaGolpe; /** Su cara: la misma de pie y caído. */ cara: number }
 export interface Chispa { X: number; Y: number; Z: number; k: number; para: boolean }
 
 export interface PeleaFrame {
@@ -134,8 +134,9 @@ function calcular(f: FotoModelos): PeleaFrame {
     demoCortas = !!dm.cortas;
     const Y = -dm.z;
     DEMO_ARMAS.forEach((arma, k) => {
-      const ang = PI * (0.12 + 0.19 * k);
-      const x = dm.x + Math.cos(ang) * 1.35, y = dm.y + Math.sin(ang) * 1.35;
+      // En media luna frente al de ellos, a un paso y medio, del lado de atrás (de cara a la cámara de siempre).
+      const ang = -PI * (0.1 + 0.2 * k);
+      const x = dm.x + Math.cos(ang) * 1.7, y = dm.y + Math.sin(ang) * 1.7;
       const gear = arma === "lanza" ? gearArma(MANO_ARMA.lanzaGuerra, 10, 2, 1, false) : arma === "maza" ? gearArma(MANO_ARMA.maza, 13, 0, 2, false)
         : arma === "hacha" ? gearArma(MANO_ARMA.hacha, 10, 1, 0, false) : arma === "espada" ? gearArma(MANO_ARMA.hoja, 11, 3, 3, false) : gearArma(MANO_ARMA.soloArmadura, 0, 0, 1, false);
       const c: ColonoVista = { id: DEMO_ID + k, person: 11 + k * 13, x, y, z: dm.z, yaw: 0, act: 0, flags: FLAG_DRAFTED, gear, mood: 0, hunger: 0 };
@@ -356,7 +357,7 @@ function calcular(f: FotoModelos): PeleaFrame {
     libres--;
     out.tendidoOculto.add(j);
     const kk = claveEnemigo(FANTASMA + 50 + j);
-    out.cuerpos.push({ clave: kk, X: p.X, Y: p.Y, Z: p.Z, clan: p.clan, jefe: false, arma: bestia ? "garra" : "lanza" });
+    out.cuerpos.push({ clave: kk, X: p.X, Y: p.Y, Z: p.Z, clan: p.clan, jefe: false, arma: bestia ? "garra" : "lanza", cara: 300 + j });
     out.actores.set(kk, { pose: poseAccion("cae", 1, { ...GUARDIA }), yaw: p.yaw, ox: 0, oz: 0, golpe: 0, anda: false, camina: false });
   }
   const todos = [...ellosVivos.map((n) => claveEnemigo(n)), ...Array.from({ length: ch.bajasLance }, (_, m) => claveEnemigo(FANTASMA + m))];
@@ -384,7 +385,9 @@ function calcular(f: FotoModelos): PeleaFrame {
     out.actores.set(k, ac);
     const info = infoEllos.get(r);
     if (conCuerpo.has(k)) {
-      out.cuerpos.push({ clave: k, X: p[0], Y: p[2], Z: p[1], clan: info?.clan ?? ch.ellos.clan, jefe: info?.jefe ?? false, arma: info?.jefe ? "hacha" : bestia ? "garra" : "lanza" });
+      // El que cae ahora tiene la cara de la ranura que dejó (la misma que tenía de pie).
+      const cara = fantasma ? ellosVivos.length + (r - FANTASMA) : r;
+      out.cuerpos.push({ clave: k, X: p[0], Y: p[2], Z: p[1], clan: info?.clan ?? ch.ellos.clan, jefe: info?.jefe ?? false, arma: info?.jefe ? "hacha" : bestia ? "garra" : "lanza", cara });
       if (!fantasma) out.sinFigura.add(r);
     }
   }

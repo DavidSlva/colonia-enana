@@ -2,6 +2,7 @@
 // la dirección pide una demo, y cada una deja en la consola sus funciones para revisar y sacar capturas.
 // `?demo=saber` y `?demo=cronica` siguen en main.ts (se meten en el flujo de los datos; sus datos ya van aparte).
 import type { Snapshot, ToSim } from "../core/protocol";
+import { AGENT_STRIDE, A_X, A_Y } from "../core/protocol";
 import type { Camera } from "./camera";
 
 export interface DemoCtx {
@@ -263,8 +264,10 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         const s = c.snap();
         if (!s || !s.tiles?.length) return false;
         const libre = (x: number, y: number) => x >= 0 && y >= 0 && x < s.w && y < s.h && (s.tiles[y * s.w + x] === 0 || s.tiles[y * s.w + x] === 6);
+        // Un claro de 6 × 6 lejos de los colonos (la pelea de ejemplo no se mezcla con la partida).
         const claro = (x: number, y: number) => {
-          for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 2; dx++) if (!libre(x + dx, y + dy)) return false;
+          for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if (!libre(x + dx, y + dy)) return false;
+          for (let k = 0; k + AGENT_STRIDE <= s.agents.length; k += AGENT_STRIDE) if (Math.abs(s.agents[k + A_X] - x) < 5 && Math.abs(s.agents[k + A_Y] - y) < 5) return false;
           return true;
         };
         const cx = Math.round(cam.cx - 0.5), cy = Math.round(cam.cy - 0.5);
@@ -282,7 +285,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
           cortas: q.get("cortas") === "1",
           quieta: q.get("quieta") === "1",
         };
-        if (mover && hallado && Math.hypot(x - cx, y - cy) > 4) c.goTile(x, y + 1, s.z);
+        if (mover && hallado) c.goTile(x, y + 1, s.z); // una vez, al abrir el enlace (después la cámara es del jugador)
         return true;
       };
       w.peleaDemo = () => poner(false) || "Todavía no hay partida.";

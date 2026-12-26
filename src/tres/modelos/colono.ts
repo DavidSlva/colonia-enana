@@ -1351,10 +1351,10 @@ function enemigoComoColono(cu: Cuerpo): ColonoVista {
   const e = enemigoTmp;
   const r = -1 - cu.clave;
   e.id = -2000 - r;
-  e.person = 200000 + (cu.clan & 7) * 97 + r;
+  e.person = 200000 + (cu.clan & 7) * 97 + cu.cara;
   e.x = cu.X - 0.5; e.y = cu.Z - 0.5; e.z = -cu.Y;
   e.act = IDLE;
   e.flags = FLAG_DRAFTED;
-  e.gear = cu.jefe ? gearArma(MANO_ARMA.hacha, 13, 2, 3, false) : gearArma(MANO_ARMA.lanzaGuerra, 13, (r & 1) + 1, r % 3 === 0 ? 1 : 0, false);
+  e.gear = cu.jefe ? gearArma(MANO_ARMA.hacha, 13, 2, 3, false) : gearArma(MANO_ARMA.lanzaGuerra, 13, (cu.cara & 1) + 1, cu.cara % 3 === 0 ? 1 : 0, false);
   return e;
 }
