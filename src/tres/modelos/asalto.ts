@@ -23,6 +23,7 @@ import { juego, ruidoCasilla } from "./comun";
 import type { Forja } from "./geo";
 import { GUARDIA, RelojPelea, claveEnemigo, grito, guardia, poseAccion, type PoseP } from "../pelea";
 import type { Actor } from "./pelea";
+import { ecoSi, type Eco } from "../ecos";
 import {
   ANDA, CORRE, TIRADA_DURA, CAEN0, arieteEn, golpesAriete, hash, tiemposAriete, miraAtras, poseCarga, poseTrampa, reaccionTrampa,
   seguir, seVe, trampaEn, type Ariete,
@@ -88,9 +89,11 @@ export interface AsaltoFrame {
   capaDemo: number[] | null;
   demo: ColonoVista[];
   demoActores: Map<number, Actor>;
+  /** Peleas, parte 6: lo que suena en este cuadro (el ariete, la puerta que cede, la zanja, el techo). */
+  ecos: Eco[];
 }
 
-const vacio = (): AsaltoFrame => ({ ellos: new Map(), actores: new Map(), puerta: null, arietes: [], trozos: [], nubes: [], tiradas: [], puntales: [], zanjas: new Map(), figuras: [], capaDemo: null, demo: [], demoActores: new Map() });
+const vacio = (): AsaltoFrame => ({ ellos: new Map(), actores: new Map(), puerta: null, arietes: [], trozos: [], nubes: [], tiradas: [], puntales: [], zanjas: new Map(), figuras: [], capaDemo: null, demo: [], demoActores: new Map(), ecos: [] });
 const EMPTY = vacio();
 let frame = EMPTY;
 let ultFoto: unknown = null, ultAhora = -1;
@@ -103,6 +106,8 @@ const tiradas: { X: number; Y: number; Z: number; giro: number; t0: number }[] =
 /** De qué lado cayó cada puerta (casilla x + 4096·y → 1 o −1), para dejarla tendida igual. */
 export const puertaCaida = new Map<number, number>();
 let ultT = -1;
+/** Peleas, parte 6: los ticks por segundo y el prefijo de las claves de los ecos (en la demo, la vuelta del ciclo). */
+let ecoTps = 10, ecoPre = "";
 
 interface DemoPedida { x: number; y: number; z: number; caso: string; quieta?: boolean; t0?: number }
 const demoDe = (): DemoPedida | null => (globalThis as { __asaltoDemo?: DemoPedida }).__asaltoDemo ?? null;
@@ -132,6 +137,7 @@ function calcular(f: FotoModelos): AsaltoFrame {
   const anim = seVe(tps, !!f.snap.fastForward);
   const T = reloj.ahora(f.snap.tick, f.snap.paused, tps, f.ahora);
   const out = vacio();
+  ecoTps = tps; ecoPre = "";
   procesar(f, out, capa, a3, T, anim, -f.snap.z);
   return out;
 }
@@ -175,6 +181,13 @@ function procesar(f: FotoModelos, out: AsaltoFrame, capa: ArrayLike<number> | un
     if (anim) out.arietes.push(pcx, Yp + 0.12 + 0.33 * (1 - ar.cae), pcz + lado * (0.95 + 0.7 * Math.max(0, ar.atras) - 0.3 * ar.cae), lado > 0 ? PI : 0, ar.atras);
     out.puerta = { x: pu.x, y: pu.y, z: pu.z, hp: ar.hp, golpe: ar.golpe, cae: ar.cae, lado, barricada: pu.barricada };
     if (anim) trozosPuerta(out, pu, T, pcx, Yp, pcz, lado, det);
+    // Peleas, parte 6: cada golpe del ariete suena; el último, si cedió, es la puerta que se rompe (y la pantalla tiembla).
+    if (anim) tiemposAriete(pu).forEach((t0, j, ts) => {
+      const rompe = pu.rota && j === ts.length - 1;
+      ecoSi(out.ecos, T, t0, ecoTps, rompe
+        ? { clave: `${ecoPre}p${k0}:${t0}`, son: "puerta", X: pcx, Y: Yp, Z: pcz, f: 1, vibra: "golpe", tiembla: 0.4 }
+        : { clave: `${ecoPre}a${k0}:${t0}`, son: "ariete", X: pcx, Y: Yp, Z: pcz, f: pu.barricada ? 0.6 : 0.8 });
+    });
   }
   // 3. Seguir a cada uno: andando, o corriendo al choque y al huir; quien huye tras ceder suelta las armas.
   const vistos = new Set<number>();
@@ -256,6 +269,8 @@ function trampa(f: FotoModelos, out: AsaltoFrame, tr: TrampaTres, st: NonNullabl
   const hondo = tr.z > 0;
   const maxT = TROZOS_MAX[det] * 6, maxN = NUBES_MAX[det] * 5;
   const cerca = (cx: number, cz: number) => [...out.ellos.entries()].map(([n, e]) => ({ n, e, d: Math.hypot(e.X - cx, e.Z - cz) })).sort((a, b) => a.d - b.d || a.n - b.n);
+  if (tr.k === "zanja") ecoSi(out.ecos, T, tr.inicio + 1, ecoTps, { clave: `${ecoPre}z${tr.x},${tr.y}:${tr.inicio}`, son: "zanja", X, Y, Z, f: 1 });
+  if (tr.k === "techo") ecoSi(out.ecos, T, tr.inicio + CAEN0, ecoTps, { clave: `${ecoPre}t${tr.x},${tr.y}:${tr.inicio}`, son: "techo", X, Y, Z, f: 1 });
   if (tr.k === "zanja") {
     out.zanjas.set(tr.x + 4096 * tr.y, st.abre);
     // La tapa de ramas y tierra se hunde en terrones.
@@ -388,6 +403,7 @@ function demo(f: FotoModelos, dm: DemoPedida): AsaltoFrame {
     else guardia(t, k * 1.7, p);
     out.demoActores.set(c.id, { pose: p, yaw: PI, ox: 0, oz: 0, golpe: 0, anda: false, camina: false });
   }
+  ecoTps = 10; ecoPre = `d${Math.floor(T / DEMO_CICLO[caso])}:`;
   if (!dm.quieta) procesar(f, out, e.capa, e.a3, q, true, -dm.z);
   return out;
 }

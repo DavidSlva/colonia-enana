@@ -31,6 +31,12 @@ import type { AMalla, DeMalla } from "./malla-worker";
 import type { AnimalVista, ColonoVista, Detalle, FotoModelos, Modelo3D } from "./modelos/api";
 import { MODELOS } from "./modelos/registro";
 import { LUZ_ENANO } from "./modelos/comun";
+import { peleaDe } from "./modelos/pelea";
+import { llegadaDe } from "./modelos/llegada";
+import { asaltoDe } from "./modelos/asalto";
+import { cazaDe } from "./modelos/caza";
+import { SonidoPelea } from "./sonido-pelea";
+import type { Eco } from "./ecos";
 import { CIELO_HONDO, GRAFICOS, cieloDe, lejosDe, nieblaDe, radioSombra, type Cielo, type Graficos } from "./aspecto";
 
 export interface Toque {
@@ -488,11 +494,40 @@ export class Vista3D {
     this.dibujarModelos(now, noche);
     this.dibujarAmbiente(now);
     this.dibujarElegido();
+    this.oirPelea(now, noche, dt);
+    // Peleas, parte 6: el temblor de la pantalla se suma a la cámara solo para este dibujo (el ángulo del jugador no cambia).
+    const tx = this.sonido.temblor.x, ty = this.sonido.temblor.y, tiembla = tx !== 0 || ty !== 0;
+    if (tiembla) this.moverCamara(tx, ty, 1);
     const r0 = performance.now();
     this.pintar();
+    if (tiembla) this.moverCamara(tx, ty, -1);
     this.msRender = this.msRender * 0.9 + (performance.now() - r0) * 0.1;
     this.statsN++;
     if (now - this.statsT > 1000) { this.fps = (this.statsN * 1000) / (now - this.statsT); this.statsN = 0; this.statsT = now; }
+  }
+
+  // --- Peleas, parte 6: sonido, vibración y temblor (src/tres/sonido-pelea.ts) ---
+  private readonly sonido = new SonidoPelea();
+  private readonly ecos: Eco[] = [];
+  private readonly derecha = new THREE.Vector3();
+  private readonly arriba = new THREE.Vector3();
+  /** Junta los ecos de la pelea, la llegada, el asalto y la caza de este cuadro y los toca desde la cámara. */
+  private oirPelea(now: number, noche: number, dt: number): void {
+    const f = this.fotoModelos(now, noche);
+    const e = this.ecos;
+    e.length = 0;
+    if (f) for (const fr of [peleaDe(f), llegadaDe(f), asaltoDe(f), cazaDe(f)]) for (const x of fr.ecos) e.push(x);
+    const t = this.controls.target, m = this.camera.matrixWorld.elements;
+    const L = Math.hypot(m[0], m[2]) || 1;
+    this.sonido.cuadro(e, { X: t.x, Y: -this.corte, Z: t.z, dist: this.camera.position.distanceTo(t), derX: m[0] / L, derZ: m[2] / L }, now, dt);
+  }
+  /** Corre la cámara de lado y arriba (`signo` 1) o la devuelve (−1): un temblor proporcional a lo lejos que mira. */
+  private moverCamara(x: number, y: number, signo: number): void {
+    const k = this.camera.position.distanceTo(this.controls.target) * 0.006 * signo;
+    this.derecha.setFromMatrixColumn(this.camera.matrixWorld, 0).multiplyScalar(x * k);
+    this.arriba.setFromMatrixColumn(this.camera.matrixWorld, 1).multiplyScalar(y * k);
+    this.camera.position.add(this.derecha).add(this.arriba);
+    this.camera.updateMatrixWorld();
   }
 
   /**

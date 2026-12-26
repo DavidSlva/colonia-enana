@@ -22,6 +22,12 @@ export interface FeelSettings {
   marcasGolpe: boolean;
   /** Peleas, parte 1: "cortas" muestra solo el golpe que decide cada lance, a cualquier velocidad. */
   peleas: "completas" | "cortas";
+  /** Peleas, parte 6 (2026-12-26): temblor de la pantalla en el rugido y en la puerta que cede (reducir movimiento también lo apaga). */
+  temblor: boolean;
+  /** Peleas, parte 6: vibración corta en los golpes que deciden, la caída de uno nuestro y el rugido (además de `haptics`). */
+  vibraPelea: boolean;
+  /** Peleas, parte 6: los sonidos de pelea (golpes, caídas, rugidos, temblores, ariete, zanja). */
+  sonidosPelea: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<FeelSettings> = {
@@ -35,6 +41,9 @@ export const DEFAULT_SETTINGS: Readonly<FeelSettings> = {
   captions: "auto",
   marcasGolpe: true,
   peleas: "completas",
+  temblor: true,
+  vibraPelea: true,
+  sonidosPelea: true,
 };
 
 const KEY = "colonia-enana:sonido-tacto";
@@ -68,6 +77,9 @@ export function sanitize(raw: unknown): FeelSettings {
     captions: pick(r.captions, ["auto", "on", "off"] as const, DEFAULT_SETTINGS.captions),
     marcasGolpe: typeof r.marcasGolpe === "boolean" ? r.marcasGolpe : DEFAULT_SETTINGS.marcasGolpe,
     peleas: pick(r.peleas, ["completas", "cortas"] as const, DEFAULT_SETTINGS.peleas),
+    temblor: typeof r.temblor === "boolean" ? r.temblor : DEFAULT_SETTINGS.temblor,
+    vibraPelea: typeof r.vibraPelea === "boolean" ? r.vibraPelea : DEFAULT_SETTINGS.vibraPelea,
+    sonidosPelea: typeof r.sonidosPelea === "boolean" ? r.sonidosPelea : DEFAULT_SETTINGS.sonidosPelea,
   };
 }
 

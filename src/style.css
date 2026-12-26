@@ -1324,3 +1324,7 @@ details.medidor.salud .mbar .thr.pide { background: #c9b46a; }
 
 /* 11j: el chip de la ciudad en la barra; en 384 px solo el rayo (el número va en la lente). */
 @media (max-width: 420px) { #s-ciudad b { display: none; } }
+
+/* Peleas, parte 6: «Seguir la pelea», abajo al centro, sobre el aviso de pausa (src/client/seguir-pelea.ts). */
+#seguir-pelea { position: fixed; left: 50%; bottom: calc(var(--sab) + var(--tools-h) + 48px); z-index: 3; transform: translateX(-50%); min-height: 44px; padding: 0 16px; border-radius: 99px; background: #7a2a1e; border: 2px solid #e0a070; color: #fff3e0; font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px #0008; }
+#seguir-pelea[hidden] { display: none; }

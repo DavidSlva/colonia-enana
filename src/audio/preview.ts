@@ -72,6 +72,8 @@ const SAMPLE: { [K in FeedbackType]: FeedbackEvents[K] } = {
   "era.warning": { text: "Se acerca otra era: falta Instituciones" },
   "era.change": { name: "Era del Asentamiento" },
   "era.fall": { name: "Era de la Piedra Viva" },
+  "pelea.rugido": { name: "la Grande" },
+  "pelea.puerta": {},
   colony: { avgMood: -20, alive: 7, inBreak: 1 },
 };
 

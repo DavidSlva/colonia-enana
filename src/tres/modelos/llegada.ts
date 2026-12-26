@@ -16,7 +16,8 @@
 import * as THREE from "three";
 import type { ColonoVista, Detalle, Emitir, FotoModelos, Modelo3D } from "./api";
 import type { Arma, Piel } from "../../core/criaturas/api";
-import { TAMANO_LADO } from "../../core/criaturas/api";
+import { CUERPOS, TAMANO_LADO } from "../../core/criaturas/api";
+import { ecoSi, type Eco } from "../ecos";
 import { FLAG_DRAFTED, MANO_ARMA, gearArma } from "../../core/protocol";
 import type { LlegadaTres } from "../../client/llegada-vista";
 import { juego } from "./comun";
@@ -24,7 +25,7 @@ import type { Forja } from "./geo";
 import { RelojPelea, type PoseP } from "../pelea";
 import type { Actor } from "./pelea";
 import {
-  DEMO_CICLO, DEMO_LLEGA, DEMO_VALOR, FIN, MIRA_DESDE, QUIETO, RADIO, RETROCEDE, TIEMBLA, VUELAN,
+  DEMO_CICLO, DEMO_LLEGA, DEMO_VALOR, FIN, MIRA_DESDE, QUIETO, RADIO, RETROCEDE, RUGE_DESDE, TIEMBLA, VUELAN,
   gestoDe, giro, hash, miraEn, poseGesto, pulsoDemo, pulsoEn, reaccionEn, salidaEn, seVe, type Pulso,
 } from "../llegada";
 
@@ -69,6 +70,8 @@ export interface LlegadaFrame {
   pajaros: number[];
   /** De a 5: X, Y, Z, radio, avance 0..1. */
   ondas: number[];
+  /** Peleas, parte 6: lo que suena en este cuadro (los temblores, la salida y el rugido). */
+  ecos: Eco[];
 }
 
 interface DemoPedida { x: number; y: number; z: number; cual: number; piel?: Piel; arma?: Arma; quieta?: boolean; t0?: number }
@@ -76,7 +79,7 @@ const demoDe = (): DemoPedida | null => (globalThis as { __llegadaDemo?: DemoPed
 /** Ids de los enanos de la demo (lejos de los de la partida y de los de la demo de la pelea). */
 export const DEMO_LLEGADA_ID = 31000;
 
-const vacio = (): LlegadaFrame => ({ actores: new Map(), demo: [], grande: null, grandeDemo: null, polvo: [], pajaros: [], ondas: [] });
+const vacio = (): LlegadaFrame => ({ actores: new Map(), demo: [], grande: null, grandeDemo: null, polvo: [], pajaros: [], ondas: [], ecos: [] });
 let frame = vacio();
 let ultFoto: unknown = null, ultAhora = -1;
 const reloj = new RelojPelea();
@@ -109,7 +112,10 @@ function calcular(f: FotoModelos): LlegadaFrame {
   const [bx, by] = ll!.borde;
   if (ll!.fase === "ronda") {
     const p = pulsoEn(ll!.grande, ll!.puede, T);
-    if (p) senales(f, p, T, bx + 0.5, by + 0.5, f.colonos, out, nuevaPose, t);
+    if (p) {
+      ecoSi(out.ecos, T, p.inicio, tps, { clave: `ll${ll!.grande}:${p.inicio}`, son: "temblor", X: bx + 0.5, Y: 0, Z: by + 0.5, f: p.fuerza });
+      senales(f, p, T, bx + 0.5, by + 0.5, f.colonos, out, nuevaPose, t);
+    }
     return out;
   }
   // La llegada: dónde está la Grande (su esquina, su lado).
@@ -119,6 +125,10 @@ function calcular(f: FotoModelos): LlegadaFrame {
   if (!gv || !L || dt > FIN) return out;
   const s = salidaEn(dt);
   out.grande = { id: gv.id, sube: s.sube, ruge: s.ruge };
+  {
+    const lado0 = TAMANO_LADO[gv.tamano], X = L.x + lado0 / 2, Z = L.y + lado0 / 2;
+    salidaEcos(out, T, ll!.desde, tps, `ll${gv.id}:${ll!.desde}`, X, -L.z, Z, Math.max(0, CUERPOS.indexOf(gv.cuerpo)));
+  }
   if (L.z < f.corte || L.z > f.hasta) return out;
   const lado = TAMANO_LADO[gv.tamano];
   const gx = L.x + lado / 2, gz = L.y + lado / 2, Y = -L.z;
@@ -137,6 +147,12 @@ function calcular(f: FotoModelos): LlegadaFrame {
   return out;
 }
 const EMPTY = vacio();
+
+/** Peleas, parte 6: el retumbo de la tierra que se abre y el rugido de la Grande, con su vibración y su temblor. */
+function salidaEcos(out: LlegadaFrame, T: number, desde: number, tps: number, clave: string, X: number, Y: number, Z: number, cuerpo: number): void {
+  ecoSi(out.ecos, T, desde, tps, { clave: `${clave}s`, son: "temblor", X, Y, Z, f: 1 });
+  ecoSi(out.ecos, T, desde + RUGE_DESDE, tps, { clave: `${clave}r`, son: "rugido", cuerpo, X, Y, Z, f: 1, vibra: "rugido", tiembla: 0.5 });
+}
 
 /** El actor de un gesto: de cara a la Grande (el que se cubre, de espaldas), quien retrocede se aleja. */
 function gestoActor(g: ReturnType<typeof gestoDe>, w: number, paso: number, c: ColonoVista, dx: number, dz: number, d: number, t: number, p: PoseP): Actor {
@@ -241,10 +257,14 @@ function demo(f: FotoModelos, dm: DemoPedida, out: LlegadaFrame, nuevaPose: () =
   }
   if (q < DEMO_LLEGA) {
     const p = pulsoDemo(T);
-    if (p) senales(f, p, T, gx, gz - 8, out.demo, out, nuevaPose, t);
+    if (p) {
+      ecoSi(out.ecos, T, p.inicio, 10, { clave: `lld:${Math.round(p.inicio)}`, son: "temblor", X: gx, Y, Z: gz - 8, f: p.fuerza });
+      senales(f, p, T, gx, gz - 8, out.demo, out, nuevaPose, t);
+    }
     return;
   }
   const dt = q - DEMO_LLEGA;
+  salidaEcos(out, T, T - dt, 10, `lld${Math.floor(T / DEMO_CICLO)}`, gx, Y, gz, dm.cual);
   const s = salidaEn(dt);
   // Al final del ciclo se hunde (para volver a empezar).
   const hunde = q > DEMO_CICLO - 20 ? (q - (DEMO_CICLO - 20)) / 20 : 0;

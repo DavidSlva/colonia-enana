@@ -22,6 +22,8 @@ import {
   ACCION, DEMO_ARMAS, DEMO_ID, GUARDIA, type AccionId, type Guion, type Momento, type Plantel, type PoseP,
 } from "../pelea";
 import { settings } from "../../feel/settings";
+import { ecoSi, type Eco } from "../ecos";
+import { CUERPOS } from "../../core/criaturas/api";
 
 const PI = Math.PI;
 const T_ENEMIGO = 11, STRIDE = 6;
@@ -74,12 +76,14 @@ export interface PeleaFrame {
   marcas: boolean;
   /** Peleas, parte 2: la Grande que pelea (su id, la clave de su actor y dónde está), o null. La dibuja criaturas.ts. */
   grande: { id: number; clave: number; X: number; Y: number; Z: number } | null;
+  /** Peleas, parte 6: lo que suena en este cuadro (golpes, bloqueos, caídas, el rugido de la Grande que gana). */
+  ecos: Eco[];
 }
 
 interface DemoPedida { x: number; y: number; z: number; vel?: number; cortas?: boolean; quieta?: boolean; t0?: number; /** Peleas, parte 2: contra una Grande (su id de demo). */ grande?: number }
 const demoDe = (): DemoPedida | null => (globalThis as { __peleaDemo?: DemoPedida }).__peleaDemo ?? null;
 
-const vacio = (): PeleaFrame => ({ choque: null, actores: new Map(), cuerpos: [], sinFigura: new Set(), tendidoOculto: new Set(), pendiente: new Set(), chispas: [], figuras: [], demo: [], marcas: true, grande: null });
+const vacio = (): PeleaFrame => ({ choque: null, actores: new Map(), cuerpos: [], sinFigura: new Set(), tendidoOculto: new Set(), pendiente: new Set(), chispas: [], figuras: [], demo: [], marcas: true, grande: null, ecos: [] });
 let frame = vacio();
 let ultFoto: unknown = null, ultAhora = -1;
 const reloj = new RelojPelea();
@@ -433,6 +437,8 @@ function calcular(f: FotoModelos): PeleaFrame {
       const yaw = a?.yaw ?? 0;
       out.chispas.push({ X: q[0] + (a?.ox ?? 0) + Math.sin(yaw) * 0.25, Y: q[2] + alto, Z: q[1] + (a?.oz ?? 0) + Math.cos(yaw) * 0.25, k: s / 0.25, para: p.acc === "bloquea" });
     }
+  // Peleas, parte 6: lo que suena (el momento del contacto de cada golpe, el bloqueo, el cuerpo que toca el suelo).
+  if (guion.modo !== "fija") ecosPelea(out, guion, donde, T, tps, ch, f);
   // Peleas, parte 4: lo del asalto manda sobre el guion del lance para los de ellos que cargan el ariete, caen en la
   // zanja, tosen en el humo o huyen sin armas (el asalto ya los movió: no se suma la huida de la pelea).
   if (af) for (const [kk, ac] of af.actores) if (kk < 0 && out.actores.has(kk)) out.actores.set(kk, ac);
@@ -440,6 +446,37 @@ function calcular(f: FotoModelos): PeleaFrame {
 }
 
 const angulo = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** El arma que suena según el movimiento del que pega. */
+const ARMA_ACC: Partial<Record<AccionId, ArmaGolpe>> = { lanzazo: "lanza", mazazo: "maza", hachazo: "hacha", tajo: "espada", honda: "honda", punio: "punos", embiste: "garra" };
+/** Cuándo toca el suelo el que cae (la parte de la acción: la clave "e" de su caída). */
+const SUELO: Partial<Record<AccionId, number>> = { rodilla: 0.6, cae: 0.52, vuela: 0.62 };
+const FUERZA = { leve: 0.55, grave: 0.8, muerte: 1 } as const;
+
+/** Peleas, parte 6: los ecos del guion de este lance (src/tres/ecos.ts). Solo vista: lee el guion y dónde está cada uno. */
+function ecosPelea(out: PeleaFrame, g: Guion, donde: Map<number, [number, number, number]>, T: number, tps: number, ch: NonNullable<PeleaFrame["choque"]>, f: FotoModelos): void {
+  for (const p of g.pasos) {
+    const q = donde.get(p.actor);
+    if (!q) continue;
+    const A = ACCION[p.acc];
+    const base = `${ch.clave}|${g.inicio}|${p.actor}|${Math.round(p.toca * 10)}`;
+    if (p.acc === "bloquea") ecoSi(out.ecos, T, p.toca, tps, { clave: `${base}b`, son: "bloqueo", X: q[0], Y: q[2], Z: q[1], f: 0.6 });
+    else if (p.real && A.en > 0 && p.res && p.res !== "bloquea" && p.res !== "esquiva") {
+      const decide = p.res !== "leve" || g.modo === "corta";
+      ecoSi(out.ecos, T, p.toca, tps, { clave: `${base}g`, son: "golpe", arma: ARMA_ACC[p.acc] ?? "punos", X: q[0], Y: q[2], Z: q[1], f: FUERZA[p.res], vibra: decide ? "golpe" : undefined });
+    } else if (p.real && A.fin && SUELO[p.acc] !== undefined) {
+      const t0 = p.toca + (SUELO[p.acc] ?? 0) * (A.ms / 1000) * tps * p.fac;
+      ecoSi(out.ecos, T, t0, tps, { clave: `${base}c`, son: "caida", X: q[0], Y: q[2], Z: q[1], f: p.acc === "rodilla" ? 0.6 : 1, vibra: p.actor >= 0 ? "caida" : undefined });
+    }
+  }
+  // La Grande que gana (cedieron los nuestros): ruge al empezar la huida.
+  if (ch.fin === "nosotros" && out.grande) {
+    const gv = f.snap.criaturas?.grandes.find((x) => x.id === out.grande!.id);
+    const cuerpo = gv ? CUERPOS.indexOf(gv.cuerpo) : ((out.grande.id % 8) + 8) % 8;
+    const G = out.grande;
+    ecoSi(out.ecos, T, ch.inicio + LANCE_TICKS, tps, { clave: `${ch.clave}|${ch.inicio}|ruge`, son: "rugido", cuerpo: Math.max(0, cuerpo), X: G.X, Y: G.Y, Z: G.Z, f: 1, vibra: "rugido", tiembla: 0.45 });
+  }
+}
 
 /** Cuántas cuentas de pose cuesta (para medir): actores con pose y cuerpos de ellos. */
 export const costoPelea = (p: PeleaFrame): { actores: number; cuerpos: number } => ({ actores: p.actores.size, cuerpos: p.cuerpos.length });

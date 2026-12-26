@@ -48,6 +48,8 @@
   <!-- Vista 3D (2026-12-23): girar ±90° y restaurar la vista. Solo con el 3D (src/client/vista3d.ts). -->
   <!-- Fase 9, tramo 9f: el aviso del choque en curso (src/client/guerra-ui.ts, choqueHtml). -->
   <section id="choque" hidden aria-live="polite" aria-label="Choque en curso"></section>
+  <!-- Peleas, parte 6: lleva la vista a la pelea, el asalto o la llegada en curso, una vez (src/client/seguir-pelea.ts). -->
+  <button type="button" id="seguir-pelea" hidden>⚔ Seguir la pelea</button>
 
   <div id="cam3d" hidden>
     <button id="cam-izq" aria-label="Girar la vista 90° a la izquierda" title="Girar a la izquierda (Q)">⟲</button>
@@ -299,6 +301,13 @@
         <button type="button" class="opt" id="o-haptics" aria-pressed="true">Vibración <b>Sí</b></button>
         <button type="button" class="opt" id="o-captions" aria-pressed="false">Subtítulos <b>No</b></button>
         <button type="button" class="opt" id="o-motion" aria-pressed="false">Reducir movimiento <b>No</b></button>
+        <!-- Peleas, parte 6: cada cosa de las peleas se apaga por separado (src/feel/settings.ts). -->
+        <h3>Peleas</h3>
+        <button type="button" class="opt" id="o-sonidosPelea" aria-pressed="true">Sonidos de pelea <b>Sí</b></button>
+        <button type="button" class="opt" id="o-vibraPelea" aria-pressed="true">Vibración en peleas <b>Sí</b></button>
+        <button type="button" class="opt" id="o-temblor" aria-pressed="true">Temblor de pantalla <b>Sí</b></button>
+        <button type="button" class="opt" id="o-marcasGolpe" aria-pressed="true">Marcas de golpe <b>Sí</b></button>
+        <button type="button" class="opt" id="o-peleas" aria-pressed="false">Peleas cortas <b>No</b></button>
         <!-- Vista 3D (src/client/vista3d.ts): Auto / 3D alta / 3D baja / 2D. -->
         <button type="button" class="opt" id="o-vista">Vista <b>Auto</b></button>
         <p class="hint" id="o-vista-info"></p>

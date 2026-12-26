@@ -26,6 +26,7 @@ import { juego } from "./comun";
 import type { Forja } from "./geo";
 import { RelojPelea, TPS_BASE, type PoseP } from "../pelea";
 import type { Actor } from "./pelea";
+import { ecoSi, type Eco } from "../ecos";
 import {
   ACECHO_R, FIERA_FIN, CERCA, DEMO_CASOS, ESPANTA_R, LADRA_R, QUIETO, RINA, RINA_CORTA, SEPARA, TOCA, VUELO, CAE_T, VUELVE,
   acechaFiera, atacadoEn, cazadorEn, cortaDe, escala, espantoEn, fieraEn, hash, ladraEn, poseAcecho, poseSepara, presaEn, rinaEn,
@@ -69,8 +70,10 @@ export interface CazaFrame {
   piedras: number[];
   /** De a 4: X, Y, Z, escala. */
   polvo: number[];
+  /** Peleas, parte 6: lo que suena en este cuadro (el tiro que entra, el zarpazo de la fiera, el puñetazo de la riña). */
+  ecos: Eco[];
 }
-const vacio = (): CazaFrame => ({ actores: new Map(), gestos: new Map(), presas: [], demo: [], lanzas: [], piedras: [], polvo: [] });
+const vacio = (): CazaFrame => ({ actores: new Map(), gestos: new Map(), presas: [], demo: [], lanzas: [], piedras: [], polvo: [], ecos: [] });
 const EMPTY = vacio();
 let frame = EMPTY;
 let ultFoto: unknown = null, ultAhora = -1;
@@ -82,6 +85,8 @@ const eventos = new Map<string, Ev>();
 /** Cada cazador que apunta: el tick previsto del tiro y su arma (la de antes de cargar la presa). */
 const apuntan = new Map<number, { Tc: number; arma: ArmaCaza }>();
 let ultT = -1;
+/** Peleas, parte 6: prefijo de las claves de los ecos (en la demo, la vuelta del ciclo). */
+let ecoPre = "";
 
 interface DemoPedida { x: number; y: number; z: number; caso: string; vel?: number; quieta?: boolean; t0?: number }
 const demoDe = (): DemoPedida | null => (globalThis as { __cazaDemo?: DemoPedida }).__cazaDemo ?? null;
@@ -114,6 +119,7 @@ function calcular(f: FotoModelos): CazaFrame {
   const T = reloj.ahora(f.snap.tick, f.snap.paused, tps, f.ahora);
   if (!seVe(tps, !!f.snap.fastForward)) { eventos.clear(); apuntan.clear(); return EMPTY; }
   const out = vacio();
+  ecoPre = "";
   procesar(f, out, c3, f.snap.tick, T, tps, cortaDe(tps, settings.get().peleas === "cortas"), f.colonos, f.animales);
   return out;
 }
@@ -176,6 +182,7 @@ function procesar(f: FotoModelos, out: CazaFrame, c3: CazaTres | undefined, tick
     if (T > d.t + (VUELO + CAE_T + VUELVE + 4) * k) { eventos.delete(key); continue; }
     const pr = presaEn(T, d.t, cae, tps, corta);
     const px = d.x + 0.5, pz = d.y + 0.5, pY = -d.z;
+    if (d.res !== "falla") ecoSi(out.ecos, T, d.t + VUELO * k, tps, { clave: `${ecoPre}${key}`, son: "golpe", arma: ev.arma === "lanza" ? "lanza" : "honda", X: px, Y: pY, Z: pz, f: 0.6 });
     if (cae) {
       if (pr.ve) out.presas.push({ a: { id: DEMO_CAZA_ID + 500 + d.k, sp: d.sp, x: d.x, y: d.y, z: d.z, yaw: ev.yaw, flags: d.joven ? FA_YOUNG : 0 }, g: { ox: 0, oz: 0, sube: pr.respingo * 0.08, agacha: 0, ladea: pr.ladea * (PI / 2) * (hash(d.k, d.t, 3) & 1 ? 1 : -1) } });
       if (pr.ladea > 0 && pr.ladea < 1) out.polvo.push(px, pY + 0.08, pz, 0.6 + pr.ladea);
@@ -239,6 +246,7 @@ function procesar(f: FotoModelos, out: CazaFrame, c3: CazaTres | undefined, tick
     const dx = c.x - ax, dz = c.y - ay;
     const dist = Math.hypot(dx, dz) || 1;
     const fe = fieraEn(T, d.t, tps);
+    if (d.res !== "esquiva") ecoSi(out.ecos, T, d.t + TOCA * k, tps, { clave: `${ecoPre}${key}`, son: "golpe", arma: "garra", X: c.x + 0.5, Y: -c.z, Z: c.y + 0.5, f: d.res === "grave" ? 0.8 : 0.55, vibra: d.res === "grave" ? "golpe" : undefined });
     if (an) {
       const g = gesto(out, d.k);
       const ir = Math.max(0, dist - 0.45) / dist;
@@ -304,6 +312,7 @@ function procesar(f: FotoModelos, out: CazaFrame, c3: CazaTres | undefined, tick
     const yawA = Math.atan2(ux, uz), yawB = yawA + PI;
     const pa = tmpPose(), pb = tmpPose();
     const ra = rinaEn(T, d.t, d.res, tps, corta, 0, t, d.a, pa);
+    ecoSi(out.ecos, T, d.t + R.golpe * k, tps, { clave: `${ecoPre}${key}`, son: "golpe", arma: "punos", X: (ca.x + cb.x) / 2 + 0.5, Y: -ca.z, Z: (ca.y + cb.y) / 2 + 0.5, f: d.res === "leve" ? 0.5 : 0.75, vibra: d.res === "muerte" ? "golpe" : undefined });
     rinaEn(T, d.t, d.res, tps, corta, 1, t, d.b, pb);
     if (ra.fin) continue;
     const junta = Math.max(0, dist - CERCA) / 2 * ra.junta, aparta = SEPARA * ra.aparta;
@@ -427,6 +436,7 @@ function demo(f: FotoModelos, dm: DemoPedida): CazaFrame {
   const T = ((f.ahora - dm.t0) / 1000) * tps, q = T % ciclo;
   if (q < demoQ) { eventos.clear(); apuntan.clear(); ultT = -1; }
   demoQ = q;
+  ecoPre = `d${Math.floor(T / ciclo)}:`;
   // La escena se arma en ticks a 1× (lo que dura cada cosa a vel 1) y el director la estira con la velocidad.
   const e = escenaDemo(caso, dm.x, dm.y, dm.z, q / vel);
   const c3 = escalarDemo(e.c3, vel);

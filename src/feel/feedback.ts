@@ -86,6 +86,9 @@ export interface FeedbackEvents {
   "era.warning": { text?: string };
   "era.change": { name?: string };
   "era.fall": { name?: string };
+  // Peleas, parte 6: solo el subtítulo (el sonido, la vibración y el temblor los pone src/tres/sonido-pelea.ts).
+  "pelea.rugido": { name?: string };
+  "pelea.puerta": object;
   // Estado (solo música; sin sonido propio)
   colony: ColonyState;
 }
@@ -329,6 +332,8 @@ export const EVENTS: Specs = {
   },
   "era.warning": { label: "Aviso de la era (se acerca un cambio o un retroceso)", sound: "need_warning", haptic: "warning", global: true, caption: (p) => p.text ?? "La era cambia" },
   "era.change": { label: "Nueva era", sound: "card_good", haptic: "good", global: true, caption: (p) => `Comienza la ${p.name ?? "nueva era"}` },
+  "pelea.rugido": { label: "Rugido de una Grande (subtítulo)", global: true, caption: (p) => `Ruge ${p.name ?? "una Grande"}` },
+  "pelea.puerta": { label: "La puerta cede (subtítulo)", global: true, caption: () => "La puerta cede" },
   "era.fall": { label: "Retroceso de era", sound: "card_bad", haptic: "alarm", global: true, shake: 0.2, caption: (p) => `La colonia volvió a la ${p.name ?? "era anterior"}` },
   day: { label: "Amanece", sound: "dawn", global: true },
   dusk: { label: "Anochece", sound: "dusk", global: true },

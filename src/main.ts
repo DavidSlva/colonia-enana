@@ -65,6 +65,7 @@ import { NUNCA, PIEDRA } from "./content/comercio";
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
 import { autonomiaIcon } from "./client/obras-hud";
 import { pausaHtml } from "./client/pausa-ui";
+import { dondePelea } from "./client/seguir-pelea";
 import { PAUSA_MODOS } from "./content/pausa";
 import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO, PROPUESTA_HOGUERA } from "./content/obras";
 import { libroHtml, tiraHtml, TIRA_MS } from "./client/vista-ui";
@@ -204,6 +205,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
     onGuerraFoto(m); // fase 9, tramo 9f: el aviso del choque y el panel ⚔
+    seguirBtn.hidden = !dondePelea(m); // peleas, parte 6: «Seguir la pelea» (solo si la hay)
     onEnfermeriaFoto(m); // enfermería E5: el botón 🩹 y la lista de heridos
     updateHud(m);
     if (m.colonists) setColonists(m.colonists);
@@ -2263,6 +2265,8 @@ function loadAutoPause(): AutoPauseSettings {
 let autoPause = loadAutoPause();
 send({ type: "autopause", settings: autoPause });
 
+/** Peleas, parte 6: los interruptores de las peleas en Sonido y avisos (`o-<ajuste>`). */
+const PELEA_OPT = ["sonidosPelea", "vibraPelea", "temblor", "marcasGolpe", "peleas"] as const;
 const muteBtn = $<HTMLButtonElement>("mute");
 function renderSettings(): void {
   const st = settings.get();
@@ -2278,6 +2282,7 @@ function renderSettings(): void {
   setToggle("o-haptics", st.haptics);
   setToggle("o-captions", settings.captions());
   setToggle("o-motion", settings.reduceMotion());
+  for (const k of PELEA_OPT) setToggle(`o-${k}`, k === "peleas" ? st.peleas === "cortas" : st[k]);
   $("o-pausa").innerHTML = pausaHtml(modeOf(autoPause));
   $("o-pausa-todo").hidden = modeOf(autoPause) !== "todo";
   setToggle("o-pause-bad", autoPause.bad);
@@ -2293,6 +2298,7 @@ $("o-muted").addEventListener("click", () => settings.set({ muted: !settings.get
 $("o-haptics").addEventListener("click", () => settings.set({ haptics: !settings.get().haptics }));
 $("o-captions").addEventListener("click", () => settings.set({ captions: settings.captions() ? "off" : "on" }));
 $("o-motion").addEventListener("click", () => settings.set({ reduceMotion: settings.reduceMotion() ? "off" : "on" }));
+for (const k of PELEA_OPT) $(`o-${k}`).addEventListener("click", () => { const st = settings.get(); settings.set(k === "peleas" ? { peleas: st.peleas === "cortas" ? "completas" : "cortas" } : { [k]: !st[k] }); });
 $<HTMLInputElement>("o-music").addEventListener("input", (e) => settings.set({ music: Number((e.target as HTMLInputElement).value) / 100 }));
 $<HTMLInputElement>("o-sfx").addEventListener("input", (e) => settings.set({ sfx: Number((e.target as HTMLInputElement).value) / 100 }));
 const setAutoPause = (patch: Partial<AutoPauseSettings>) => {
@@ -4563,6 +4569,9 @@ addEventListener("keydown", (e) => {
 // --- Fase 9, tramo 9f: ⚔ Guerra y paz (src/client/guerra-ui.ts, con import()) y el aviso del choque en curso ---
 // `Snapshot.guerra` llega con el resumen (se guarda el último); el choque, en cada foto (`Snapshot.guerra3d`).
 const dlgGuerra = $("dlg-guerra") as HTMLDialogElement;
+// Peleas, parte 6: «Seguir la pelea» lleva la vista allí una vez; la cámara nunca se mueve sola.
+const seguirBtn = $("seguir-pelea");
+seguirBtn.addEventListener("click", () => { const d = dondePelea(snap); if (d) goTile(d.x, d.y, d.z); });
 const elChoque = $("choque");
 let guerraVista: Snapshot["guerra"] | undefined;
 let choqueClave = "";

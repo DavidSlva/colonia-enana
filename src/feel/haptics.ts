@@ -10,7 +10,7 @@
  */
 import { settings as sharedSettings, type SettingsStore } from "./settings";
 
-export type HapticId = "tap" | "select" | "confirm" | "denied" | "good" | "warning" | "alarm" | "death";
+export type HapticId = "tap" | "select" | "confirm" | "denied" | "good" | "warning" | "alarm" | "death" | "golpe" | "caida" | "rugido";
 
 /** Patrones en milisegundos (vibrar, pausa, vibrar...). */
 export const HAPTIC_PATTERNS: Record<HapticId, number | number[]> = {
@@ -22,6 +22,10 @@ export const HAPTIC_PATTERNS: Record<HapticId, number | number[]> = {
   warning: [40, 80, 40],
   alarm: [70, 60, 70, 60, 140],
   death: [260],
+  // Peleas, parte 6 (2026-12-26): el golpe que decide, la caída de uno nuestro y el rugido de una Grande.
+  golpe: 22,
+  caida: [45, 35, 70],
+  rugido: [60, 40, 120],
 };
 
 /** Toques que nacen de un gesto: los únicos que en iPhone pueden usar el truco del interruptor. */

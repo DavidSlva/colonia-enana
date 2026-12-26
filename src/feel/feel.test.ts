@@ -75,6 +75,14 @@ describe("ajustes", () => {
   });
 });
 
+describe("peleas, parte 6: los interruptores", () => {
+  it("temblor, vibración y sonidos de pelea vienen prendidos y se guardan por separado", () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ temblor: true, vibraPelea: true, sonidosPelea: true, marcasGolpe: true, peleas: "completas" });
+    const s = sanitize({ temblor: false, vibraPelea: "x", sonidosPelea: false });
+    expect(s).toMatchObject({ temblor: false, vibraPelea: true, sonidosPelea: false });
+  });
+});
+
 describe("catálogo", () => {
   it("cada evento con sonido apunta a una receta existente", () => {
     for (const t of EVENT_TYPES) {
