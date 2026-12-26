@@ -908,6 +908,17 @@ export class Salas {
   }
 
   /**
+   * Muros de verdad, parte 6: la cama de madera que se puede armar hoy para una casa (el mejor escalón que saben, de madera,
+   * y la leña que lleva), si sobra la leña; null si no saben o no alcanza. Lo usa obras.ts (`camaCasaHook`).
+   */
+  camaCasa(): { esc: number; lena: number } | null {
+    if (this.mejorHacible(FORMA_CAMA) < 1) return null;
+    const lena = LENA_PIEZA[FORMA_CAMA] ?? 2;
+    const h = this.hacible(FORMA_CAMA, 0, 1);
+    return h && this.sobraLena() >= lena ? { esc: h.esc, lena } : null;
+  }
+
+  /**
    * Parte 3: la leña que sobra para las salas: lo guardado menos lo que piden sus hogueras (tres días cada una) o
    * LENA_RESERVA_SALAS, lo que sea más, y menos lo que ya se va a gastar en piezas de madera o barro en marcha.
    */
@@ -2307,6 +2318,8 @@ export function installSalas(sim: Sim, st: SystemsState, pf: PathFinder): Salas 
     // Parte 3: el jergón con su cama de madera se dibuja levantado (obras.ts, `nivel`).
     ob.camaMaderaHook = (i) => sa.camaMaderaEn(i);
     ob.camaEscHook = (i) => sa.camaEscEn(i);
+    // Muros, parte 6: las camas de madera de las casas (las arma obras.ts con la leña que sobra para las salas).
+    ob.camaCasaHook = () => sa.camaCasa();
   }
   // Parte 2: la suciedad baja un paso (barrer sirve): la limpieza de los quehaceres, si están (se instalan después).
   sa.suciedadHook = (tiles) => {

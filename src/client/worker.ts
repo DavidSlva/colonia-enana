@@ -1477,7 +1477,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Muros, parte 2: `caso` "casas" (cinco casas con su techo; la demo no se autoguarda). Parte 5: `era` es la de cada
       // obra de la demo (solo vista: la partida no cambia de era) y `renovar` las deja viejas para verlas renovarse.
       if (msg.caso === "casas" || msg.caso === "salas3d") sinAutoguardar = true;
-      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : msg.caso === "casas" ? demoCasas(sim, !!msg.pisos, typeof msg.era === "number" ? msg.era : 0, !!msg.renovar, !!msg.muralla) : msg.caso === "salas3d" ? demoSalas3d(sim) : demoConstruir(sim) });
+      post({ type: "demo_agua", look: msg.caso === "muros" ? demoMuros(sim) : msg.caso === "casas" ? demoCasas(sim, !!msg.pisos, typeof msg.era === "number" ? msg.era : 0, !!msg.renovar, !!msg.muralla, !!msg.familias) : msg.caso === "salas3d" ? demoSalas3d(sim) : demoConstruir(sim) });
       dirty = true;
       lastSnap = 0;
       break;

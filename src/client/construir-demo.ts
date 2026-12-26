@@ -11,6 +11,7 @@ import { Mat } from "../core/materials";
 import { construirOf, TemaDe } from "../core/systems/construir";
 import { cavaOf } from "../core/systems/cava";
 import { renovarOf } from "../core/systems/renovar";
+import { obrasOf } from "../core/systems/obras";
 import { SalaTipo } from "../content/cava";
 
 export function demoConstruir(sim: Sim): [number, number, number] | null {
@@ -145,7 +146,7 @@ export function demoMuros(sim: Sim): [number, number, number] | null {
  * eras viejas (Piedra Viva, Asentamiento y Bronce) y la renovación trabaja como si la colonia ya estuviera en la era
  * `max(era, 3)`, sin el freno de la comida (solo en la demo): al darle ▶ se ven renovarse una por una.
  */
-export function demoCasas(sim: Sim, pisos = false, era = 0, renovar = false, muralla = false): [number, number, number] | null {
+export function demoCasas(sim: Sim, pisos = false, era = 0, renovar = false, muralla = false, familias = false): [number, number, number] | null {
   const c = construirOf(sim);
   if (!c) return null;
   const m = sim.map;
@@ -229,6 +230,21 @@ export function demoCasas(sim: Sim, pisos = false, era = 0, renovar = false, mur
   vivos.forEach((a, k) => { if (k < adentro.length) ag.pos[a] = adentro[k]; });
   for (let a = 0; a < ag.count; a++) if (m.tiles[ag.pos[a]] === Tile.Rock && m.zOf(ag.pos[a]) === 0) ag.pos[a] = libre;
   c.version++;
+  if (familias) {
+    // Muros, parte 6 (`&familias=1`): cada casa con las camas de su familia (piel de abrigo; camas de madera una sí y
+    // otra no) y cada uno acostado en la suya. De noche (`&noche=1`), con gente adentro, las ventanas se encienden.
+    const ob = obrasOf(sim);
+    if (ob) {
+      ob.amueblarCasasDemo();
+      for (let a = 0; a < ag.count; a++) {
+        if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+        const p = ob.puestoDe(a);
+        if (p >= 0) ag.pos[a] = p;
+      }
+      // Se mira la casa del oeste (la primera), con su familia adentro: al acercar, su techo se abre.
+      return [cx - 10, cy, 0];
+    }
+  }
   return [cx, cy, 0];
 }
 

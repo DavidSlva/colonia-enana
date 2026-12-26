@@ -266,6 +266,8 @@ obra("Jergón chico", "hecho", 3, 2);
 obra("Jergón enrollado", "aquí dormía", 1 | 4, 2);
 obra("Jergón sobre su cama de madera", "hecho (salas, parte 3)", 1 | 16, 2);
 obra("Jergón sobre su cama torneada", "hecho (salas, parte 5)", 1 | 16 | 32, 2);
+obra("Cama de la casa con su piel de abrigo", "hecho (muros, parte 6)", 1 | 64, 2);
+obra("Cama de madera de la casa con su piel", "hecho (muros, parte 6)", 1 | 16 | 64, 2);
 obra("Jergón", "fantasma (pedido)", 1, 0);
 obra("Jergón", "en obra", 1, 1);
 obra("Hueco por cavar", "fantasma", 0, 0);

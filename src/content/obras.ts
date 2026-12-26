@@ -565,3 +565,29 @@ export const SALA_TARJETA = {
   da: "Da",
   completo: "Nada: es digno.",
 } as const;
+
+// ------------------------------------------------------------------ Muros de verdad, parte 6: vivir en las casas
+
+/**
+ * Muros de verdad, parte 6 ("Vivir en las casas", decisión 3 de David: una familia duerme en cada casa). Las camas de
+ * la casa son un lugar más de obras.ts (jergones dentro del 3 × 3); la casa da techo (nadie pasa el frío de la
+ * intemperie adentro) y, con su piel, abrigo. Textos ≤ 90.
+ */
+export const CASA = {
+  nombre: "Camas de la casa",
+  texto: "Jergones dentro de una casa de piedra, con techo y puerta: duerme una familia.",
+  cuarto: (quien: string) => `Casa de ${quien}`,
+  vacia: "Casa sin familia",
+  porque: "Casa de piedra con techo y una sola puerta: solo duerme su familia.",
+  efecto: "Quien duerme aquí: «Durmió en una buena cama» (+3); bajo techo no pasa el frío de afuera.",
+  causa: (quien: string) => `${quien} no tenían casa y esta estaba vacía: una familia en cada casa.`,
+  manana: (quien: string) => `Mañana tienden camas en la casa vacía para ${quien}.`,
+  seMudan: (quien: string, uno: boolean) => `${quien} se ${uno ? "muda" : "mudan"} a su casa: techo, puerta y camas propias.`,
+  tendiendo: "Tienden las camas de la casa.",
+  piel: (quien: string) => `Llevaron una piel de abrigo a la casa de ${quien}: sobraban pieles.`,
+  madera: (quien: string) => `Armaron camas de madera en la casa de ${quien}: sobraba leña.`,
+  calidadPiel: "con su piel de abrigo",
+  calidadMadera: "camas de madera",
+  notaPiel: "Tiene su piel de abrigo: bajo este techo no hace falta otra.",
+  notaSinPiel: "Sin piel de abrigo todavía: la llevan cuando sobre una.",
+} as const;
