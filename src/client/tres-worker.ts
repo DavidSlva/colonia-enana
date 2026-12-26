@@ -13,7 +13,7 @@
  * Solo lee: no toca la partida (guardar y seguir, stateHash). El estado de aquí es de la pantalla y no se guarda.
  */
 import { Tile, TILE_LOG_SIZE, VISTA_LOG_SIZE, type GameMap } from "../core/map";
-import { TRES_B, TRES_LOSA, type TresFoto } from "../core/protocol";
+import { TRES_B, TRES_ERA, TRES_GRABADA, TRES_LOSA, TRES_MARCO, TRES_PULIDA, type TresFoto } from "../core/protocol";
 
 /** Bloques como mucho por foto (≈ 0,8 MB con 16×16×3 bytes): el resto va en las fotos siguientes. */
 export const TRES_MAX_BLOQUES = 1024;
@@ -35,6 +35,14 @@ export class TresEstado {
   /** Muros, parte 3: las losas mandadas (una losa de "piedra suelta" no cambia el material: se nota aquí) y su versión. */
   losasVistas = new Set<number>();
   losasVer = -1;
+  /**
+   * Muros, parte 4: los acabados mandados que no cambian la casilla ni el material (pared pulida o grabada, boca de una
+   * sala con su marco): casilla → bits (TRES_PULIDA | TRES_GRABADA en la roca, TRES_MARCO en lo abierto). Se rehacen
+   * cuando sube la versión de Construir o la de la cava.
+   */
+  acabVistos = new Map<number, number>();
+  acabVer = -1;
+  cavaVer = -1;
   /** Niveles pedidos (los visibles ± 1) y el centro de la vista en casillas. Sin datos: todos. */
   pedir(z0?: number, z1?: number, cx?: number, cy?: number): void {
     if (typeof z0 === "number" && typeof z1 === "number" && z1 >= z0) { this.z0 = z0 | 0; this.z1 = z1 | 0; }
@@ -57,6 +65,8 @@ export function anotarCambios(st: TresEstado, m: GameMap): void {
     st.alDia = new Uint8Array(st.bw * st.bh * m.d);
     st.losasVistas = new Set();
     st.losasVer = -1;
+    st.acabVistos = new Map();
+    st.acabVer = st.cavaVer = -1;
     st.tileSeq = m.tileSeq;
     st.vistaSeq = m.vistaSeq;
     return;
@@ -117,9 +127,36 @@ export function copiarBloques(m: GameMap, bw: number, bh: number, ids: Uint32Arr
  * la vista elige el estilo con `estiloDe`, que cae al más cercano con dibujo). La parte 5 guardará la era de cada muro.
  */
 export const MURO_PIEDRA_VIVA = 1;
-export const muroDeEra = (era: number): number => 1 + Math.max(0, Math.min(TRES_LOSA - 2, era | 0));
+export const muroDeEra = (era: number): number => 1 + Math.max(0, Math.min(TRES_ERA - 1, era | 0));
 /** Muros, parte 3: valor de un suelo de losas en `TresFoto.muros` (TRES_LOSA + la era con que se dibuja). */
-export const losaDeEra = (era: number): number => TRES_LOSA + Math.max(0, Math.min(255 - TRES_LOSA, era | 0));
+export const losaDeEra = (era: number): number => TRES_LOSA + Math.max(0, Math.min(TRES_ERA, era | 0));
+
+/**
+ * Muros, parte 4 ("Salas bajo tierra"): lo que la foto 3D necesita de los acabados que no cambian la casilla. `pulidas`
+ * y `grabados` son los de `Construir` (casilla → tipo al pulirse / grabado con su tipo); `puertas`, la boca (primera
+ * celda) de cada sala hecha de la cava; `ver`, algo que cambia cuando cambian (versiones de Construir y de la cava).
+ */
+export interface AcabadosFoto {
+  pulidas?: ReadonlyMap<number, number>;
+  grabados?: ReadonlyMap<number, { t: number }>;
+  puertas?: readonly number[];
+}
+
+const ES_BOCA = 256;
+/** Los bits de acabado de cada casilla (sin la era): la pared pulida o grabada bajo tierra y la boca de sala abierta. */
+export function acabadosDe(m: GameMap, a: AcabadosFoto): Map<number, number> {
+  const out = new Map<number, number>();
+  const plano = m.w * m.h;
+  if (a.pulidas) for (const [i, t] of a.pulidas) {
+    if (i < plano || m.tiles[i] !== t || (t !== Tile.Rock && t !== Tile.Ore)) continue;
+    const g = a.grabados?.get(i);
+    out.set(i, TRES_PULIDA | (g && g.t === t ? TRES_GRABADA : 0));
+  }
+  // TRES_MARCO vale lo mismo que TRES_PULIDA (cada uno en su clase de casilla): la boca lleva además ES_BOCA (no viaja)
+  // para que una pared pulida que se picó no pase por boca hasta la próxima cuenta.
+  if (a.puertas) for (const i of a.puertas) if (m.tiles[i] === Tile.Open) out.set(i, TRES_MARCO | ES_BOCA);
+  return out;
+}
 
 /**
  * Muros de verdad, parte 1: el arreglo `muros` de los bloques `ids` (TRES_B² por bloque, como `copiarBloques`), o
@@ -127,8 +164,8 @@ export const losaDeEra = (era: number): number => TRES_LOSA + Math.max(0, Math.m
  * cambia su casilla por `setTile`, así que su bloque ya viene en `ids`.
  */
 export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Array, muros: ReadonlySet<number> | undefined, valor = MURO_PIEDRA_VIVA,
-  losas?: Iterable<number>, valorLosa = losaDeEra(0)): Uint8Array | undefined {
-  if ((!muros || !muros.size) && !losas || !ids.length) return undefined;
+  losas?: Iterable<number>, valorLosa = losaDeEra(0), acab?: ReadonlyMap<number, number>): Uint8Array | undefined {
+  if ((!muros || !muros.size) && !losas && (!acab || !acab.size) || !ids.length) return undefined;
   const n = TRES_B * TRES_B;
   const pos = new Map<number, number>();
   for (let k = 0; k < ids.length; k++) pos.set(ids[k], k);
@@ -137,11 +174,16 @@ export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Ar
     const x = m.xOf(i), y = m.yOf(i), z = m.zOf(i);
     const k = pos.get((z * bh + ((y / TRES_B) | 0)) * bw + ((x / TRES_B) | 0));
     if (k === undefined) return;
-    (out ??= new Uint8Array(ids.length * n))[k * n + (y % TRES_B) * TRES_B + (x % TRES_B)] = v;
+    (out ??= new Uint8Array(ids.length * n))[k * n + (y % TRES_B) * TRES_B + (x % TRES_B)] |= v;
   };
   if (muros) for (const i of muros) if (m.tiles[i] === Tile.Rock) poner(i, valor);
   // Muros, parte 3: los suelos de losas (casilla abierta).
   if (losas) for (const i of losas) if (m.tiles[i] === Tile.Open) poner(i, valorLosa);
+  // Muros, parte 4: pared pulida o grabada (roca o mena) y boca de sala (abierta), si la casilla sigue siendo eso.
+  if (acab) for (const [i, b] of acab) {
+    const t = m.tiles[i];
+    if (b & ES_BOCA ? t === Tile.Open : t === Tile.Rock || t === Tile.Ore) poner(i, b & 255);
+  }
   return out;
 }
 
@@ -151,7 +193,7 @@ export function murosDeBloques(m: GameMap, bw: number, bh: number, ids: Uint32Ar
  */
 export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => number, agents: Int16Array, stride: number, idOff: number,
   faunaAt: (z: number) => Int16Array, hearthsAt: (z: number) => Int16Array, muros?: ReadonlySet<number>, era = 0,
-  losas?: ReadonlyMap<number, unknown>, losasVer = -1): TresFoto {
+  losas?: ReadonlyMap<number, unknown>, losasVer = -1, acab?: AcabadosFoto, cavaVer = -1): TresFoto {
   const t0 = performance.now();
   anotarCambios(st, m);
   const valor = muroDeEra(era);
@@ -159,6 +201,15 @@ export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => n
     st.muroValor = valor;
     if (muros) for (const i of muros) st.alDia[bloqueDe(st, m, i)] = 0;
     for (const i of st.losasVistas) st.alDia[bloqueDe(st, m, i)] = 0;
+  }
+  // Muros, parte 4: pulir, grabar o abrir una sala no cambia la casilla: se compara con lo mandado cuando sube la
+  // versión de Construir o de la cava (cientos de casillas, no el mapa).
+  if (acab && (losasVer !== st.acabVer || cavaVer !== st.cavaVer)) {
+    st.acabVer = losasVer; st.cavaVer = cavaVer;
+    const ahora = acabadosDe(m, acab);
+    for (const [i, b] of ahora) if (st.acabVistos.get(i) !== b) st.alDia[bloqueDe(st, m, i)] = 0;
+    for (const i of st.acabVistos.keys()) if (!ahora.has(i)) st.alDia[bloqueDe(st, m, i)] = 0;
+    st.acabVistos = ahora;
   }
   // Muros, parte 3: una losa puesta o quitada sin cambiar el material no pasa por los registros del mapa: se compara con
   // las mandadas cuando sube la versión de Construir (cientos de casillas, no el mapa).
@@ -172,7 +223,7 @@ export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => n
   }
   const ids = elegirBloques(st, m);
   const { tiles, mats, marks } = copiarBloques(m, st.bw, st.bh, ids);
-  const mu = murosDeBloques(m, st.bw, st.bh, ids, muros, valor, losas ? st.losasVistas : undefined, losaDeEra(era));
+  const mu = murosDeBloques(m, st.bw, st.bh, ids, muros, valor, losas ? st.losasVistas : undefined, losaDeEra(era), acab ? st.acabVistos : undefined);
   const na = agents.length / stride;
   const agentZ = new Uint8Array(na);
   for (let k = 0; k < na; k++) agentZ[k] = m.zOf(posOf(agents[k * stride + idOff]));

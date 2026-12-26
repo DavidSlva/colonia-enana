@@ -9,6 +9,8 @@ import { Tile, Mark } from "../core/map";
 import { Activity, Tier } from "../core/agents";
 import { Mat } from "../core/materials";
 import { construirOf, TemaDe } from "../core/systems/construir";
+import { cavaOf } from "../core/systems/cava";
+import { SalaTipo } from "../content/cava";
 
 export function demoConstruir(sim: Sim): [number, number, number] | null {
   const c = construirOf(sim);
@@ -235,4 +237,84 @@ function caminosYSala(sim: Sim, cx: number, cy: number, puertas: [number, number
         m.setMat(i, mat);
       }
     }
+}
+
+/**
+ * Muros, parte 4 ("Salas bajo tierra"): `?demo=salas3d`, sin consola. Dos niveles bajo el primer colono, en granito: dos
+ * pasillos de roca viva y cuatro salas de la colonia (salas hechas de la cava, con su marco de madera en la boca): arriba
+ * un comedor pulido entero con su friso grabado en la pared del fondo y piso de losas, y una despensa con el fondo y un
+ * muro del medio levantados de caliza (bloques claros); abajo un dormitorio de roca viva y un taller con el fondo y el
+ * oeste pulidos. Dos colonos adentro. Solo para ver las paredes; no se autoguarda.
+ */
+export function demoSalas3d(sim: Sim): [number, number, number] | null {
+  const c = construirOf(sim), cv = cavaOf(sim);
+  if (!c || !cv) return null;
+  const m = sim.map, ag = sim.agents;
+  const vivos: number[] = [];
+  for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) vivos.push(a);
+  if (!vivos.length) return null;
+  const z = Math.min(m.d - 2, m.zOf(ag.pos[vivos[0]]) + 2);
+  const RX = 8, RY = 7;
+  const cx = Math.max(RX + 2, Math.min(m.w - RX - 3, m.xOf(ag.pos[vivos[0]]))), cy = Math.max(RY + 2, Math.min(m.h - RY - 3, m.yOf(ag.pos[vivos[0]])));
+  // Todo granito macizo (y lo de abajo, para que haya piso).
+  for (let y = cy - RY; y <= cy + RY; y++)
+    for (let x = cx - RX; x <= cx + RX; x++) {
+      for (const zz of [z, z + 1]) {
+        const i = m.idx(x, y, zz);
+        if (m.tiles[i] !== Tile.Rock) m.setTile(i, Tile.Rock);
+        m.setMat(i, Mat.Granito);
+        if (m.marks[i]) m.clearMark(i);
+      }
+    }
+  const abrir = (x: number, y: number) => { const i = m.idx(x, y, z); m.setTile(i, Tile.Open); return i; };
+  // Dos pasillos, cada uno con dos salas al norte (la cámara de siempre mira al norte: ve el fondo de cada sala y la
+  // pared del pasillo con sus marcos), y una escalera hacia arriba en la punta oeste del de abajo.
+  const salas: { t: SalaTipo; x0: number; y0: number; x1: number; y1: number; bx: number; by: number }[] = [];
+  const sala = (t: SalaTipo, x0: number, x1: number, y0: number, bx: number) => {
+    const y1 = y0 + 2, py = y1 + 2;
+    const celdas = [abrir(bx, py - 1)];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) celdas.push(abrir(x, y));
+    cv.salas.push({ id: cv.nextId++, t, z, celdas, estado: 2, dia: sim.tick, inicio: sim.tick, pide: 0, r1: 0, r2: 0, causa: "" } as (typeof cv.salas)[number]);
+    salas.push({ t, x0, y0, x1, y1, bx, by: py - 1 });
+  };
+  for (const py of [cy - 1, cy + 5]) for (let x = cx - 6; x <= cx + 6; x++) abrir(x, py);
+  const sube = m.idx(cx - 6, cy + 5, z - 1);
+  if (m.tiles[sube] === Tile.Rock || m.tiles[sube] === Tile.Soil) m.setTile(sube, Tile.Stair);
+  m.setTile(m.idx(cx - 6, cy + 5, z), Tile.Stair);
+  for (let y = cy; y <= cy + 4; y++) abrir(cx - 6, y); // los pasillos se juntan al oeste
+  sala(SalaTipo.Comedor, cx - 4, cx - 2, cy - 5, cx - 3);
+  sala(SalaTipo.Despensa, cx + 1, cx + 4, cy - 5, cx + 2);
+  sala(SalaTipo.Dormir, cx - 4, cx - 2, cy + 1, cx - 3);
+  sala(SalaTipo.Taller, cx + 1, cx + 4, cy + 1, cx + 3);
+  // El anillo de roca de una sala (lo que se pule), sin la fila que da al pasillo.
+  const anillo = (s: (typeof salas)[number], f: (x: number, y: number) => boolean) => {
+    for (let y = s.y0 - 1; y <= s.y1; y++)
+      for (let x = s.x0 - 1; x <= s.x1 + 1; x++) {
+        const i = m.idx(x, y, z);
+        if (m.tiles[i] === Tile.Rock && f(x, y)) c.pulidas.set(i, Tile.Rock);
+      }
+  };
+  const nombre = ag.nameId[vivos[0]];
+  // El comedor: todo pulido, el fondo grabado y el piso de losas.
+  const com = salas[0];
+  anillo(com, () => true);
+  for (let x = com.x0; x <= com.x1; x++) {
+    const i = m.idx(x, com.y0 - 1, z);
+    c.grabados.set(i, { t: Tile.Rock, tema: x === com.x0 ? "La noche en que el río subió hasta las camas" : "", de: x === com.x0 ? TemaDe.Relato : TemaDe.Vetas, autor: nombre, tick: sim.tick });
+  }
+  for (let y = com.y0; y <= com.y1; y++) for (let x = com.x0; x <= com.x1; x++) c.losas.set(m.idx(x, y, z), [Mat.Granito, Mat.Granito]);
+  // El taller: pulido solo el fondo y el oeste.
+  const tal = salas[3];
+  anillo(tal, (x, y) => x < tal.x0 || y < tal.y0);
+  // La despensa: el fondo levantado de caliza y un muro levantado que la parte a lo largo.
+  const gr = salas[1];
+  const levantar = (x: number, y: number) => { const i = m.idx(x, y, z); if (m.tiles[i] !== Tile.Rock) m.setTile(i, Tile.Rock); m.setMat(i, Mat.Caliza); c.muros.add(i); };
+  for (let x = gr.x0 - 1; x <= gr.x1 + 1; x++) levantar(x, gr.y0 - 1);
+  for (let x = gr.x0 + 1; x <= gr.x1; x++) levantar(x, gr.y0 + 1);
+  (cv as unknown as { reindex(): void }).reindex();
+  // Dos colonos adentro: en el comedor y en el dormitorio.
+  ag.pos[vivos[0]] = m.idx(com.x0 + 1, com.y0 + 1, z);
+  if (vivos[1] !== undefined) ag.pos[vivos[1]] = m.idx(salas[2].x0 + 1, salas[2].y0 + 1, z);
+  c.version++;
+  return [cx, cy, z];
 }

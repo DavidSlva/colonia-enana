@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GameMap, Mark, Tile, TILE_LOG_SIZE, VISTA_LOG_SIZE } from "../core/map";
 import { TresEstado, anotarCambios, elegirBloques, tresFoto } from "./tres-worker";
-import { TRES_LOSA } from "../core/protocol";
+import { TRES_GRABADA, TRES_LOSA, TRES_MARCO, TRES_PULIDA } from "../core/protocol";
 
 const vacio = () => new Int16Array(0);
 const foto = (st: TresEstado, g: GameMap) => tresFoto(st, g, () => 0, new Int16Array(0), 9, 4, vacio, vacio);
@@ -60,6 +60,39 @@ describe("vista 3D: la foto por bloques (solo lo que cambió)", () => {
     const f3 = f(3);
     expect(Array.from(f3.bloques)).toEqual([5]);
     expect(f3.muros).toBeUndefined();
+  });
+
+  it("muros, parte 4: lo pulido, lo grabado y la boca de una sala viajan en sus bits, bajo tierra, y se reenvían al cambiar", () => {
+    const g = new GameMap(32, 32, 2);
+    const st = new TresEstado();
+    const pared = g.idx(19, 3, 1), boca = g.idx(20, 3, 1), arriba = g.idx(5, 5, 0);
+    g.setTile(pared, Tile.Rock);
+    g.setTile(boca, Tile.Open);
+    g.setTile(arriba, Tile.Rock);
+    const pulidas = new Map<number, number>(), grabados = new Map<number, { t: number }>();
+    let puertas: number[] = [], ver = 0, cava = 0;
+    const f = () => tresFoto(st, g, () => 0, new Int16Array(0), 9, 4, vacio, vacio, undefined, 0, undefined, ver, { pulidas, grabados, puertas }, cava);
+    expect(f().muros).toBeUndefined();
+    pulidas.set(pared, Tile.Rock);
+    grabados.set(pared, { t: Tile.Rock });
+    pulidas.set(arriba, Tile.Rock); // en la superficie: sigue con el acabado instanciado
+    ver++;
+    const f1 = f();
+    expect(Array.from(f1.bloques)).toEqual([5]);
+    expect(f1.muros?.[3 * 16 + 3]).toBe(TRES_PULIDA | TRES_GRABADA);
+    expect(f().bloques.length).toBe(0);
+    puertas = [boca];
+    cava++;
+    const f2 = f();
+    expect(Array.from(f2.bloques)).toEqual([5]);
+    expect(f2.muros?.[3 * 16 + 4]).toBe(TRES_MARCO);
+    // Sin grabado: queda pulida y el bloque va de nuevo.
+    grabados.delete(pared);
+    ver++;
+    expect(f().muros?.[3 * 16 + 3]).toBe(TRES_PULIDA);
+    // Picada (ya no es roca): sin bits aunque siga en la lista.
+    g.setTile(pared, Tile.Open);
+    expect(f().muros?.[3 * 16 + 3] ?? 0).toBe(0);
   });
 
   it("las marcas (poner y borrar) y los materiales cambiados llegan sin huella", () => {
