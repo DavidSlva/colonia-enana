@@ -47,6 +47,24 @@ export const VISITA = {
   nino: (nombre: string) => `${nombre}: un niño de la ciudad.`,
   anciano: (nombre: string) => `${nombre}: de los mayores de la ciudad.`,
   ruina: "Ruinas: aquí ya no vive nadie.",
+  // Ciudades vecinas, parte 3: lo roto y la sala honda.
+  casaQuemada: "Una casa quemada: todavía huele a humo.",
+  casaRota: "Una casa caída: la rompió una guerra o el desorden de una crisis, y nadie la levantó todavía.",
+  brecha: "Una brecha en la muralla: las piedras siguen en el suelo.",
+  puertaRota: "La puerta está rota: se llevaron las jambas.",
+  ceniza: "Suelo quemado.",
+  escalera: "La escalera a su sala honda, bajo la plaza.",
+  sala: "Su sala honda: aquí se juntan cuando afuera aprieta.",
+  despensa: "La despensa de la ciudad, bajo tierra.",
+  refugio: "El refugio: donde se esconden los que no pelean.",
+  hondo: "El refugio hondo, un nivel más abajo.",
+  tunel: "Un túnel angosto que se aleja de la sala.",
+  secreta: "Una escalera escondida entre la hierba: baja a un túnel.",
+  /** Lo roto que vimos, después de "La vimos el año…" (vacío si nada). */
+  vistaRoto: (r: { casillas: number; casas: number }) =>
+    r.casillas + r.casas === 0
+      ? ""
+      : ` Estaba ${[r.casillas ? "con la muralla rota" : "", r.casas ? (r.casas === 1 ? "con una casa rota" : `con ${r.casas} casas rotas`) : ""].filter(Boolean).join(" y ")}.`,
   /** La ficha del clan cuando ya la vimos (reemplaza "Según cuentan…"). */
   vista: (anio: number, gente: number, casas: number) =>
     `La vimos el año ${anio}: ${gente < 20 ? "poca gente" : `unas ${Math.round(gente / 10) * 10} personas`} en ${casas === 1 ? "una casa" : `${casas} casas`}.`,

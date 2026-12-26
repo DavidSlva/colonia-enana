@@ -19,10 +19,12 @@ export interface Mirada {
   clan: number;
   /** La demo por enlace: se mira sin caravana (no se sale sola). */
   demo: boolean;
+  /** Ciudades vecinas, parte 3: el nivel que se mira (0 la superficie; 1 y 2, la sala honda). Lo cambia la barra de niveles. */
+  z: number;
 }
 
-export function nuevaMirada(escena: Escena, clan: number, demo: boolean): Mirada {
-  return { escena, tres: new TresEstado(), clan, demo };
+export function nuevaMirada(escena: Escena, clan: number, demo: boolean, z = 0): Mirada {
+  return { escena, tres: new TresEstado(), clan, demo, z: Math.max(0, Math.min(escena.mapa.d - 1, z)) };
 }
 
 /** Copia del nivel z del mapa de la escena (vacío fuera de rango, como `levelCopy` del worker). */
@@ -33,18 +35,19 @@ function nivel(e: Escena, z: number, a: Uint8Array): Uint8Array {
   return a.slice(z * n, z * n + n);
 }
 
-/** Los campos de mapa de la foto (nivel 0 de la escena). */
-export function camposEscena(e: Escena): {
+/** Los campos de mapa de la foto (nivel z de la escena; la gente y los fuegos solo están arriba). */
+export function camposEscena(e: Escena, z = 0): {
   w: number; h: number; d: number; z: number;
   tiles: Uint8Array; marks: Uint8Array; above: Uint8Array; below: Uint8Array; mats: Uint8Array;
   agents: Int16Array; hearths: Int16Array; forage: Int16Array; fauna: Int16Array;
 } {
   const m = e.mapa;
   const f = e.foto();
+  const vacio = new Int16Array(0);
   return {
-    w: m.w, h: m.h, d: m.d, z: 0,
-    tiles: nivel(e, 0, m.tiles), marks: nivel(e, 0, m.marks), above: nivel(e, -1, m.tiles), below: nivel(e, 1, m.tiles), mats: nivel(e, 0, m.mats),
-    agents: f.agentes, hearths: f.hogueras, forage: new Int16Array(0), fauna: new Int16Array(0),
+    w: m.w, h: m.h, d: m.d, z,
+    tiles: nivel(e, z, m.tiles), marks: nivel(e, z, m.marks), above: nivel(e, z - 1, m.tiles), below: nivel(e, z + 1, m.tiles), mats: nivel(e, z, m.mats),
+    agents: z === 0 ? f.agentes : vacio, hearths: z === 0 ? f.hogueras : vacio, forage: vacio, fauna: vacio,
   };
 }
 

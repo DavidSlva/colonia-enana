@@ -206,6 +206,11 @@ export class WorldModule {
     return out;
   }
 
+  /** Ciudades vecinas, parte 3: llegan [niños, adultos, ancianos] al clan `c` (los que huyeron de otro). */
+  darGente(c: number, n: readonly [number, number, number]): void {
+    for (let b = 0; b < 3; b++) this.pop[c * 3 + b] += Math.max(0, n[b] | 0);
+  }
+
   /** Todos los del clan `de` se van con el clan `a` (cohorte por cohorte). Devuelve cuántos. */
   mudarGente(de: number, a: number): number {
     let n = 0;
