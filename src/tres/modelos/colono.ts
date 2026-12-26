@@ -34,6 +34,7 @@ import {
 import { giroContraPared } from "./comun";
 import { peleaDe, type Actor, type Cuerpo } from "./pelea";
 import { llegadaDe } from "./llegada";
+import { asaltoDe } from "./asalto";
 import { gearArma } from "../../core/protocol";
 
 /** Las partes del enano usan su material (piso de luz y borde cálido) salvo que pidan otro (lo que brilla). */
@@ -772,6 +773,12 @@ export const colono: Modelo3D = {
     // Peleas, parte 3: los cuatro de la demo de la llegada.
     for (const c of lf.demo) {
       pel = lf.actores.get(c.id) ?? null;
+      emitirColono(pel ? conPelea(c, pel) : c, t, f.detalle, estilo, emitir);
+    }
+    // Peleas, parte 4: los tres de la demo del asalto, detrás de la boca.
+    const af = asaltoDe(f);
+    for (const c of af.demo) {
+      pel = af.demoActores.get(c.id) ?? null;
       emitirColono(pel ? conPelea(c, pel) : c, t, f.detalle, estilo, emitir);
     }
     for (const cu of pf.cuerpos) {

@@ -16,6 +16,7 @@ import type { ColonoVista, Detalle, FotoModelos } from "./api";
 import type { ArmaGolpe, ChoqueVista } from "../../core/protocol";
 import { FLAG_DRAFTED, MANO_ARMA, MANO_ARMA_DESDE, MANO_ARMA_HASTA, escudoDeGear, gearArma } from "../../core/protocol";
 import { ruidoCasilla } from "./comun";
+import { asaltoDe } from "./asalto";
 import {
   armarGuion, choqueDemo, claveEnemigo, FANTASMA, guardia, grito, LANCE_TICKS, lim, mezclaPose, modoDe, momento, poseAccion, ranuraDe, RelojPelea,
   ACCION, DEMO_ARMAS, DEMO_ID, GUARDIA, type AccionId, type Guion, type Momento, type Plantel, type PoseP,
@@ -216,11 +217,14 @@ function calcular(f: FotoModelos): PeleaFrame {
   if (quien !== choqueDe) { choqueDe = quien; muertos = []; ranuraVista.clear(); }
   // Los de ellos: la capa de defensa (superficie).
   const d = f.snap.defensa;
+  // Peleas, parte 4: dónde se ve cada uno lo da el asalto (sigue su casilla sin saltos); si no, su casilla.
+  const af = !dm && d && f.corte === 0 ? asaltoDe(f) : null;
   if (!dm && d && f.corte === 0) {
     for (let k = 0; k + STRIDE - 1 < d.length; k += STRIDE) {
       if (d[k] !== T_ENEMIGO) continue;
       const x = d[k + 1], y = d[k + 2], c = d[k + 5], n = c >> 5;
-      const X = x + 0.5 + (ruidoCasilla(x + n, y, 33) - 0.5) * 0.5, Z = y + 0.5 + (ruidoCasilla(x, y + n, 34) - 0.5) * 0.5;
+      const ev = af?.ellos.get(n);
+      const X = ev ? ev.X : x + 0.5 + (ruidoCasilla(x + n, y, 33) - 0.5) * 0.5, Z = ev ? ev.Z : y + 0.5 + (ruidoCasilla(x, y + n, 34) - 0.5) * 0.5;
       ellosVivos.push(n);
       donde.set(claveEnemigo(n), [X, Z, -f.snap.z]);
       ranuraVista.set(n, [X, Z, -f.snap.z]);
@@ -426,6 +430,9 @@ function calcular(f: FotoModelos): PeleaFrame {
       const yaw = a?.yaw ?? 0;
       out.chispas.push({ X: q[0] + (a?.ox ?? 0) + Math.sin(yaw) * 0.25, Y: q[2] + alto, Z: q[1] + (a?.oz ?? 0) + Math.cos(yaw) * 0.25, k: s / 0.25, para: p.acc === "bloquea" });
     }
+  // Peleas, parte 4: lo del asalto manda sobre el guion del lance para los de ellos que cargan el ariete, caen en la
+  // zanja, tosen en el humo o huyen sin armas (el asalto ya los movió: no se suma la huida de la pelea).
+  if (af) for (const [kk, ac] of af.actores) if (kk < 0 && out.actores.has(kk)) out.actores.set(kk, ac);
   return out;
 }
 
