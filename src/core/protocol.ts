@@ -1260,6 +1260,11 @@ export interface ChoqueVista {
   bajasLance: number;
   /** Por qué va como va: las causas del primer lance (fuerza, lugar, trampas, armas). */
   causas: string[];
+  /**
+   * Peleas, parte 8 ("Miedo de verdad", solo Clásico y Desquiciado): los nuestros que se helaron en este lance (no pegan
+   * ni esquivan: se cubren) y los que huyeron en él (corren hacia la colonia). Agentes. Sin miedo, no viene.
+   */
+  miedo?: { helados: number[]; huyen: number[] };
 }
 
 /**

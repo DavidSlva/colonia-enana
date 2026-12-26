@@ -91,11 +91,13 @@ import {
   tramoDeGanas,
   type HuesteALaPuerta,
 } from "../guerra/api";
-import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador } from "../guerra/formula";
-import { DEFENSA_DIF, DEF, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
+import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador, herida, gradoDe } from "../guerra/formula";
+import { DEFENSA_DIF, DEF, MIEDO, MIEDO_DIF, MIEDO_TX, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
 import { DIFICULTAD_POR_DEFECTO, dificultadDe, type DificultadId } from "../../content/dificultad";
 import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, esperar, lugarDe, ENEMIGO, type Espera } from "./choque";
 import { claseDeOrigen } from "../enfermeria/clases";
+import { decidirMiedo } from "./miedo";
+import { Rng } from "../rng";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
 export { FaseHostil, type Hostil } from "./hostiles";
@@ -199,6 +201,12 @@ interface ChoqueVivo {
   mods: Modificador[];
   /** Trampas que ya saltaron en este choque. */
   saltaron: number[];
+  /**
+   * Peleas, parte 8 ("Miedo de verdad", solo Clásico y Desquiciado): los que se helaron en el último lance (agentes) y
+   * los que huyeron ([agente, lance]; ya no están en `nos`). Opcionales: sin miedo no existen y el bloque no cambia.
+   */
+  helados?: number[];
+  huyen?: [number, number][];
 }
 
 export interface LlegadaOpts {
@@ -1106,9 +1114,12 @@ export class Defensa {
     cv.lance++;
     const ag = sim.agents;
     const caidos = new Set(cv.caidos);
-    const nos: Luchador[] = [];
+    let nos: Luchador[] = [];
     for (const a of cv.nos) if (a < ag.count && ag.activity[a] === Activity.Dead) caidos.add(a);
     for (const a of cv.nos) if (!caidos.has(a)) nos.push(this.luchador(a));
+    // Peleas, parte 8: el miedo del lance (Calmo no entra: `MIEDO_DIF` no tiene entrada y nada cambia). Contra la puerta
+    // en pie no hay cuerpo a cuerpo: golpean la madera, no a la gente.
+    if (MIEDO_DIF[this.dif] && cv.donde !== "puerta") nos = this.miedo(h, cv, nos);
     const cer = cv.donde === "puerta" ? this.cerradas.find((c) => c.pos === cv.boca) : undefined;
     const puerta = cer ? cer.hp : 0;
     const trampas = this.trampas(h, cv, puerta);
@@ -1157,6 +1168,84 @@ export class Defensa {
     const conPuerta = this.cerradas.some((c) => c.pos === cv.boca);
     if (cv.lance >= LANCES.min && (caeA || caeB)) this.terminarChoque(h, caeA && caeB ? (cv.ag[0] < cv.ag[1] ? "nosotros" : "ellos") : caeA ? "nosotros" : "ellos");
     else if (cv.lance >= cv.max || (conPuerta && cv.lance >= LANCES.min && r.golpes.length === 0)) this.terminarChoque(h, null);
+  }
+
+  /**
+   * Peleas, parte 8 ("Miedo de verdad"): quién se hiela y quién huye en este lance (`miedo.ts`, puro, con un azar propio
+   * sembrado por la partida, el choque y el lance: no gasta del flujo "choque"). El helado sigue en el frente sin pegar
+   * ni esquivar (fuerza 0, armadura 0); quien huye sale del choque, corre hacia el fuego de la colonia, se esconde unas
+   * horas, baja el aguante de los suyos y a veces lo alcanzan por la espalda (`alcanzaPct`). Todo se dice en la barra en pasado y con su causa; las huidas, en la crónica.
+   */
+  private miedo(h: Hostil, cv: ChoqueVivo, nos: Luchador[]): Luchador[] {
+    const sim = this.sim;
+    const cfg = MIEDO_DIF[this.dif]!;
+    const ant = cv.lance - 1;
+    const cayeron: number[] = [];
+    const heridos = new Set<number>();
+    for (const g of cv.golpes) {
+      if (g.bando !== 0 || g.persona < 0) continue;
+      if (g.lance === ant && g.grado !== "leve") cayeron.push(g.persona);
+      heridos.add(g.persona);
+    }
+    const huyeron: number[] = [];
+    for (const [a, l] of cv.huyen ?? []) if (l === ant && a < sim.agents.count) huyeron.push(sim.agents.nameId[a]);
+    const pe = sim.people as unknown as { relationKind?: (a: number, b: number) => number } | null;
+    const lin = (p: number) => sim.people?.lineage?.(p);
+    const rng = new Rng(sim.seed, `miedo:${cv.h}:${cv.lance}`);
+    const r = decidirMiedo(
+      {
+        cfg, nos, cayeron, huyeron, heridos,
+        valentia: (p) => valentia(sim, p),
+        nombre: (p) => this.nombreDe(p).split(" ")[0],
+        mujer: (p) => sim.people?.card(p).sex === "mujer",
+        cercanos: (p, q) => {
+          const k = pe?.relationKind?.(p, q) ?? -1;
+          if (k >= 1 && k <= 3) return true; // familia, pareja, amistad
+          const l = lin(p);
+          return !!l && (l.mother === q || l.father === q || l.children.includes(q));
+        },
+        bestia: h.bestia ? h.nombre : null,
+        ruge: h.bestia && cv.lance === 1,
+        aguante: cv.ag[0],
+      },
+      rng,
+    );
+    cv.helados = r.helados.length ? r.helados : undefined;
+    const ev = this.ev();
+    for (const t of r.textos) {
+      sim.say(t.t);
+      // Importancia 1: la crónica lo cuenta, pero huir no da renombre (`Comercio.fama` cuenta los de 2 o más).
+      if (t.k === "huyo") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "defensa:miedo:huyo", a: t.p, x: t.t });
+      if (ev && t.k !== "sostuvo") addMoodThought(ev, t.p, t.k === "huyo" ? MIEDO_TX.animoHuyo : MIEDO_TX.animoHelado, t.k === "huyo" ? MIEDO.animoHuyo : MIEDO.animoHelado, (t.k === "huyo" ? 3 : 1) * DAY);
+    }
+    if (r.huyen.length) {
+      const fuera = new Set(r.huyen);
+      cv.nos = cv.nos.filter((a) => !fuera.has(a));
+      (cv.huyen ??= []).push(...r.huyen.map((a): [number, number] => [a, cv.lance]));
+      cv.ag[0] = Math.max(0, cv.ag[0] - cfg.aguanteHuida * r.huyen.length);
+      // Corren hacia el fuego de la colonia (o se quedan donde están si no hay adónde) y se esconden unas horas.
+      const m = sim.map;
+      const an = obrasOf(sim)?.ancla().pos ?? -1;
+      const spots = an >= 0 && an < m.size ? sim.freeSpotsNear(m.xOf(an), m.yOf(an), m.zOf(an), Math.min(12, r.huyen.length + 4)) : [];
+      r.huyen.forEach((a, k) => {
+        if (a < 0 || a >= sim.agents.count) return;
+        if (spots.length) ev?.hooks.relocate(a, spots[k % spots.length]);
+        const p = sim.agents.nameId[a];
+        if (p >= 0) ev?.st.rests.set(p, { u: sim.tick + MIEDO.horasEscondido * HORA, m: MIEDO_TX.escondido });
+        // Lo alcanzan por la espalda: un golpe de los de enfrente sin armadura que valga, con las reglas de la herida de
+        // la dificultad (en Clásico, la de muerte deja su plazo; en Desquiciado puede matar en el acto).
+        if (p < 0 || h.grupo.n <= 0 || rng.int(100) >= cfg.alcanzaPct) return;
+        const he = herida(rng, gradoDe(rng, ENEMIGO.arma, 0), this.dif);
+        const gl: Golpe = { lance: cv.lance, bando: 0, a, persona: p, grado: he.grado, de: MIEDO_TX.deEspalda(h.grupo.causa ?? h.nombre), avisoHoras: he.avisoHoras, enElActo: he.enElActo, secuela: he.secuela };
+        sim.say(MIEDO_TX.espalda(this.nombreDe(p).split(" ")[0], sim.people?.card(p).sex === "mujer"));
+        cv.golpes.push(gl);
+        this.herir(gl);
+      });
+    }
+    if (!r.huyen.length && !r.helados.length) return nos;
+    const hel = new Set(r.helados), huy = new Set(r.huyen);
+    this.version++;
+    return nos.filter((l) => !huy.has(l.agente)).map((l) => (hel.has(l.agente) ? { ...l, armadura: 0, helado: true } : l));
   }
 
   private luchador(a: number): Luchador {

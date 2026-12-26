@@ -150,7 +150,11 @@ function choqueVista(sim: Sim, cv: CV, h: HostilV, inicio: number): ChoqueVista 
   const elegidos = ult.filter((g) => g.grado !== "leve" || leves-- > 0);
   const caenAhora = new Set<number>();
   for (const g of ult) if (g.bando === 0 && g.grado !== "leve" && g.a >= 0) caenAhora.add(g.a);
-  const vivos = cv.nos.filter((a) => !cv.caidos.includes(a) || caenAhora.has(a));
+  // Peleas, parte 8: el que se heló no pega (los golpes de los nuestros los da otro).
+  const helados = cv.helados ?? [];
+  const vivosTodos = cv.nos.filter((a) => !cv.caidos.includes(a) || caenAhora.has(a));
+  const vivos = helados.length && vivosTodos.some((a) => !helados.includes(a)) ? vivosTodos.filter((a) => !helados.includes(a)) : vivosTodos;
+  const huyen = (cv.huyen ?? []).filter(([, l]) => l === cv.lance).map(([a]) => a);
   const dibujados = Math.min(DIBUJA_MAX, h.grupo.n);
   const jefe = h.grupo.nombrados[0]?.causa;
   let bajasLance = 0;
@@ -174,7 +178,7 @@ function choqueVista(sim: Sim, cv: CV, h: HostilV, inicio: number): ChoqueVista 
     }
     return { a: g.a, bando: g.bando, grado: g.grado, nombre: g.bando === 0 && g.persona >= 0 ? (sim.names[g.persona] ?? "Alguien") : h.nombre, de: g.de, deAg, ix, arma, sitio };
   });
-  const clave = `${cv.h}:${cv.lance}:${cv.golpes.length}:${cv.caidos.length}:${cv.ag[0]}:${cv.ag[1]}:${h.grupo.n}`;
+  const clave = `${cv.h}:${cv.lance}:${cv.golpes.length}:${cv.caidos.length}:${cv.ag[0]}:${cv.ag[1]}:${h.grupo.n}${helados.length || huyen.length ? `:m${helados.length}.${huyen.length}` : ""}`;
   return {
     clave,
     donde: cv.donde,
@@ -189,5 +193,6 @@ function choqueVista(sim: Sim, cv: CV, h: HostilV, inicio: number): ChoqueVista 
     causas: cv.causas.slice(0, 4),
     inicio,
     bajasLance,
+    ...(helados.length || huyen.length ? { miedo: { helados: helados.slice(), huyen } } : {}),
   };
 }

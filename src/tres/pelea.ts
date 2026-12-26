@@ -360,3 +360,42 @@ export function choqueDemo(T: number, x: number, y: number, z: number): ChoqueVi
     fin: T - inicio >= LANCE_TICKS ? (ganan ? "ellos" : "nosotros") : undefined,
   };
 }
+
+// ------------------------------------------------------------------------------- la demo del miedo (`?demo=miedo`)
+
+/**
+ * Peleas, parte 8 ("Miedo de verdad"): la pelea de ejemplo de `?demo=miedo` (solo vista). Los mismos cinco contra uno
+ * de `?demo=pelea`, pero en el primer lance cae el de la hoja; en el segundo el de las manos vacías (el más temeroso)
+ * se hiela y se cubre; en el tercero sigue helado, recibe un golpe sin esquivar y el de la maza huye hacia atrás; en el
+ * cuarto los que quedan ganan. Devuelve el choque del tick T y `huyoT`, el tick en que empezó la huida (para que el que
+ * huyó siga lejos en los lances siguientes).
+ */
+export const DEMO_MIEDO_HELADO = DEMO_ID + 4, DEMO_MIEDO_HUYE = DEMO_ID + 1;
+export function choqueDemoMiedo(T: number, x: number, y: number, z: number): ChoqueVista & { fin?: "nosotros" | "ellos" | null; huyoT?: number } {
+  const ciclo = Math.floor(T / ((DEMO_LANCES + 1) * LANCE_TICKS));
+  const base = ciclo * (DEMO_LANCES + 1) * LANCE_TICKS;
+  const lance = Math.min(DEMO_LANCES, Math.floor((T - base) / LANCE_TICKS) + 1);
+  const inicio = base + (lance - 1) * LANCE_TICKS;
+  type G = ChoqueVista["golpes"][number];
+  const g = (bando: 0 | 1, k: number, grado: G["grado"], sitio: G["sitio"]): G => ({
+    a: bando === 0 ? DEMO_ID + k : -1, bando, grado, nombre: "", de: "", deAg: bando === 1 ? DEMO_ID + k : -1, ix: bando === 0 || grado === "leve" ? 0 : -1,
+    arma: bando === 1 ? DEMO_ARMAS[k] : "lanza", sitio,
+  });
+  const golpes: G[] =
+    lance === 1 ? [g(1, 0, "leve", "brazo"), g(0, 3, "grave", "pierna")]
+      : lance === 2 ? [g(1, 2, "leve", "torso"), g(0, 0, "leve", "brazo")]
+        : lance === 3 ? [g(0, 4, "leve", "cabeza"), g(1, 2, "leve", "pierna")]
+          : [g(1, 0, "muerte", "torso")];
+  const huyo = lance >= 3;
+  const muerto = lance === 4;
+  const nos = DEMO_ARMAS.map((_, k) => DEMO_ID + k).filter((a) => !huyo || a !== DEMO_MIEDO_HUYE);
+  return {
+    clave: `demo-miedo:${ciclo}:${lance}`, donde: "campo", lance, max: 8,
+    ellos: { nombre: "los Rok", clan: 2, n: muerto ? 0 : 1, bajas: muerto ? 1 : 0, bestia: false },
+    aguante: [lance >= 3 ? 40 : 70, muerto ? 0 : 60],
+    nos, caidos: [DEMO_ID + 3], frente: [x, y, z], golpes, causas: [], inicio, bajasLance: muerto ? 1 : 0,
+    miedo: { helados: lance === 2 || lance === 3 ? [DEMO_MIEDO_HELADO] : [], huyen: huyo ? [DEMO_MIEDO_HUYE] : [] },
+    huyoT: huyo ? base + 2 * LANCE_TICKS : undefined,
+    fin: T - inicio >= LANCE_TICKS ? "ellos" : undefined,
+  };
+}

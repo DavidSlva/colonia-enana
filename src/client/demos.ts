@@ -288,6 +288,10 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     // envejecen un día por segundo (la Grande tendida, sus huesos, el pasto revuelto, las armas rotas y la marca que se
     // borra). `&dia=N` la deja quieta en el día N, `&restos=reliquia|pieza|venta|nunca`, `&cual=0..7` el cuerpo. Solo
     // vista (`globalThis.__huellasDemo`, src/tres/modelos/huellas.ts).
+    // Peleas, parte 8 ("Miedo de verdad"): `?demo=miedo`, sin consola: los cinco de `?demo=pelea` contra uno; cae el de
+    // la hoja, el de las manos vacías se hiela y se cubre (y recibe un golpe sin esquivar) y el de la maza huye hacia
+    // atrás. Ciclos de 25 s. Solo vista (`globalThis.__peleaDemo` con `miedo`): no toca la partida ni se guarda.
+    case "miedo":
     case "huellas":
     case "caza":
     case "asalto3d":
@@ -299,7 +303,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       // cae y se levanta); con `&pelea=1`, contra los cinco de `?demo=pelea`. La piel y el arma, las de la propuesta.
       const GRANDE_DEMO = 900000; // = DEMO_GRANDE de tres/modelos/criaturas.ts (no se importa: three no entra aquí)
       const PIEL_ARMA: [string, string][] = [["anfibia", "mordida"], ["pizarra", "pisoton"], ["olfato_sangre", "chillido"], ["cavadora", "mordida"], ["con_crias", "mordida"], ["luz_propia", "espinas"], ["dormidora", "abrazo"], ["muchos_ojos", "espinas"]];
-      const cual = ((Number(q.get("cual")) | 0) % 8 + 8) % 8, conPelea = demo === "pelea" || q.get("pelea") === "1";
+      const cual = ((Number(q.get("cual")) | 0) % 8 + 8) % 8, conPelea = demo === "pelea" || demo === "miedo" || q.get("pelea") === "1";
       const poner = (mover: boolean): boolean => {
         const s = c.snap();
         if (!s || !s.tiles?.length) return false;
@@ -351,6 +355,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
           cortas: q.get("cortas") === "1",
           quieta: q.get("quieta") === "1",
           ...(demo === "grande" ? { grande: GRANDE_DEMO + cual } : {}),
+          ...(demo === "miedo" ? { miedo: true } : {}),
         };
         if (mover && hallado) c.goTile(x, y + 1, s.z); // una vez, al abrir el enlace (después la cámara es del jugador)
         return true;

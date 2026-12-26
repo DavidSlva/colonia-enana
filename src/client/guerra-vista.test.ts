@@ -7,6 +7,7 @@ import { demoGuerra } from "./guerra-demo";
 import { guerraTres } from "./guerra-vista";
 import { choqueHtml, guerraHtml } from "./guerra-ui";
 import { guerraOf } from "../core/guerra";
+import { F, NUM_FACETS } from "../core/people/data";
 
 function game(seed = 31) {
   const world = generateWorld(seed);
@@ -84,5 +85,36 @@ describe("peleas, parte 1: lo que la vista necesita para los golpes", () => {
     expect(vistos).toBeGreaterThan(0);
     expect(stateHash(a)).toBe(stateHash(b));
     expect(fin).toBeGreaterThan(0); // el último lance se sigue viendo después del choque (`peleaFin`)
+  });
+});
+
+describe("peleas, parte 8: el miedo que se ve", () => {
+  it("Desquiciado con temerosos: la vista sabe quién se heló (no pega) y quién huyó (ya no está); mirar no cambia nada", { timeout: 240_000 }, () => {
+    const juego = () => {
+      const world = generateWorld(31);
+      const s = suggestSites(world)[0];
+      const sim = new Sim({ w: 48, h: 48, d: 4, seed: 31, colonists: 14, site: siteAt(world, s.x, s.y) });
+      registerSystems(sim, { dificultad: "caotico" });
+      const fac = (sim.people as unknown as { facet: Uint8Array }).facet;
+      for (let k = 0; k < sim.agents.count; k++) fac[sim.agents.nameId[k] * NUM_FACETS + F.valentia] = 5 + 2 * k;
+      return sim;
+    };
+    const a = juego(), b = juego();
+    demoGuerra(a, "choque");
+    demoGuerra(b, "choque");
+    let helados = 0, huyen = 0;
+    for (let i = 0; i < 400; i++) {
+      a.step();
+      b.step();
+      const g = guerraTres(a);
+      const c = g?.choque;
+      if (!c?.miedo) continue;
+      helados += c.miedo.helados.length;
+      huyen += c.miedo.huyen.length;
+      for (const x of c.golpes) if (x.bando === 1 && x.deAg >= 0 && c.miedo.helados.length < c.nos.length) expect(c.miedo.helados).not.toContain(x.deAg);
+      for (const h of c.miedo.huyen) expect(c.nos).not.toContain(h);
+    }
+    expect(helados + huyen).toBeGreaterThan(0);
+    expect(stateHash(a)).toBe(stateHash(b));
   });
 });

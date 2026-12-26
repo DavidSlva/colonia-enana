@@ -184,3 +184,72 @@ export const NO_DEFENSA = {
   sinPiedra: "Falta piedra.",
   sinSaber: "Nadie sabe endurecer puntas.",
 } as const;
+
+/**
+ * Peleas, parte 8 ("Miedo de verdad", 2026-12-26; David aprobó las ocho partes sabiendo que esta es la única que cambia
+ * reglas y puede costar vidas). Solo en Clásico y Desquiciado: Calmo no tiene entrada y el choque sigue como antes.
+ * En cada lance, quien tiene la valentía bajo `umbral` puede helarse (no pega ni esquiva ese lance) o huir (sale del
+ * choque). El miedo = (umbral − valentía) × porPunto + lo que ve (× presionPct / 100) − quien lo sostiene; la
+ * probabilidad del lance es ese miedo con tope `tope`; si el miedo llega a `huyeDesde`, huye en vez de helarse. Cada
+ * uno que huye baja el aguante de los nuestros `aguanteHuida` puntos (los demás lo ven irse) y, con `alcanzaPct`, lo
+ * alcanzan por la espalda (en las batallas de verdad la mayoría de los muertos caía en la huida).
+ */
+export interface MiedoDif {
+  umbral: number;
+  porPunto: number;
+  tope: number;
+  huyeDesde: number;
+  presionPct: number;
+  aguanteHuida: number;
+  /** % de que a quien huye lo alcancen por la espalda (un golpe de los de enfrente, sin armadura que valga). */
+  alcanzaPct: number;
+}
+export const MIEDO_DIF: Readonly<Partial<Record<DificultadId, MiedoDif>>> = {
+  clasico: { umbral: 25, porPunto: 2, tope: 45, huyeDesde: 45, presionPct: 100, aguanteHuida: 6, alcanzaPct: 25 },
+  caotico: { umbral: 35, porPunto: 2, tope: 65, huyeDesde: 35, presionPct: 130, aguanteHuida: 8, alcanzaPct: 40 },
+};
+/** Lo que pesa en el miedo (puntos): lo que ve y quién lo sostiene. */
+export const MIEDO = {
+  /** Por cada compañero que cayó (grave o muerte) en el lance anterior, tope. */
+  cayo: 12,
+  cayoTope: 36,
+  /** Por cada compañero que huyó en el lance anterior, tope (el pánico se contagia). */
+  huyo: 10,
+  huyoTope: 30,
+  /** Una bestia o una Grande enfrente; en el primer lance (cuando ruge), más. */
+  bestia: 20,
+  ruge: 10,
+  /** Ya recibió un golpe en este choque. */
+  herido: 15,
+  /** Los nuestros flaquean (aguante bajo `flaquean`). */
+  flaqueanBajo: 60,
+  flaquean: 10,
+  /** Valentía desde la que un compañero sostiene a los demás, y lo que quita; un amigo, pareja o pariente al lado. */
+  valiente: 70,
+  sostieneValiente: 15,
+  sostieneAmigo: 15,
+  /** Horas que quien huyó se queda escondido (no trabaja) y su pensamiento. */
+  horasEscondido: 3,
+  animoHuyo: -10,
+  animoHelado: -4,
+} as const;
+export const MIEDO_TX = {
+  // La valentía en palabras (la voz no dice medidores con nombre: `testing/voz.ts`); `f`: es mujer (el género concuerda).
+  helado: (n: string, v: number, por: string, f = false) =>
+    `${n}, ${v < 12 ? "muy " : ""}temeros${f ? "a" : "o"}, se quedó helad${f ? "a" : "o"} en el choque: ${por}.`,
+  huyo: (n: string, v: number, por: string, f = false) => `${n}, ${v < 12 ? "muy " : ""}temeros${f ? "a" : "o"}, huyó del choque: ${por}.`,
+  espalda: (n: string, f = false) => `A ${n} ${f ? "la" : "lo"} alcanzaron por la espalda mientras huía.`,
+  deEspalda: (de: string) => `${de}, por la espalda mientras huía`,
+  sostuvo: (n: string, quien: string, f = false) => `${n} tembló en el choque, pero ${quien} ${f ? "la" : "lo"} sostuvo.`,
+  vioCaer: (q: string) => `vio caer a ${q}`,
+  vioCaerVarios: (q: string, n: number) => `vio caer a ${q} y a ${n === 1 ? "otro" : `otros ${n}`}`,
+  vioHuir: (q: string) => `vio huir a ${q}`,
+  ruge: (b: string) => `rugía ${b}`,
+  bestia: (b: string) => `tenía enfrente a ${b}`,
+  herido: (f = false) => (f ? "ya estaba herida" : "ya estaba herido"),
+  flaquean: "los suyos flaqueaban",
+  solo: (f = false) => `nadie valiente ${f ? "la" : "lo"} sostenía`,
+  escondido: "Se esconde después de huir del choque",
+  animoHuyo: "Huyó del choque",
+  animoHelado: "Se quedó helado en el choque",
+} as const;

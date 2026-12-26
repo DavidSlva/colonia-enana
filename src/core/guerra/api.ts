@@ -183,6 +183,8 @@ export interface Luchador {
   animo: number;
   criatura?: number;
   causa: string;
+  /** Peleas, parte 8: se quedó helado este lance (no pega: fuerza 0; quien llama le pone armadura 0: no esquiva). */
+  helado?: boolean;
 }
 
 /**

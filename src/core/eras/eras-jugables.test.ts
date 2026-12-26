@@ -326,8 +326,12 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // del día 30, y desde esta parte el lugar del choque queda en el bloque "huellas" (solo vista; nadie lo lee para
     // decidir). Comparado por partes con `{ huellas: false }`: solo difiere `bloque.huellas`; las semillas 7 y 31, sin
     // choque, dan lo mismo (decisión "Peleas, parte 7" en docs/decisiones.md).
+    // Peleas, parte 8 (2026-12-26, rama peleas-8, "Miedo de verdad"; cambio de diseño aprobado por David, la única parte
+    // que cambia reglas): en Clásico, quien tiene poca valentía puede helarse o huir en plena pelea. La semilla 2026 tiene
+    // ese choque antes del día 30 (Clásico es el modo por defecto), así que su partida cambia a propósito; las semillas
+    // 7 y 31, sin choque, dan lo mismo (y Calmo no cambia: `defensa/miedo.test.ts`).
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [867196430, 2692421729, 596112395];
+const HASHES_DE_HOY = [2477947494, 2692421729, 596112395];

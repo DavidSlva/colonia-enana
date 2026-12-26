@@ -18,12 +18,13 @@ import { FLAG_DRAFTED, MANO_ARMA, MANO_ARMA_DESDE, MANO_ARMA_HASTA, escudoDeGear
 import { ruidoCasilla } from "./comun";
 import { asaltoDe } from "./asalto";
 import {
-  armarGuion, choqueDemo, claveEnemigo, FANTASMA, guardia, grito, LANCE_TICKS, lim, mezclaPose, modoDe, momento, poseAccion, ranuraDe, RelojPelea,
+  armarGuion, choqueDemo, choqueDemoMiedo, claveEnemigo, FANTASMA, guardia, grito, LANCE_TICKS, lim, mezclaPose, modoDe, momento, poseAccion, ranuraDe, RelojPelea,
   ACCION, DEMO_ARMAS, DEMO_ID, GUARDIA, type AccionId, type Guion, type Momento, type Plantel, type PoseP,
 } from "../pelea";
 import { settings } from "../../feel/settings";
 import { ecoSi, type Eco } from "../ecos";
 import { CUERPOS } from "../../core/criaturas/api";
+import { poseGesto } from "../llegada";
 
 const PI = Math.PI;
 const T_ENEMIGO = 11, STRIDE = 6;
@@ -80,7 +81,7 @@ export interface PeleaFrame {
   ecos: Eco[];
 }
 
-interface DemoPedida { x: number; y: number; z: number; vel?: number; cortas?: boolean; quieta?: boolean; t0?: number; /** Peleas, parte 2: contra una Grande (su id de demo). */ grande?: number }
+interface DemoPedida { x: number; y: number; z: number; vel?: number; cortas?: boolean; quieta?: boolean; t0?: number; /** Peleas, parte 2: contra una Grande (su id de demo). */ grande?: number; /** Peleas, parte 8: `?demo=miedo` (uno se hiela, otro huye). */ miedo?: boolean }
 const demoDe = (): DemoPedida | null => (globalThis as { __peleaDemo?: DemoPedida }).__peleaDemo ?? null;
 
 const vacio = (): PeleaFrame => ({ choque: null, actores: new Map(), cuerpos: [], sinFigura: new Set(), tendidoOculto: new Set(), pendiente: new Set(), chispas: [], figuras: [], demo: [], marcas: true, grande: null, ecos: [] });
@@ -145,7 +146,7 @@ function calcular(f: FotoModelos): PeleaFrame {
     tps = 10 * Math.max(0.25, Math.min(8, dm.vel ?? 1));
     dm.t0 ??= f.ahora;
     T = ((f.ahora - dm.t0) / 1000) * tps;
-    ch = choqueDemo(T, dm.x, dm.y, dm.z);
+    ch = dm.miedo ? choqueDemoMiedo(T, dm.x, dm.y, dm.z) : choqueDemo(T, dm.x, dm.y, dm.z);
     if (dm.grande !== undefined) {
       // Contra una Grande: ellos pegan con garra o mordida (y la bestia no lleva cuerpo de enano).
       const gid = dm.grande;
@@ -259,12 +260,14 @@ function calcular(f: FotoModelos): PeleaFrame {
   }
   // El guion del lance (se rearma si cambia el lance, la velocidad o el ajuste).
   const modo = modoDe(tps, cortas || demoCortas);
+  // Peleas, parte 8: los que se helaron (no amagan ni paran: se cubren) y los que huyen en este lance.
+  const helados = new Set(ch.miedo?.helados ?? []), huyen = ch.miedo?.huyen ?? [];
   const caidosAntes = new Set(ch.caidos);
   for (const g of ch.golpes) if (g.bando === 0 && g.grado !== "leve") caidosAntes.delete(g.a);
   const clave = `${ch.clave}|${ch.inicio}|${modo}|${Math.round(tps)}`;
   if (clave !== guionClave || !guion) {
     const pl: Plantel = {
-      nuestros: ch.nos.filter((a) => !caidosAntes.has(a) && donde.has(a)).map((a) => {
+      nuestros: ch.nos.filter((a) => !caidosAntes.has(a) && donde.has(a) && !helados.has(a)).map((a) => {
         const g = colonoDe.get(a)?.gear ?? 0;
         return { a, arma: armaDeGear(g), rodela: escudoDeGear(g) > 0 };
       }),
@@ -360,12 +363,39 @@ function calcular(f: FotoModelos): PeleaFrame {
     if (c.act === DEAD && !enGuion) continue;
     const fase = (a * 2.399) % (2 * PI);
     const ac = poner(a, p, fase, fin === "ellos", fin === "nosotros");
+    if (helados.has(a) && !ac.acc && modo !== "fija") {
+      // Helado: agachado, de espaldas al enemigo, los brazos sobre la cabeza y temblando (el gesto de la parte 3).
+      const w = lim((T - ch.inicio) / (0.4 * tps));
+      poseGesto("cubre", w, t, fase, ac.pose);
+      ac.yaw += PI * w;
+    }
     out.actores.set(a, ac);
     // ¿Su caída todavía no llegó? (sin la marca naranja hasta el golpe)
     if (ch.caidos.includes(a)) {
       momento(guion, a, T, tps, mo);
       if (!mo.paso || !ACCION[mo.paso.acc].fin) out.pendiente.add(a);
     }
+  }
+  // Peleas, parte 8: los que huyen. En la partida el núcleo ya lo llevó junto al fuego y la caminata de vuelta lo trae
+  // corriendo (aquí solo se le pone la pose de huir); en la demo, corre alejándose del enemigo y queda lejos.
+  for (const a of huyen) {
+    const cm = out.actores.get(a);
+    if (cm?.camina) {
+      poseAccion("huye", 1, cm.pose = { ...GUARDIA });
+      cm.acc = "huye";
+      continue;
+    }
+    const c = colonoDe.get(a);
+    const ht = (ch as { huyoT?: number }).huyoT;
+    if (!dm || !c || ht === undefined) continue;
+    const X = c.x + 0.5, Z = c.y + 0.5;
+    const ex = ce ? cex / ce : fx + 0.5, ez = ce ? cez / ce : fy + 0.5;
+    const dx = X - ex, dz = Z - ez, dd = Math.hypot(dx, dz) || 1;
+    const s = Math.max(0, (T - ht) / tps);
+    const ida = Math.min(5, s * 3.2);
+    const corre = ida < 5;
+    const pose = corre ? poseAccion("huye", lim(s / 0.6), { ...GUARDIA }) : poseGesto("retrocede", 1, t, a, { ...GUARDIA });
+    out.actores.set(a, { pose, yaw: corre ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz), ox: (dx / dd) * ida, oz: (dz / dd) * ida, golpe: 0, anda: corre, camina: false, acc: corre ? "huye" : undefined, k: s });
   }
   // Los de ellos: con cuerpo los que más se ven (los que caen ahora, los tendidos de antes, los vivos que pelean).
   const cap = dm ? 2 : CUERPOS_MAX[f.detalle];

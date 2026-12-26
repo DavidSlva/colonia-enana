@@ -75,8 +75,9 @@ export const FORMULA = {
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const esGrupo = (g: Luchador[] | GrupoResumido): g is GrupoResumido => !Array.isArray(g);
 
-/** Fuerza de un luchador (entero ≥ 1); crece con Combate, arma, armadura y ánimo. */
+/** Fuerza de un luchador (entero ≥ 1; 0 si se heló, parte 8 de las peleas); crece con Combate, arma, armadura y ánimo. */
 export function fuerzaLuchador(l: Luchador): number {
+  if (l.helado) return 0;
   const F = FORMULA;
   const cruda = F.base + F.porCombate * Math.max(0, l.combate | 0) + Math.max(0, l.arma | 0) + Math.floor(Math.max(0, l.armadura | 0) / F.armaduraDiv);
   const animo = clamp(l.animo | 0, -100, 100);
