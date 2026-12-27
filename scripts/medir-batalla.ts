@@ -13,7 +13,9 @@
  * semilla se corre con los tres caracteres forzados (arrojado, paciente, astuto; el rasgo que manda en 85) y el resumen va
  * por modo/postura/carácter; `sabe` = 1 les hace saber que salimos (`hab[1]` = 100: el astuto puede fingir); con
  * `fingeClasico` = 1, Clásico también finge (para decidir si va: hoy solo Desquiciado). Cuenta `fingio` (empezaron a
- * retroceder), `vuelta` (alguien salió tras ellos y se dieron vuelta) y `jefeCae`.
+ * retroceder), `vuelta` (alguien salió tras ellos y se dieron vuelta) y `jefeCae`. La guerra, parte 6 (bajo tierra): `oyen`
+ * (oímos el pico), `contra` (la contramina les hundió el túnel), `fuego` y `fuegoCae` (la puerta de madera que arde y la
+ * que cedió por el fuego) y `relevo` (escuadras que se relevaron en el pasillo).
  */
 import { Sim } from "../src/core/sim";
 import { Tile } from "../src/core/map";
@@ -59,7 +61,7 @@ function valle(seed: number, dif: DificultadId): Sim {
   return sim;
 }
 
-type Fila = { org: number; escuadras: number; modo: DificultadId; seed: number; postura: string; car: number; fingio: number; vuelta: number; jefeCae: number; choques: number; ganamos: number; perdimos: number; parejos: number; leves: number; graves: number; muerte: number; enElActo: number; bajasEllos: number; muertos: number; lances: number; ms: number; muros: number; tuneles: number; huerto: number };
+type Fila = { org: number; escuadras: number; modo: DificultadId; seed: number; postura: string; car: number; fingio: number; vuelta: number; jefeCae: number; choques: number; ganamos: number; perdimos: number; parejos: number; leves: number; graves: number; muerte: number; enElActo: number; bajasEllos: number; muertos: number; lances: number; ms: number; muros: number; tuneles: number; huerto: number; oyen: number; contra: number; fuego: number; fuegoCae: number; relevo: number };
 const filas: Fila[] = [];
 for (const modo of ["calmo", "clasico", "caotico"] as const)
   for (const postura of ["salir", "cerrar"] as const)
@@ -83,10 +85,12 @@ for (const modo of ["calmo", "clasico", "caotico"] as const)
         mil(0, CampoMil.Ninos, 1);
         for (const e of d.mil.esc) if (e.pr >= 0) e.d[e.pr] = 16;
       }
-      const f: Fila = { org: org ? 1 : 0, escuadras: d.mil.escuadras().length, modo, seed, postura, car: -1, fingio: 0, vuelta: 0, jefeCae: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0 };
+      const f: Fila = { org: org ? 1 : 0, escuadras: d.mil.escuadras().length, modo, seed, postura, car: -1, fingio: 0, vuelta: 0, jefeCae: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0, oyen: 0, contra: 0, fuego: 0, fuegoCae: 0, relevo: 0 };
       const say = sim.say.bind(sim);
       sim.say = (t: string) => (
         /rompieron el muro/.test(t) ? f.muros++ : /abrieron un túnel/.test(t) ? f.tuneles++ : 0,
+        /oyó picar/.test(t) && f.oyen++, /hundieron el techo/.test(t) && f.contra++, /prendieron fuego a la puerta/.test(t) && f.fuego++,
+        /ardió y cedió/.test(t) && f.fuegoCae++, /se releva en el pasillo/.test(t) && f.relevo++,
         /«¡Atrás, atrás!»/.test(t) && f.fingio++, /se dan vuelta/.test(t) && f.vuelta++, /cayó en la batalla/.test(t) && f.jefeCae++,
         say(t)
       );
@@ -129,8 +133,8 @@ for (const modo of ["calmo", "clasico", "caotico"] as const)
 const res: Record<string, Record<string, number>> = {};
 for (const f of filas) {
   const k = `${f.modo}/${f.postura}${jefes ? `/${["arrojado", "paciente", "astuto"][f.car] ?? "sin"}` : ""}`;
-  const r = (res[k] ??= { fingio: 0, vuelta: 0, jefeCae: 0, partidas: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0 });
+  const r = (res[k] ??= { fingio: 0, vuelta: 0, jefeCae: 0, partidas: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0, oyen: 0, contra: 0, fuego: 0, fuegoCae: 0, relevo: 0 });
   r.partidas++;
-  for (const c of ["fingio", "vuelta", "jefeCae", "choques", "ganamos", "perdimos", "parejos", "leves", "graves", "muerte", "enElActo", "bajasEllos", "muertos", "lances", "ms", "muros", "tuneles", "huerto"] as const) r[c] += f[c];
+  for (const c of ["fingio", "vuelta", "jefeCae", "choques", "ganamos", "perdimos", "parejos", "leves", "graves", "muerte", "enElActo", "bajasEllos", "muertos", "lances", "ms", "muros", "tuneles", "huerto", "oyen", "contra", "fuego", "fuegoCae", "relevo"] as const) r[c] += f[c];
 }
 console.log("RESUMEN " + JSON.stringify(res));

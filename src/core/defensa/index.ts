@@ -108,6 +108,8 @@ import { creenciaNueva, contar, decidir, explicar, jefeDe, lado as ladoDe, planC
 import { MemoriaGuerra, MEMORIA_BLOB } from "../batalla/memoria";
 import { aprender, nacerJefe, nombreRespaldo, semillaNombre, type JefeH } from "../batalla/jefes";
 import { caosOf } from "../caos";
+import { aireOf, HUMO_MOLESTA } from "../systems/aire";
+import { BAJO, BAJO_TX, RUEDA_DIF } from "../../content/bajo-tierra";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
 export { FaseHostil, type Hostil } from "./hostiles";
@@ -116,6 +118,8 @@ const FORMAT = 1;
 const FORMAT_P4 = 2;
 /** "Organizar en paz": con la milicia organizada (campo `mil`; lleva también lo de la parte 4). */
 const FORMAT_MIL = 3;
+/** La guerra, parte 6 (bajo tierra): con algo de ella (obras nuevas, túnel callado u oído, fuego, puerta de piedra). */
+const FORMAT_B6 = 4;
 const DAY = TICKS_PER_DAY;
 const HORA = TICKS_POR_HORA;
 /** Desfases de los sistemas (no chocan con los de exterior y obras). La vista de las peleas lee el de la hora. */
@@ -160,7 +164,7 @@ export interface ObraDef {
 export const DEF_PUERTA = 1, DEF_VIGIA = 2, DEF_ZANJA = 3, DEF_HUMO = 4, DEF_TECHO = 5, DEF_PATIO = 6, DEF_ESTANDARTE = 7, DEF_PIEDRA = 8;
 export const DEF_TIENDA = 9, DEF_FOGATA = 10, DEF_ENEMIGO = 11, DEF_GUARDIA = 12, DEF_CAIDO = 13, DEF_SECUELA = 14, DEF_CAUTIVO = 15;
 export const DEF_STRIDE = 6;
-const TIPO_CAPA: Record<DefensaObraTipo, number> = { muro: 0, tranca: 0, vigia: DEF_VIGIA, patio: DEF_PATIO, estandarte: DEF_ESTANDARTE, piedra: DEF_PIEDRA, puerta: DEF_PUERTA, zanja: DEF_ZANJA, humo: DEF_HUMO, techo: DEF_TECHO };
+const TIPO_CAPA: Record<DefensaObraTipo, number> = { muro: 0, tranca: 0, vigia: DEF_VIGIA, patio: DEF_PATIO, estandarte: DEF_ESTANDARTE, piedra: DEF_PIEDRA, puerta: DEF_PUERTA, zanja: DEF_ZANJA, humo: DEF_HUMO, techo: DEF_TECHO, rueda: DEF_PIEDRA, oido: DEF_VIGIA, contra: DEF_TECHO };
 
 /** El panel 🛡 Defensa (SlowInfo.defensa). */
 export interface DefensaSlow {
@@ -202,6 +206,8 @@ interface Cerrada {
   max: number;
   /** Tipo de casilla que tenía (la escalera). */
   tile: number;
+  /** Parte 6: es la puerta de piedra (no arde; solo se pone si es así). */
+  pd?: 1;
 }
 interface ChoqueVivo {
   h: number;
@@ -640,8 +646,18 @@ export class Defensa {
       const s = this.sitioCerca(boca % P, 1, 2);
       if (s >= 0) this.nuevaObra("estandarte", s, DEF.estandartePor);
     }
+    // Parte 6: si pueden cavar (Desquiciado, con niveles abajo), el oído en la roca al pie de la boca, solo.
+    if (boca >= 0 && m.d > 1 && PENSAR_DIF[this.dif].planes.includes(PlanE.Cavar) && !this.tiene("oido") && !this.vetado("oido")) {
+      const s = this.sitioCerca((boca % P) + P, BAJO.oidoDist[0], BAJO.oidoDist[1]);
+      if (s >= 0) this.nuevaObra("oido", s, BAJO_TX.oidoPor);
+    }
     // 3. Con carta, de a una: la puerta, la zanja (con "Punta endurecida") y el humo en la boca.
     if (this.obras.some((o) => o.e === ObraDefEstado.Propuesta && o.card >= 0)) return;
+    // Parte 6: golpearon o quemaron la puerta de madera: la puerta de piedra (desde Clásico; en Calmo nada se rompe).
+    if (boca >= 0 && m.d > 1 && RUEDA_DIF[this.dif] > 0 && !this.tiene("rueda") && !this.vetado("rueda") && this.cerradas.some((c) => !c.pd && c.hp < c.max)) {
+      const s = this.sitioCerca((boca % P) + P, 1, 2);
+      if (s >= 0) return this.proponer(this.nuevaObra("rueda", s, BAJO_TX.ruedaPor), BAJO_TX.ruedaProp, quien);
+    }
     if (boca >= 0 && !this.tiene("puerta") && !this.vetado("puerta")) return this.proponer(this.nuevaObra("puerta", boca % P, por), DEF.propPuerta, quien);
     if (boca >= 0 && !this.tiene("zanja") && !this.vetado("zanja") && (sim.saber?.unlocked("caza_certera") ?? true)) {
       const s = this.sitioCerca(boca % P, 2, 3);
@@ -673,6 +689,7 @@ export class Defensa {
   private avanzarObras(): void {
     const sim = this.sim;
     const jobs = this.st.jobs;
+    this.limpiarContras();
     for (const o of this.obras) {
       if (o.e === ObraDefEstado.Fantasma && sim.tick - o.t >= DAY) {
         if (o.k === "muro") {
@@ -718,6 +735,7 @@ export class Defensa {
     const o = this.obras.find((x) => x.pos === pos && x.e === ObraDefEstado.Obra);
     if (!o) return;
     const sim = this.sim;
+    if (o.k === "contra") return this.contraHecha(o, a);
     sim.stock.stone = Math.max(0, sim.stock.stone - OBRA_DEF[o.k].piedra);
     o.e = ObraDefEstado.Hecha;
     o.t = sim.tick;
@@ -725,6 +743,196 @@ export class Defensa {
     this.version++;
     sim.say(DEF.obraHecha(OBRA_DEF[o.k].nombre));
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: o.k === "puerta" || o.k === "piedra" ? 2 : 1, a: sim.agents.nameId[a], s: `defensa:obra:${o.k}`, x: DEF.obraHecha(OBRA_DEF[o.k].nombre) });
+    // Parte 6: la puerta de piedra rueda enseguida si la boca ya está cerrada (si no, al cerrarla).
+    if (o.k === "rueda") {
+      const c = this.cerradas.find((x) => x.pos === this.bocaPrincipal()) ?? this.cerradas[0];
+      if (c) this.rodar(c);
+    }
+  }
+
+  // ------------------------------------------------------------------ parte 6: bajo tierra
+
+  /** ¿Está hecha la puerta de piedra? */
+  private ruedaHecha(): boolean {
+    return RUEDA_DIF[this.dif] > 0 && this.obras.some((o) => o.k === "rueda" && o.e === ObraDefEstado.Hecha);
+  }
+
+  /** La boca cerrada pasa a ser la puerta de piedra: aguante de piedra, no arde (apaga lo que ardía). */
+  private rodar(c: Cerrada): void {
+    if (c.pd) return;
+    c.pd = 1;
+    c.max = RUEDA_DIF[this.dif];
+    c.hp = c.max;
+    for (const h of this.hostiles) if (h.fu?.b === c.pos) delete h.fu;
+    this.sim.say(BAJO_TX.ruedaCierra);
+    this.version++;
+  }
+
+  /** El lado de una boca, en palabras (para lo que se dice). */
+  private ladoBoca(h: Hostil, b: number): string {
+    return PENSAR_TX.lado(!h.cr || b === h.cr.c ? -1 : ladoDe(this.sim.map, h.cr.c, b));
+  }
+
+  /**
+   * ¿Oímos el túnel de `h`? Con ruido, cualquiera de los nuestros en el nivel donde sale, a `BAJO.ruido` casillas; callado,
+   * solo a `BAJO.ruidoCallado`. El oído en la roca hecho en ese nivel oye `BAJO.oidoMas` más lejos. No mira a través de
+   * nada más: es lo que se oye en la roca. 0 nadie, 1 alguien, 2 el oído.
+   */
+  private oyen(h: Hostil): 0 | 1 | 2 {
+    const cv = h.cv!;
+    const sim = this.sim;
+    const m = sim.map;
+    const P = m.w * m.h;
+    const a = cv.s + P;
+    const x = m.xOf(a), y = m.yOf(a);
+    const r = cv.c ? BAJO.ruidoCallado : BAJO.ruido;
+    const ag = sim.agents;
+    for (let k = 0; k < ag.count; k++) {
+      if (ag.tier[k] === Tier.Free || ag.activity[k] === Activity.Dead) continue;
+      const q = ag.pos[k];
+      if (q < P || q >= 2 * P || Math.max(Math.abs(m.xOf(q) - x), Math.abs(m.yOf(q) - y)) > r) continue;
+      return 1;
+    }
+    for (const o of this.obras)
+      if (o.k === "oido" && o.e === ObraDefEstado.Hecha && m.zOf(o.pos) === 1 && Math.max(Math.abs(m.xOf(o.pos) - x), Math.abs(m.yOf(o.pos) - y)) <= r + BAJO.oidoMas) return 2;
+    return 0;
+  }
+
+  /** Oyeron el pico: se dice y sale la contramina (solos: es urgente, sin día de fantasma), pegada a donde sale el túnel. */
+  private oido(h: Hostil, quien: 1 | 2): void {
+    const cv = h.cv!;
+    const sim = this.sim;
+    const m = sim.map;
+    const P = m.w * m.h;
+    cv.o = 1;
+    const d = this.ladoBoca(h, cv.b);
+    sim.say(cv.c ? BAJO_TX.oyenCallado(h.nombre, d, quien === 2) : PENSAR_TX.cavan(h.nombre, d));
+    const a = cv.s + P;
+    const x = m.xOf(a), y = m.yOf(a);
+    let pos = -1;
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+      if (!m.inBounds(x + dx, y + dy, 1)) continue;
+      const i = m.idx(x + dx, y + dy, 1);
+      if (!m.walkable(i) || this.obras.some((o) => o.pos === i)) continue;
+      if (sitioDefensa(sim, i) === null) {
+        pos = i;
+        break;
+      }
+      if (pos < 0 && m.tiles[i] === Tile.Open && this.st.jobs.jobAt[i] < 0) pos = i;
+    }
+    this.version++;
+    if (pos < 0) return;
+    this.obras.push({ id: this.sig++, k: "contra", pos, e: ObraDefEstado.Obra, t: sim.tick, card: -1, causa: BAJO_TX.contraPor(d) });
+    if (this.st.jobs.jobAt[pos] < 0) this.st.jobs.create(pos, JOB_DEFENSA);
+  }
+
+  /** La contramina llegó: si su túnel sigue ahí, le hunden el techo (quedan abajo los que picaban y no cavan más por ahí). */
+  private contraHecha(o: ObraDef, a: number): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const P = m.w * m.h;
+    this.obras = this.obras.filter((x) => x !== o);
+    this.version++;
+    const h = this.hostiles.find((x) => x.cv && this.junto(x.cv.s + P, o.pos));
+    if (!h) {
+      sim.say(BAJO_TX.contraTarde);
+      return;
+    }
+    const cv = h.cv!;
+    const n = Math.min(BAJO.contraBajas, h.grupo.n);
+    for (let k = 0; k < n; k++) {
+      h.bajas++;
+      const q = Math.max(0, h.grupo.n - 1);
+      h.grupo = { ...h.grupo, fuerza: h.grupo.n > 0 ? Math.floor((h.grupo.fuerza * q) / h.grupo.n) : 0, n: q };
+    }
+    const tx = BAJO_TX.contraHecha(h.nombre, this.ladoBoca(h, cv.b), n);
+    (h.nc ??= []).push(cv.b);
+    delete h.cv;
+    h.cm = 1;
+    if (h.pl) h.pl.g = 1;
+    sim.say(tx);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: sim.agents.nameId[a], s: "defensa:contramina", x: tx });
+  }
+
+  /** ¿`p` y `q` están pegadas (en el mismo nivel, a una casilla)? */
+  private junto(p: number, q: number): boolean {
+    const m = this.sim.map;
+    return m.zOf(p) === m.zOf(q) && Math.max(Math.abs(m.xOf(p) - m.xOf(q)), Math.abs(m.yOf(p) - m.yOf(q))) <= 1;
+  }
+
+  /** Quita las contraminas que ya no tienen túnel al lado (lo abrieron, lo dejaron o se fueron); `tarde`: decirlo. */
+  private limpiarContras(tarde = false): void {
+    const P = this.sim.map.w * this.sim.map.h;
+    const sobran = this.obras.filter((o) => o.k === "contra" && !this.hostiles.some((h) => h.cv && h.fase !== FaseHostil.Fuera && this.junto(h.cv.s + P, o.pos)));
+    if (!sobran.length) return;
+    for (const o of sobran) {
+      const id = this.st.jobs.jobAt[o.pos];
+      if (id >= 0 && this.st.jobs.kind[id] === JOB_DEFENSA) cancelJob(this.sim, this.st, id);
+    }
+    this.obras = this.obras.filter((o) => !sobran.includes(o));
+    if (tarde) this.sim.say(BAJO_TX.contraTarde);
+    this.version++;
+  }
+
+  /**
+   * La puerta de madera que arde (Desquiciado), una vez por hora: le quita aguante y echa humo por la escalera al cuarto
+   * del pie de la boca; al llegar a cero, cede. Mientras hay batalla no avanza (la pelea manda en la puerta).
+   */
+  private arder(h: Hostil): void {
+    const fu = h.fu!;
+    const sim = this.sim;
+    const c = this.cerradas.find((x) => x.pos === fu.b);
+    if (!c || c.pd) {
+      delete h.fu;
+      this.version++;
+      return;
+    }
+    if (this.choqueVivo) return;
+    c.hp = Math.max(0, c.hp - BAJO.fuegoPuerta);
+    const pu = this.obras.find((o) => o.k === "puerta" && o.e === ObraDefEstado.Hecha && o.pos === c.pos);
+    if (pu) pu.hp = c.hp;
+    this.version++;
+    if (c.hp <= 0) {
+      const m = sim.map;
+      sim.say(BAJO_TX.fuegoCae);
+      if (m.tiles[c.pos] === Tile.Rock) m.setTile(c.pos, c.tile as Tile);
+      this.cerradas = this.cerradas.filter((x) => x !== c);
+      delete h.fu;
+      const e = h.cr?.ent.find((x) => x.p === c.pos);
+      if (e) Object.assign(e, { cer: 0, hp: -1, max: -1, t: sim.tick });
+      if (h.pl) h.pl.g = 1;
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "defensa:fuego:puerta", x: BAJO_TX.fuegoCae });
+      return;
+    }
+    if (--fu.h <= 0) {
+      delete h.fu;
+      sim.say(BAJO_TX.fuegoApaga);
+      if (h.pl) h.pl.g = 1;
+    }
+  }
+
+  /** Humo de esta hora para `systems/aire.ts`: la puerta que arde (al pie de la boca) y el humo de la boca con ellos adentro. */
+  private humoBajo(): [number, number][] {
+    const out: [number, number][] = [];
+    const m = this.sim.map;
+    const P = m.w * m.h;
+    for (const h of this.hostiles) if (h.fu && (h.fu.b % P) + P < m.size) out.push([(h.fu.b % P) + P, BAJO.humoFuego]);
+    const b = this.choqueVivo?.bat;
+    if (b && b.lado.some((l, u) => l === 1 && b.st[u] === Est.Pelea && b.pos[u] >= P))
+      for (const o of this.obras) if (o.k === "humo" && o.e === ObraDefEstado.Hecha && o.pos >= P) out.push([o.pos, BAJO.humoPote]);
+    return out;
+  }
+
+  /** Engancha `humoBajo` a las fuentes del aire (encadenado: el metal reemplaza el gancho al activarse; se vuelve a poner). */
+  private humoFn: (() => [number, number][]) | null = null;
+  private humoPrev: (() => [number, number][]) | null = null;
+  private engancharHumo(): void {
+    const ai = aireOf(this.sim);
+    if (!ai) return;
+    if (!this.humoFn) this.humoFn = () => [...(this.humoPrev ? this.humoPrev() : []), ...this.humoBajo()];
+    if (ai.fuentesExtra === this.humoFn) return;
+    this.humoPrev = ai.fuentesExtra;
+    ai.fuentesExtra = this.humoFn;
   }
 
   quitar(pos: number, noAqui: boolean): void {
@@ -987,7 +1195,10 @@ export class Defensa {
     }
     for (const b of bocas) {
       const max = b === principal ? this.aguantePuerta() : this.D.barricada;
-      this.cerradas.push({ pos: b, hp: max, max, tile: m.tiles[b] });
+      const c: Cerrada = { pos: b, hp: max, max, tile: m.tiles[b] };
+      // Parte 6: con la puerta de piedra hecha, la boca principal se cierra con ella.
+      if (b === principal && this.ruedaHecha()) Object.assign(c, { pd: 1, hp: RUEDA_DIF[this.dif], max: RUEDA_DIF[this.dif] });
+      this.cerradas.push(c);
       m.setTile(b, Tile.Rock);
     }
     this.mil.ninosAlFondo();
@@ -1053,8 +1264,10 @@ export class Defensa {
     if (this.amenaza()) this.medirUso();
     const hora = Math.floor((sim.tick % DAY) / HORA);
     const dia = Math.floor(sim.tick / DAY);
+    if (this.hostiles.some((h) => h.fu) || this.obras.some((o) => o.k === "humo" && o.e === ObraDefEstado.Hecha)) this.engancharHumo();
     for (const h of this.hostiles) {
       if (h.cr) this.mirar(h);
+      if (h.fu) this.arder(h);
       switch (h.fase) {
         case FaseHostil.Llegan:
           if (sim.tick >= h.tCamp) {
@@ -1385,6 +1598,8 @@ export class Defensa {
       if (h.nc?.length) pr.noCava = h.nc;
     }
     if (this.puedeQuemar() && h.qd !== Math.floor(this.sim.tick / DAY)) pr.quema = true;
+    // Parte 6 (Desquiciado): la puerta cerrada se puede quemar (si no arde ya una).
+    if (PENSAR_DIF[this.dif].planes.includes(PlanE.Quemar) && !h.fu && this.cerradas.length) pr.quemaPuerta = true;
     return pr;
   }
 
@@ -1471,8 +1686,13 @@ export class Defensa {
         pl.g = 1;
         return;
       }
-      h.cv = { s, b: pl.obj, h: PENSAR.cavaHoras };
-      sim.say(PENSAR_TX.cavan(h.nombre, lado(pl.obj)));
+      // Parte 6: cavan callados si aprendieron (les hundimos un túnel o les falló cavar): tarda más y se oye de cerca.
+      const callado = !!h.cm || (h.jf?.f?.[PlanE.Cavar] ?? 0) > 0;
+      h.cv = { s, b: pl.obj, h: PENSAR.cavaHoras * (callado ? BAJO.calladoPor : 1) };
+      if (callado) h.cv.c = 1;
+      // Se oye el pico solo si alguno de los nuestros está cerca, abajo (o el oído en la roca).
+      const q = this.oyen(h);
+      if (q) this.oido(h, q);
       this.version++;
       return;
     }
@@ -1485,9 +1705,14 @@ export class Defensa {
       pl.g = 1;
       return;
     }
+    if (!h.cv.o) {
+      const q = this.oyen(h);
+      if (q) this.oido(h, q);
+    }
     if (--h.cv.h > 0) return;
     const s = h.cv.s, b = h.cv.b, P = m.w * m.h;
     delete h.cv;
+    this.limpiarContras(true);
     m.clearMark(s);
     m.clearMark(s + P);
     m.setTile(s, Tile.Stair);
@@ -1563,6 +1788,23 @@ export class Defensa {
     const sim = this.sim;
     const q = pl.obj;
     pl.g = 1;
+    // Parte 6: una boca cerrada es la puerta (de madera arde; de piedra no prende y lo aprenden).
+    const c = this.cerradas.find((x) => x.pos === q);
+    if (c || this.bocas().includes(q)) {
+      if (!c) return;
+      const d = this.ladoBoca(h, q);
+      if (c.pd) {
+        sim.say(BAJO_TX.fuegoNo(h.nombre, d));
+        const e = h.cr?.ent.find((x) => x.p === q);
+        if (e) e.pd = 1;
+      } else if (!h.fu) {
+        h.fu = { b: q, h: BAJO.fuegoHoras };
+        sim.say(BAJO_TX.fuego(h.nombre, d));
+        sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "defensa:fuego", x: BAJO_TX.fuego(h.nombre, d) });
+      }
+      this.version++;
+      return;
+    }
     if (h.cr?.q) {
       h.cr.q = h.cr.q.filter((x) => x !== q);
       if (!h.cr.q.length) delete h.cr.q;
@@ -2002,7 +2244,10 @@ export class Defensa {
         if (b.eVuelveE && h.pl) h.pl.g = 1;
       }
     }
+    const rlv0 = b.rlv ? b.rlv.slice() : null;
     const movio = pasos(b, m, tick);
+    // Parte 6: la primera vez que una escuadra se releva en el pasillo, se dice.
+    if (b.rlv) for (let e = 0; e < b.rlv.length; e++) if (b.rlv[e] > 0 && !(rlv0?.[e] ?? 0)) sim.say(BAJO_TX.relevo(this.caboDe(b, e)));
     if (b.romCae?.length) this.murosCaen(h, cv, b);
     if (movio)
       for (let u = 0; u < b.lado.length; u++) {
@@ -2014,7 +2259,14 @@ export class Defensa {
         } else if (b.st[u] === Est.Fuera) this.soltarUnidad(cv, u); // parte 2: volvieron (salen de la caja o llegan a casa)
       }
     if (!esPulso(b, tick)) return;
-    const r = pulso(b, m, tick, sim.seed, this.dif);
+    // Parte 6: el humo del cuarto cansa y tapa la vista (solo si hay humo en algún cuarto: si no, el pulso de siempre).
+    const ai = aireOf(sim);
+    let humo: ((p: number) => boolean) | undefined;
+    if (ai) for (const v of ai.humo.values()) if (v >= HUMO_MOLESTA) {
+      humo = (p) => p >= m.w * m.h && ai.humoEn(p) >= HUMO_MOLESTA;
+      break;
+    }
+    const r = pulso(b, m, tick, sim.seed, this.dif, humo);
     for (const g of r.golpes) {
       const v = g.v, u = g.u;
       const de = b.lado[u] === 0 ? this.causaNuestra(b.la[u]) : (h.grupo.nombrados.find((l) => l.agente === b.la[u] && b.la[u] >= 0)?.causa ?? h.grupo.causa ?? "uno de ellos");
@@ -2840,6 +3092,16 @@ export class Defensa {
       d.rotos = this.rotos;
       d.mil = mil;
     }
+    // Parte 6 (bajo tierra): solo con algo de ella (campos nuevos en obras, hostiles y bocas cerradas). Lleva lo de antes.
+    const b6 =
+      this.obras.some((o) => o.k === "rueda" || o.k === "oido" || o.k === "contra") ||
+      this.cerradas.some((c) => c.pd) ||
+      this.hostiles.some((h) => h.fu || h.cm || h.cv?.c || h.cv?.o);
+    if (b6) {
+      d.f = FORMAT_B6;
+      d.mh = this.mh;
+      d.rotos = this.rotos;
+    }
     return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
   }
 
@@ -2862,7 +3124,7 @@ export class Defensa {
 export function parseDefensaBlob(buf: ArrayBuffer): any | null {
   try {
     const d = JSON.parse(new TextDecoder().decode(buf));
-    return d && (d.f === FORMAT || d.f === FORMAT_P4 || d.f === FORMAT_MIL) ? d : null;
+    return d && (d.f === FORMAT || d.f === FORMAT_P4 || d.f === FORMAT_MIL || d.f === FORMAT_B6) ? d : null;
   } catch {
     return null;
   }

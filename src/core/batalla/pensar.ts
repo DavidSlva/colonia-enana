@@ -19,6 +19,7 @@
  * Sin azar: los empates se resuelven por el orden de los planes. Determinista y sin cachés: guardar y seguir es igual a
  * no guardar.
  */
+import { BAJO_TX } from "../../content/bajo-tierra";
 import type { GameMap } from "../map";
 import type { DificultadId } from "../../content/dificultad";
 import { JEFES, JEFES_TX, Modo, PENSAR, PENSAR_DIF, PENSAR_TX, PlanE } from "../../content/batalla";
@@ -42,6 +43,8 @@ export interface EntradaVista {
   trampa: number;
   /** Parte 4: la vieron tapiada (la escalera rodeada de muros; solo se pone si es así). */
   tap?: 1;
+  /** Parte 6: probaron quemarla y es de piedra (no prende; solo se pone si es así). */
+  pd?: 1;
 }
 
 /** Lo que sabe una hueste (enteros: se guarda en el bloque "defensa" con el grupo). */
@@ -91,6 +94,8 @@ export interface Propias {
   noCava?: number[];
   /** Parte 4: ¿pueden quemar hoy? (Desquiciado, una vez por día). */
   quema?: boolean;
+  /** Parte 6 (Desquiciado): ¿pueden prenderle fuego a una puerta cerrada hoy? (no hay fuego en esa puerta ya). */
+  quemaPuerta?: boolean;
 }
 
 export interface Decision {
@@ -259,6 +264,11 @@ export function decidir(cr: Creencia, pr: Propias, j: Jefe, dif: DificultadId, a
         const v = 15 + Math.floor(hp / 5) + Math.floor(j.paciencia / 6) + Math.floor(j.astucia / 6) - Math.floor(peligro / 2);
         cands.push({ plan: PlanE.Cavar, obj: e.p, v, r: [["dura", e.p, hp * 1000 + max], ...r, ["paciencia", j.paciencia, 0]] });
       }
+      // Parte 6 (Desquiciado): la puerta que creen de madera se quema (arde despacio y el humo baja); no la que vieron de piedra.
+      if (permite(PlanE.Quemar) && pr.quemaPuerta && !e.tap && !e.pd) {
+        const v = 18 + Math.floor(hp / 8) + Math.floor(j.orgullo / 6) + Math.floor(j.astucia / 8) - Math.floor(peligro / 2);
+        cands.push({ plan: PlanE.Quemar, obj: e.p, v, r: [["madera", e.p, 0], ...r] });
+      }
     }
   }
   if (permite(PlanE.Cercar) && pr.cerrado && pr.comidaH >= 72) {
@@ -344,6 +354,7 @@ export function razonTx(m: GameMap, centro: number, r: Razon): string {
     case "dura": return T.dura(d(r[1]), Math.floor(r[2] / 1000), r[2] % 1000);
     case "tapiada": return T.tapiada(d(r[1]));
     case "huerto": return T.huerto;
+    case "madera": return BAJO_TX.madera(d(r[1]));
     case "encerrados": return T.encerrados;
     case "caracter": return JEFES_TX.razonCaracter(r[1]);
     case "fallo": return JEFES_TX.razonFallo(PENSAR_TX.plan[r[1]] ?? "");

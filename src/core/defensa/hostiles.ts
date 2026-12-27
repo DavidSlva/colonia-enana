@@ -96,9 +96,16 @@ export interface Hostil {
    * horas de pico que faltan), las bocas donde probaron y no se pudo (`nc`) y el último día en que quemaron (`qd`).
    * Solo existen si pasó: sin ellos el bloque es el de antes.
    */
-  cv?: { s: number; b: number; h: number };
+  cv?: { s: number; b: number; h: number; c?: 1; o?: 1 };
   nc?: number[];
   qd?: number;
+  /**
+   * La guerra, parte 6 (bajo tierra; solo si pasó): en `cv`, `c` = cavan callados (aprendieron: les cortaron un túnel
+   * o les falló cavar) y `o` = ya los oímos; `fu` = la puerta de madera que arde (casilla de la boca, horas que le
+   * quedan); `cm` = les hundimos un túnel en esta guerra.
+   */
+  fu?: { b: number; h: number };
+  cm?: 1;
   /**
    * La guerra, parte 7 (jefes con carácter y memoria): su jefe, con nombre, carácter, rasgos, lo que recuerda de otras
    * guerras contra nosotros y cómo le va en esta. Solo las huestes de un pueblo llegadas desde la parte 7 (no las bestias):
