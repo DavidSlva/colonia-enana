@@ -6569,6 +6569,24 @@ La caída de la colonia no cambia de forma sistemática: los mismos días ± 3 (
 
 **Pendiente.** Parte 3 (`aplicarHuella`: lo roto por una guerra en la ficha y en la ciudad), la sala honda (el macizo ya está, vacío), la guerra parte 5 sobre la misma Escena (`plazaDeGuerra` sale de `PlanoCiudad`: casas, entradas, muralla), los estilos de casa del Bronce en adelante (hoy caen al Asentamiento, `estiloDe`) y entrar a una ciudad del pueblo propio (7b) por la misma escena.
 
+## 2026-12-26 · Bundle de la pantalla, parte 1: bajar el principal sin subir el tope (rama bundle-1)
+
+**La duda.** `dist/assets/main-*.js` estaba en 259,7 KB (tope 260 KB de `scripts/revisar-bundle.mjs`) y faltan guerra 3 a 8 y ciudades 3 a 5, que agregan algo de pantalla cada una. El tope no se sube (regla de "Lo que no se ve al arrancar se carga con `import()`"). ¿Qué sale del principal sin cambiar lo que se ve?
+
+**Cómo se midió.** Build con sourcemap y un conteo de bytes por archivo fuente (más la lista de módulos e importadores del chunk `main` con un plugin temporal de Rollup, fuera del repo). Lo grande del principal: `main.ts` (~110 KB minificado, repartido en muchos manejadores chicos), `render.ts` (~36 KB, dibuja el primer cuadro), `content/formas.ts` (~10 KB), `content/hints.ts` (~11 KB, las pistas), `stone-ui.ts` (~8 KB) y `core/systems/fauna.ts` (~6 KB, núcleo dentro de la pantalla).
+
+**Qué decidimos y por qué.**
+1. **`content/formas.ts` salía por dos textos**: `main.ts` importaba `PIEDRA` y `NUNCA` de `content/comercio.ts`, que importa `formas.ts` (materiales, grados, tramos y causas de las piezas). Esos dos objetos de texto pasan a `content/comercio-hud.ts` y `comercio.ts` los reexporta (nadie más cambia). Salen `formas.ts` y el resto de `comercio.ts` (~11,5 KB).
+2. **Las tarjetas de la fase 3 van con los paneles**: `stone-ui.ts` se parte. Lo que usa el primer cuadro (animales y hogueras de la foto, el costo de la hoguera y del huerto, `StoneWatcher` para sonidos y efectos) queda en `client/stone-hud.ts`; la tarjeta de animal, la de hoguera y el almacén (`renderAnimalCard`, `renderHearthCard`, `renderStore`), con la tabla de especies de `core/systems/fauna.ts`, quedan en `stone-ui.ts` y se reexportan en `paneles.ts`. `openAnimal` y `openHearth` empiezan con `conModulo(paneles, …)` como los demás paneles, y `refreshThing` no hace nada hasta que los paneles están (la tarjeta solo se abre después). Los paneles ya se precargan en reposo, así que el primer toque a un animal no espera en la práctica. `pc.ts` toma `animalNear`/`hearthAt` de `stone-hud.ts`.
+3. **Guardas nuevas en `revisar-bundle.mjs`**: "Rumiante de patas finas" (la tabla de especies, núcleo) en `DEL_NUCLEO` y "obsidiana escogida" (`formas.ts`) en `DE_PANELES`, para que no vuelvan por un import estático.
+4. `public/sw.js`: `CACHE` a `colonia-v5` (cambió cómo se parten los JS).
+
+**Resultado.** `main-*.js` 259,9 → 237,3 KB (−22,6 KB, medido tras unir con main ya con ciudades-2); `paneles-*.js` 142,8 → 149,4 KB; `formas.ts` queda en su propia parte compartida (la piden los paneles, las piezas y las demos; no está entre los import estáticos de `main-*.js`). Nada cambia en el juego ni en el `stateHash`.
+
+**Verificado** con Playwright en Pixel 7 sobre `vite preview`: partida nueva, almacén, lista y ficha de un colono, crónica, mapa del mundo, defensa, la tarjeta de un animal (`?demo=crianza` + `verAnimal`) `?demo=batalla&caso=escuadras` y la visita de `?demo=ciudad&era=2&estado=viva`, sin errores en consola.
+
+**Pendiente (lo que queda grande en el principal).** `main.ts` mismo: los manejadores de la tarjeta de casilla (`onTileInfo`), del saber, la crónica, la guerra y la defensa, las crías y las criaturas en la tarjeta se podrían mover a módulos perezosos que reciban el contexto; es más invasivo y conviene hacerlo cuando una parte nueva lo pida.
+
 ## 2026-12-26 · Ciudades vecinas, parte 3: lo roto queda roto, `aplicarHuella` y la sala honda (rama ciudades-3; diseño "Colonia Enana: ciudades vecinas que se visitan", su anexo técnico y los dos contratos guerra ↔ ciudades)
 
 **La duda.** La parte 2 levantaba la ciudad de un clan pura de su ficha, pero nada la rompía: una guerra de fuera, una crisis o (desde la guerra parte 5) una batalla nuestra no dejaban huella, y la próxima visita la mostraba entera. El diseño pide, en su parte 3, que "lo que rompió una guerra siga roto hasta que lo reparen"; el contrato con la guerra pide `aplicarHuella` (la batalla nunca escribe la ficha) y la reparación con la fórmula de la ciudad; y el macizo debajo de la ciudad estaba vacío desde la parte 2, esperando la sala honda (que el contrato ponía en la parte 5 junto con el asalto). Dudas: ¿cómo se guarda lo roto si la ciudad no se guarda como mapa?; ¿quién rompe sin batalla?; ¿cómo se baja a la sala sin un botón más?

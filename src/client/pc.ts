@@ -17,7 +17,7 @@ import { MATERIAL_DEFS } from "../core/materials";
 import { TILE_INFO } from "../core/map";
 import { pan, clampCamera, screenToTile, type Camera } from "./camera";
 import type { Tool } from "./input";
-import { animalNear, hearthAt } from "./stone-ui";
+import { animalNear, hearthAt } from "./stone-hud";
 import { esc } from "./colony-ui";
 import type { Vista3D } from "../tres/motor";
 
