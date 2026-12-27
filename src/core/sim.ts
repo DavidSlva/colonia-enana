@@ -163,7 +163,7 @@ export type Command =
    * (on), sacar o poner a alguien en la guardia (p, on), quitar una obra de defensa o "No aquí" (pos), el techo suelto
    * (pos, una galería) y anegar la vega.
    */
-  | { type: "defensa"; act: "nivel" | "armar" | "guardia" | "quitar" | "noaqui" | "techo" | "vega"; n?: number; on?: boolean; p?: number; pos?: number }
+  | { type: "defensa"; act: "nivel" | "armar" | "guardia" | "quitar" | "noaqui" | "techo" | "vega" | "mil"; n?: number; on?: boolean; p?: number; pos?: number }
   /** La guerra, parte 2 (src/core/batalla/escuadras.ts): una orden a las escuadras de la batalla (ruta, modo, señal…). */
   | { type: "batalla"; o: import("./batalla/escuadras").OrdenBatalla }
   /**

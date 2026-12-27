@@ -3,7 +3,10 @@
  * boca con su sala), por semilla, modo y postura ("salir" o "cerrar"), con 16 colonos armados contra una hueste de `n`.
  * Corre igual antes (lances) y después (la batalla de verdad): solo usa la API pública de la defensa (`llega`, la carta
  * de la postura, `alChoque`). Escribe una línea JSON por choque y un resumen al final.
- * Uso: npx vite-node scripts/medir-batalla.ts -- [semillas=12] [n=14] [dias=6] [obras=0]
+ * Uso: npx vite-node scripts/medir-batalla.ts -- [semillas=12] [n=14] [dias=6] [obras=0] [jefes=0] [sabe=0] [fingeClasico=0] [org=0]
+ * Con `org` = 1 (8.º argumento) ("Organizar en paz"): antes de que lleguen, la milicia organizada como lo haría un jugador (la primera
+ * escuadra en fila cerrada practicando cerrarla, la segunda de golpe, relevándose y persiguiendo, la última de cuidadores
+ * si hay tres o más, los niños al fondo) con 16 días de práctica dados (grado 2); `org` = 0, lo que ponen los cabos.
  * Con `obras` = 1 (la guerra, parte 4): otra boca al oeste con su pasillo, tapiada con cuatro muros de piedra, y un
  * huerto de 3 × 2 al norte; cuenta muros que cayeron, túneles y casillas de huerto perdidas (`muros`, `tuneles`, `huerto`).
  * La guerra, parte 7 (jefes con carácter): `[jefes=0] [sabe=0] [fingeClasico=0]` después de `obras`. Con `jefes` = 1 cada
@@ -20,11 +23,12 @@ import { TICKS_PER_DAY } from "../src/core/calendar";
 import { defensaOf, FaseHostil } from "../src/core/defensa";
 import { construirOf } from "../src/core/systems/construir";
 import type { DificultadId } from "../src/content/dificultad";
-import { PENSAR_DIF, PlanE } from "../src/content/batalla";
+import { PENSAR_DIF, PlanE, Papel } from "../src/content/batalla";
+import { CampoMil } from "../src/content/milicia";
 
 const args = process.argv.slice(2).filter((a) => a !== "--");
 const semillas = Number(args[0] ?? 12), n = Number(args[1] ?? 14), dias = Number(args[2] ?? 6), obras = Number(args[3] ?? 0) === 1;
-const jefes = Number(args[4] ?? 0) === 1, sabe = Number(args[5] ?? 0) === 1, fingeClasico = Number(args[6] ?? 0) === 1;
+const jefes = Number(args[4] ?? 0) === 1, sabe = Number(args[5] ?? 0) === 1, fingeClasico = Number(args[6] ?? 0) === 1, org = Number(args[7] ?? 0) === 1;
 if (fingeClasico) (PENSAR_DIF.clasico.planes as number[]).push(PlanE.Fingir);
 const CARS = jefes ? [0, 1, 2] : [-1];
 const MUROS = [[6, 19], [7, 20], [6, 21], [5, 20]] as const;
@@ -55,7 +59,7 @@ function valle(seed: number, dif: DificultadId): Sim {
   return sim;
 }
 
-type Fila = { modo: DificultadId; seed: number; postura: string; car: number; fingio: number; vuelta: number; jefeCae: number; choques: number; ganamos: number; perdimos: number; parejos: number; leves: number; graves: number; muerte: number; enElActo: number; bajasEllos: number; muertos: number; lances: number; ms: number; muros: number; tuneles: number; huerto: number };
+type Fila = { org: number; escuadras: number; modo: DificultadId; seed: number; postura: string; car: number; fingio: number; vuelta: number; jefeCae: number; choques: number; ganamos: number; perdimos: number; parejos: number; leves: number; graves: number; muerte: number; enElActo: number; bajasEllos: number; muertos: number; lances: number; ms: number; muros: number; tuneles: number; huerto: number };
 const filas: Fila[] = [];
 for (const modo of ["calmo", "clasico", "caotico"] as const)
   for (const postura of ["salir", "cerrar"] as const)
@@ -65,7 +69,21 @@ for (const modo of ["calmo", "clasico", "caotico"] as const)
       const sim = valle(seed, modo);
       const d = defensaOf(sim)!;
       sim.apply({ type: "defensa", act: "armar", on: true });
-      const f: Fila = { modo, seed, postura, car: -1, fingio: 0, vuelta: 0, jefeCae: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0 };
+      if (org) {
+        const mil = (nq: number, p: number, pos: number) => sim.apply({ type: "defensa", act: "mil", n: nq, p, pos });
+        mil(0, CampoMil.Practica, 0);
+        mil(0, CampoMil.Forma, 1);
+        const E = d.mil.esc.length;
+        if (E >= 2) {
+          mil(1, CampoMil.Papel, Papel.Golpe);
+          mil(1, CampoMil.Practica, 2);
+          mil(1, CampoMil.Sigue, 1);
+        }
+        if (E >= 3) mil(E - 1, CampoMil.Papel, Papel.Cuidadores);
+        mil(0, CampoMil.Ninos, 1);
+        for (const e of d.mil.esc) if (e.pr >= 0) e.d[e.pr] = 16;
+      }
+      const f: Fila = { org: org ? 1 : 0, escuadras: d.mil.escuadras().length, modo, seed, postura, car: -1, fingio: 0, vuelta: 0, jefeCae: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0 };
       const say = sim.say.bind(sim);
       sim.say = (t: string) => (
         /rompieron el muro/.test(t) ? f.muros++ : /abrieron un túnel/.test(t) ? f.tuneles++ : 0,

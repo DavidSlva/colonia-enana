@@ -17,6 +17,7 @@ import { FORMULA, bajaDe, cede, gradoDe, herida } from "../guerra/formula";
 import type { Grado } from "../guerra/api";
 import type { DificultadId } from "../../content/dificultad";
 import { BATALLA, Modo, Papel, Tiro } from "../../content/batalla";
+import { MILICIA } from "../../content/milicia";
 
 /** Estado de una unidad. */
 export const enum Est {
@@ -143,7 +144,18 @@ export interface Batalla {
   fg?: { p: number; t: number; h: number; s: number; e: number; c: number; v: number };
   /** Parte 7: la unidad del jefe de ellos (para saber si cae). */
   jU?: number;
+  /**
+   * "Organizar en paz" (solo si la batalla se armó con la milicia organizada; sin esto, nada cambia): el grado de lo
+   * que practicó cada escuadra (de a cuatro: cerrar la fila, tirar juntos, relevarse, andar callados; 0..3), si
+   * persigue al que huye, y los lazos entre unidades de la misma escuadra (de a dos: u, v) que duelen cuando cae uno.
+   */
+  eGr?: number[];
+  ePe?: number[];
+  lzP?: number[];
 }
+
+/** Grado (0..3) de la práctica `k` de la escuadra `e` (0 sin la milicia). */
+export const gradoDe4 = (b: Batalla, e: number, k: number): number => (b.eGr ? b.eGr[e * 4 + k] | 0 : 0);
 
 /** Una batalla con todo lo de la parte 2 (después de `asegurar`). */
 export type BatallaP2 = Batalla & Required<Pick<Batalla, "ti" | "ePa" | "eFo" | "eModo" | "eModoC" | "eEsp" | "eOc" | "eVu" | "eMa" | "eRuta" | "eRi" | "eDest" | "eFr" | "casa">>;
@@ -281,6 +293,8 @@ let occ = new Int16Array(0);
 /** Parte 4: el campo que cruza muros y qué muro hay en cada casilla de la caja (índice + 1). */
 let dMuro = new Int16Array(0);
 let romDe = new Int32Array(0);
+/** Organizar en paz: el campo hacia ellos que suma a los que huyen (solo si alguna escuadra persigue). */
+let dPe = new Int16Array(0);
 const LEJOS = 0x7fff;
 
 function scratch(n: number): void {
@@ -292,6 +306,7 @@ function scratch(n: number): void {
   occ = new Int16Array(s);
   dMuro = new Int16Array(s);
   romDe = new Int32Array(s);
+  dPe = new Int16Array(s);
 }
 
 const enCaja = (b: Batalla, m: GameMap, p: number): number => {
@@ -483,6 +498,19 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
   const metaL = local(b, m, b.meta);
   campo(b, m, conPuerta ? juntoPuerta(b, m) : f0.length ? f0 : metaL >= 0 ? [metaL] : [], d0);
   campo(b, m, f1, d1);
+  // Organizar en paz: las escuadras nuestras que persiguen siguen también a los de ellos que huyen.
+  let d1h: Int16Array = d1;
+  if (b.ePe && b.ePe.some((v, e) => v === 1 && b.eLado[e] === 0)) {
+    const fh = f1.slice();
+    for (let u = 0; u < b.lado.length; u++) if (b.lado[u] === 1 && b.st[u] === Est.Huye) {
+      const l = local(b, m, b.pos[u]);
+      if (l >= 0) fh.push(l);
+    }
+    if (fh.length > f1.length) {
+      d1h = dPe;
+      campo(b, m, fh, d1h);
+    }
+  }
   const campL = local(b, m, b.camp), refL = local(b, m, b.ref0);
   // Parte 3: los de ellos que vuelven en orden van a su campamento por el mismo campo que los que huyen.
   let vuelve1 = !!b.eVuelveE;
@@ -661,7 +689,7 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
       // Al lado de uno de los otros: pega, no camina (el que se repliega da la cara: se aparta un paso de cada dos).
       // Parte 7: los que fingen huir se despegan a cada paso (para eso fingen: que los sigan, no quedarse a pelear).
       if (alLado(b, m, u, cand) > 0 && !(vuelve && (par || (fingeE && b.lado[u] === 1)))) continue;
-      const dE = b.lado[u] === 1 ? d0 : d1;
+      const dE = b.lado[u] === 1 ? d0 : b.ePe && b.ePe[e] === 1 ? d1h : d1;
       const dl = dDe(dE, l);
       if (vuelve) {
         // Vuelven adentro: sin casa en la caja (o al llegar), salen y los lleva el camino de siempre. Parte 3: los de
@@ -712,7 +740,8 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
         } else {
           if (b.eEsp[e]) continue; // espera la señal: no se mueve ni va a ayudar
           let va = md === Modo.Empujar;
-          if (!va) {
+          if (b.ePa[e] === Papel.Cuidadores) va = dl <= 1; // los cuidadores no salen a pelear: se defienden si llegan
+          else if (!va) {
             // Aguantar: van si alguien está cerca, si su escuadra pelea o si una escuadra vecina pelea (no se salta).
             const alcance = quieto + (b.ePa[e] === Papel.Honderos ? R.hondaAlcance : 0);
             va = dl <= alcance || traba[e] === 1;
@@ -957,7 +986,7 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
     const eu = b.es[u], ev = b.es[v];
     if (b.eOc[eu]) {
       b.eOc[eu] = 0;
-      if (!b.eRota[ev]) b.eMo[ev] = Math.max(0, b.eMo[ev] - R.sorpresa);
+      if (!b.eRota[ev]) b.eMo[ev] = Math.max(0, b.eMo[ev] - R.sorpresa - MILICIA.calladosPct * gradoDe4(b, eu, 3));
       res.sorpresas.push(eu);
     }
     if (b.eOc[ev]) vistos.push(ev); // la vieron: se sabe al final del pulso (los golpes de un pulso son a la vez)
@@ -969,6 +998,9 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
     if (h.grado !== "leve") cae[v] = 1;
   };
   const tira = Math.floor((tick - b.t0) / R.pulso) % R.hondaCada === 0;
+  // Organizar en paz: mientras alguno de ellos huye, la escuadra que persigue se desarma (pierde la defensa de la fila).
+  let persiguen = false;
+  if (b.ePe && b.ePe.some((x) => x === 1)) for (let u = 0; u < N && !persiguen; u++) if (b.lado[u] === 1 && b.st[u] === Est.Huye) persiguen = true;
   for (let q = 0; q < N; q++) {
     const u = par ? N - 1 - q : q;
     if (b.st[u] !== Est.Pelea) continue;
@@ -988,14 +1020,15 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
       const kk = blancosHonda(b, m, u, cand);
       if (kk) {
         v = cand[kk > 1 ? rng.int(kk) : 0];
-        tipo = R.hondaPct;
+        tipo = R.hondaPct + MILICIA.tirarPct * gradoDe4(b, b.es[u], 1);
         lejos = true;
       }
     }
     if (v < 0) continue;
     if (!lejos) trabado[v] = 1;
     let pm = Math.floor((b.fz[u] * 1000) / R.golpeDiv);
-    pm = Math.floor((pm * (60 + Math.floor((40 * b.ali[u]) / 100))) / 100);
+    const piso = 60 + MILICIA.relevoPct * gradoDe4(b, b.es[u], 2); // relevarse: se cansan menos
+    pm = Math.floor((pm * (piso + Math.floor(((100 - piso) * b.ali[u]) / 100))) / 100);
     if (tipo !== 100) pm = Math.floor((pm * tipo) / 100);
     if (b.ePa[b.es[u]] === Papel.Golpe) pm = Math.floor((pm * R.golpePct) / 100);
     if (b.lado[u] === 1 && debil) pm = Math.floor((pm * (1000 - debil)) / 1000);
@@ -1004,9 +1037,9 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
     else {
       if (!lejos && ataques(v) >= 3) pm = Math.floor((pm * R.flancoPct) / 100);
       // La defensa de la fila: solo la cerrada (escudos y lanzas); contra las piedras, los escudos juntos las paran.
-      if (b.eFo[b.es[v]] === 1) {
+      if (b.eFo[b.es[v]] === 1 && !(persiguen && b.ePe![b.es[v]] === 1)) {
         const am = Math.min(R.vecinosMax, amigosAlLado(b, m, v));
-        pm = Math.floor((pm * (100 - R.vecinoPct * am)) / 100);
+        pm = Math.floor((pm * (100 - (R.vecinoPct + MILICIA.cerrarPct * gradoDe4(b, b.es[v], 0)) * am)) / 100);
         if (lejos) pm = Math.floor((pm * 100) / R.piedrasFilaPct);
       }
     }
@@ -1026,6 +1059,12 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
       }
     }
     if (junto.length) b.contacto = 1;
+    // Organizar en paz: los zapadores junto a la puerta la tapan mientras la golpean.
+    if (suma > 0 && b.ePa)
+      for (let u = 0; u < N; u++) {
+        if (b.lado[u] !== 0 || b.st[u] !== Est.Pelea || b.ePa[b.es[u]] !== Papel.Zapadores || dist(m, b.pos[u], b.puerta) > 3) continue;
+        suma = Math.max(0, suma - Math.floor((b.fz[u] * MILICIA.zapaPct) / 100));
+      }
     b.pAcu += suma;
     while (b.pAcu >= R.puertaDiv) {
       b.pAcu -= R.puertaDiv;
@@ -1053,9 +1092,21 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
     const e = b.es[g.v];
     baja[e] += bajaDe(g.grado);
   }
+  // Organizar en paz: con cuidadores en pie, cada caído nuestro duele menos.
+  if (b.ePa && b.ePa.some((p, e) => p === Papel.Cuidadores && b.eLado[e] === 0)) {
+    let cuidan = false;
+    for (let u = 0; u < N && !cuidan; u++) if (b.lado[u] === 0 && b.st[u] === Est.Pelea && b.ePa[b.es[u]] === Papel.Cuidadores) cuidan = true;
+    if (cuidan) for (let e = 0; e < baja.length; e++) if (b.eLado[e] === 0 && baja[e]) baja[e] = Math.floor((baja[e] * MILICIA.cuidaPct) / 100);
+  }
   for (let u = 0; u < N; u++) if (cae[u]) {
     b.st[u] = Est.Caido;
     const e = b.es[u];
+    // Organizar en paz: si cae uno, les duele a los suyos (cada lazo con alguien de su escuadra que sigue vivo).
+    if (b.lzP)
+      for (let i = 0; i + 1 < b.lzP.length; i += 2) {
+        const o = b.lzP[i] === u ? b.lzP[i + 1] : b.lzP[i + 1] === u ? b.lzP[i] : -1;
+        if (o >= 0 && vivo(b.st[o]) && !cae[o]) b.eMo[e] -= MILICIA.lazoDuele;
+      }
     if (b.eCabo[e] === u) {
       b.eMo[e] -= R.cabo;
       // El cabo nuevo: el primero vivo de la escuadra.
