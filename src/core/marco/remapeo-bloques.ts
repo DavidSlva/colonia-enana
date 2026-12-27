@@ -479,6 +479,7 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       r.objs(o.hostiles, ["boca", "camp", "frente"], [], [
         "id", "bando", "guerra", "nombre", "razon", "piedra", "mineral", "grupo", "comida", "fase", "t0", "tCamp", "tFase", "borde", "boca", "camp", "frente",
         "card", "postura", "diaChoque", "choques", "dias", "bajas", "llevan", "bestia", "cr", "pl", "dec", "tx", "gr", "n0", "ts", "cv", "nc", "qd",
+        "jf", // la guerra, parte 7: el jefe con nombre (sin casillas)
       ], "hostiles.");
       // La guerra, parte 3: lo que cada hueste sabe (la boca que buscaba, las bocas vistas, su plan y sus decisiones).
       for (const h of (o.hostiles as O[]) ?? []) {
@@ -499,7 +500,8 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
   },
   // La guerra, parte 3 (batalla/memoria.ts): lo que recuerda cada pueblo, con las casillas de las bocas que vieron.
   "guerra-memoria": {
-    claves: ["f", "m"],
+    // La guerra, parte 7: `j`, el jefe que recuerda cada pueblo (nombre, carácter, derrotas, lecciones: sin casillas).
+    claves: ["f", "m", "j"],
     f: (r, o) => {
       for (const [k, mp] of Object.entries((o.m as Record<string, O>) ?? {})) {
         r.claves(mp, ["t", "ent", "hab", "mir"], `m.${k}.`);
