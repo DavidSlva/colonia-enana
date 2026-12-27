@@ -30,7 +30,8 @@
  *
  * CONTRATO CON LA GUERRA (guerra parte 5 y ciudades 2, 3 y 5): `fichaDe(sim, c)` y `eraDeClan(sim, c)` (la era del
  * vecino: reemplaza la de la colonia en `grupoClan` de campana/) y `golpear(c)`, por donde un golpe de guerra puede
- * quebrar una ciudad de tierra cansada. La batalla nunca escribe la ficha: lo hará `aplicarHuella` (parte 3). La
+ * quebrar una ciudad de tierra cansada. La batalla nunca escribe la ficha: lo hace `aplicarHuella` (parte 3, huella.ts,
+ * que traduce las casillas y llama a `aplicarRoto`; lo roto y su reparación en roto.ts). La
  * muralla (`m`: año y casas que encierra) ya se anota aquí, para que la ciudad de la parte 2 la levante donde estaba.
  *
  * Determinismo: azar solo de `sim.stream("vecinos")`; no toca los flujos "mundo" ni "exterior" (lo que cambia en ellos
@@ -51,7 +52,8 @@ import { caravanasOf, crecerClanesCaravanas } from "../comercio/caravana";
 import { peligroExtra } from "../ciudades/caravanas";
 import { BLOQUES_DEL_PUEBLO } from "../ciudades";
 import { VISITA } from "../../content/visita";
-import { gentePorCasa } from "./levantar";
+import { gentePorCasa, semillaCiudad, h as hashCiudad, CASAS_TOPE } from "./levantar";
+import { Roto, sumarRoto, repararRoto, cuentaRoto, type EntradaRota } from "./roto";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { Clase, Portador } from "../../content/exterior";
 import type { DificultadId } from "../../content/dificultad";
@@ -68,7 +70,8 @@ import {
 
 export const VECINOS_BLOB = "vecinos";
 export const VECINOS_STREAM = "vecinos";
-const FORMAT = 1;
+/** 2: parte 3, lo roto (`r`) y lo roto que vimos (`vr`). El 1 carga (sin nada roto). */
+const FORMAT = 2;
 const PERIOD = TICKS_PER_DAY;
 /** Corre al empezar la estación, después del exterior (607), las caravanas (611) y el mundo (613). */
 const OFFSET = TICKS_PER_DAY - 617;
@@ -166,8 +169,12 @@ export interface FichaCiudad {
   /** Clan caído: tick de la caída y quién volvió a poblar su ruina. */
   cae?: number;
   ru?: number;
-  /** Ciudades 2 y 3 (aún no): cómo la vimos la última vez [tick, gente, casas] y la huella de guerra. Se guardan si existen. */
+  /** Ciudades 2: cómo la vimos la última vez [tick, gente, casas]. Se guarda si existe. */
   v?: [number, number, number];
+  /** Ciudades 3: lo roto por una guerra o una crisis, hasta que lo reparan (roto.ts). Se guarda si existe. */
+  r?: EntradaRota[];
+  /** Ciudades 3: lo roto que vimos la última vez que la caravana llegó. */
+  vr?: EntradaRota[];
 }
 
 /** Lo que la ficha del clan muestra de su ciudad (va en `ClanView.ciudad`). */
@@ -380,6 +387,15 @@ export class Vecinos {
         if (f.cae === undefined) f.cae = now; // se dispersó por lo de siempre (menos de 8)
         continue;
       }
+      // Parte 3: lo roto se repara (si no están en crisis) y la guerra de fuera que los atacó rompe.
+      if (f.r) {
+        const crisis = f.q !== undefined && now - f.q < 2 * TICKS_PER_YEAR;
+        const r2 = repararRoto(f.r, now, w.pop[id * 3 + 1], this.casasVivas(id), crisis);
+        if (r2) f.r = r2;
+        else delete f.r;
+      }
+      for (const h of hechos)
+        if (h.k === Clase.Guerra && h.b === id && h.t >= now - TICKS_PER_SEASON && h.t < now) this.romper(id, h.id + 1, true);
       const cap = this.capacidad(id);
       const cr = idiv(w.total(id) * 100, Math.max(1, cap));
       // 2. La tierra se cansa o descansa.
@@ -401,6 +417,8 @@ export class Vecinos {
         r.int(100) < QUIEBRA_PCT[this.modo]
       ) {
         f.q = now;
+        // Parte 3: la crisis rompe (casas que arden en el desorden; muralla que nadie cuida) antes de que se vayan.
+        this.romper(id, 0, false);
         w.quitarPct(id, QUIEBRA_QUITA);
         this.hito(id, Hito.Quiebra);
         this.contar(
@@ -414,7 +432,8 @@ export class Vecinos {
         !f.m &&
         (cl.warlike ||
           f.e >= 3 ||
-          hechos.some((h) => h.k === Clase.Guerra && h.b === id))
+          hechos.some((h) => h.k === Clase.Guerra && h.b === id) ||
+          this.golpes.some((g) => g[0] === id))
       ) {
         f.m = [now, Math.min(CASAS_MAX, idiv(w.total(id), GENTE_POR_CASA))];
         this.hito(id, Hito.Muralla);
@@ -478,6 +497,68 @@ export class Vecinos {
         this.hija(id);
     }
     this.golpes = this.golpes.filter((g) => now - g[1] < 2 * TICKS_PER_SEASON);
+    this.version++;
+  }
+
+  /** Casas que la ciudad necesita para vivir hoy (las de las primeras parcelas: la casa k hace falta si k < esto). */
+  casasVivas(c: number): number {
+    const f = this.fichas[c];
+    return Math.min(CASAS_TOPE, Math.floor(this.w.total(c) / gentePorCasa(f?.e ?? 0)));
+  }
+
+  /**
+   * Parte 3: lo que rompe una guerra de fuera (`guerra`) o una crisis, sin mapa: por índices (roto.ts) y sin azar de la
+   * partida (sale de la semilla de la ciudad, el tick y `sal`). Con muralla, la guerra abre una puerta y una brecha de 2
+   * a 4 casillas; la crisis deja caer 0 a 2 casillas. Arden 1 a 3 casas habitadas (la guerra) o 1 a 2 (la crisis).
+   */
+  romper(c: number, sal: number, guerra: boolean): void {
+    const f = this.fichas[c];
+    if (!f) return;
+    const now = this.sim.tick;
+    const sem = semillaCiudad(this.w.world.seed, c);
+    const r = (k: number) => hashCiudad(sem, now, sal, k);
+    const nuevas: EntradaRota[] = [];
+    if (f.m) {
+      const calles = 3 + (hashCiudad(sem, 1) % 2);
+      const j = r(1) % 1000;
+      const n = guerra ? 2 + (r(2) % 3) : r(2) % 3;
+      for (let k = 0; k < n; k++) nuevas.push([Roto.Muro, j + k, now]);
+      if (guerra) nuevas.push([Roto.Puerta, r(3) % calles, now]);
+    }
+    const vivas = this.casasVivas(c);
+    const arden = Math.min(vivas, guerra ? 1 + (r(4) % 3) : 1 + (r(4) % 2));
+    for (let k = 0; k < arden; k++) nuevas.push([Roto.Casa, r(10 + k) % Math.max(1, vivas), now]);
+    if (!nuevas.length) return;
+    f.r = sumarRoto(f.r, nuevas);
+    this.version++;
+  }
+
+  /**
+   * Parte 3, CONTRATO CON LA GUERRA (la guerra parte 5 lo llama al terminar una batalla en la ciudad de un clan):
+   * aplica lo que la batalla rompió y la gente que perdió. Ya traducido a lo roto por `huellaARoto` (huella.ts), que
+   * es quien conoce el mapa. Muertos y cautivos salen de los adultos; los que huyeron, de todas las edades, al clan
+   * amigo más cercano; los heridos sanan (no se descuentan). Un golpe fuerte (una décima de su gente o más) cuenta
+   * para la quiebra como una guerra (`golpear`): si su tierra ya estaba cansada, se puede quebrar. Nunca arrasa: lo
+   * más que hace es dejar casas quemadas y gente que se fue. `tomada` no cambia nada más antes del Vapor.
+   */
+  aplicarRoto(c: number, roto: readonly EntradaRota[], muertos: number, huyeron: number, cautivos: number): void {
+    const f = this.fichas[c];
+    const w = this.w;
+    if (!f || w.gone[c]) return;
+    const antes = w.total(c);
+    w.quitarGente(c, [0, Math.max(0, muertos | 0) + Math.max(0, cautivos | 0), 0]);
+    const h = Math.max(0, huyeron | 0);
+    if (h > 0) {
+      const t = Math.max(1, w.total(c));
+      const sale = w.quitarGente(c, [idiv(h * w.pop[c * 3], t), h - idiv(h * w.pop[c * 3], t) - idiv(h * w.pop[c * 3 + 2], t), idiv(h * w.pop[c * 3 + 2], t)]);
+      const cl = w.world.clans[c];
+      let amigo: ClanDef | null = null;
+      for (const d of w.world.clans)
+        if (d.id !== c && !w.gone[d.id] && (!amigo || cellDistance(d.x, d.y, cl.x, cl.y) < cellDistance(amigo.x, amigo.y, cl.x, cl.y))) amigo = d;
+      if (amigo) w.darGente(amigo.id, sale);
+    }
+    if (roto.length) f.r = sumarRoto(f.r, roto);
+    if ((antes - w.total(c)) * 10 >= antes) this.golpear(c);
     this.version++;
   }
 
@@ -672,6 +753,9 @@ export class Vecinos {
     const gente = this.w.total(c);
     const casas = Math.min(CASAS_MAX, Math.floor(gente / gentePorCasa(f.e)));
     f.v = [this.sim.tick, gente, casas];
+    // Parte 3: lo roto que vieron (la ficha lo cuenta y el plan de guerra lo usará).
+    if (f.r?.length) f.vr = f.r.map((x) => [x[0], x[1], x[2]]);
+    else delete f.vr;
     this.version++;
   }
 
@@ -722,7 +806,7 @@ export class Vecinos {
       estado,
       linea,
       // Parte 2: desde que una caravana llegó, lo que vimos (gente y casas de ese día) en vez de "según cuentan".
-      segun: f.v ? VISITA.vista(anioDe(f.v[0]), f.v[1], f.v[2]) : VECINOS_TXT.segun,
+      segun: f.v ? VISITA.vista(anioDe(f.v[0]), f.v[1], f.v[2]) + VISITA.vistaRoto(cuentaRoto(f.vr)) : VECINOS_TXT.segun,
       ...(caravanasOf(this.sim)?.enCiudad(c) ? { mirar: true } : {}),
       adelante: w.gone[c] ? 0 : Math.max(0, f.e - col),
       hitos: lineas.reverse(),
@@ -745,10 +829,12 @@ export class Vecinos {
       f: FORMAT,
       tv: this.tv,
       g: this.golpes.map((g) => [g[0], g[1]]),
-      c: this.fichas.map((f) => ({
-        ...f,
-        h: f.h.map((x) => [x[0], x[1], x[2]]),
-      })),
+      // En un orden fijo de campos (no el de cuándo se agregó cada uno): guardar y cargar da el mismo bloque.
+      c: this.fichas.map((f) => {
+        const o: Record<string, unknown> = { e: f.e, a: f.a, c: f.c, p: f.p, h: f.h.map((x) => [x[0], x[1], x[2]]) };
+        for (const k of CAMPOS_FICHA) if (f[k] !== undefined) o[k] = f[k];
+        return o as unknown as FichaCiudad;
+      }),
     };
     return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
   }
@@ -768,10 +854,15 @@ export class Vecinos {
         if (Number.isInteger(f[k])) o[k] = f[k];
       if (Array.isArray(f.m)) o.m = [f.m[0], f.m[1]];
       if (Array.isArray(f.v)) o.v = [f.v[0], f.v[1], f.v[2]];
+      if (Array.isArray(f.r) && f.r.length) o.r = f.r.map((x) => [x[0], x[1], x[2]]);
+      if (Array.isArray(f.vr) && f.vr.length) o.vr = f.vr.map((x) => [x[0], x[1], x[2]]);
       return o;
     });
   }
 }
+
+/** Los campos que existen a veces, en el orden en que se guardan. */
+const CAMPOS_FICHA = ["m", "q", "o", "nace", "de", "cae", "ru", "v", "r", "vr"] as const;
 
 const corto = (s: string, max: number) =>
   s.length <= max ? s : `${s.slice(0, max - 1)}…`;
@@ -788,7 +879,7 @@ export function parseVecinosBlob(buf: ArrayBuffer): VecinosBlob | null {
   const d = JSON.parse(
     new TextDecoder().decode(new Uint8Array(buf)),
   ) as VecinosBlob;
-  if (d.f !== FORMAT) return null;
+  if (d.f !== FORMAT && d.f !== 1) return null;
   const int = (v: unknown) => typeof v === "number" && Number.isInteger(v);
   if (!int(d.tv) || !Array.isArray(d.g) || !Array.isArray(d.c))
     throw new Error("vecinos: bloque dañado");
@@ -799,7 +890,8 @@ export function parseVecinosBlob(buf: ArrayBuffer): VecinosBlob | null {
       f.e < 0 ||
       f.e > ERA_MAX ||
       !Array.isArray(f.h) ||
-      f.h.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int))
+      f.h.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int)) ||
+      [f.r, f.vr].some((r) => r !== undefined && (!Array.isArray(r) || r.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int))))
     )
       throw new Error("vecinos: ficha dañada");
   return d;

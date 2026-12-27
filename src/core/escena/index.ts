@@ -65,6 +65,6 @@ export interface Escena {
   /** Avanza al tick de la partida (puede saltar ticks: la posición sale del tick, no de la cuenta de pasos). */
   paso(tick: number): void;
   foto(): FotoEscena;
-  /** Qué hay en (x, y) del nivel 0, en una línea (una casa, alguien); null si nada. */
-  tocar(x: number, y: number): string | null;
+  /** Qué hay en (x, y) del nivel z (0 si no se dice), en una línea (una casa, alguien); null si nada. */
+  tocar(x: number, y: number, z?: number): string | null;
 }

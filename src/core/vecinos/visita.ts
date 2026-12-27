@@ -22,6 +22,8 @@ import { siteAt } from "../world/eval";
 import { Hito, eraCiudad } from "../../content/vecinos";
 import { VISITA, oficioDe } from "../../content/visita";
 import { vecinosOf } from ".";
+import { Mat } from "../materials";
+import { Roto } from "./roto";
 import { levantarCiudad, EstadoCasa, LADO, h, type EntradaCiudad, type PlanoCiudad } from "./levantar";
 
 /** Ticks por casilla al andar (como un colono sin apuro). */
@@ -54,6 +56,7 @@ export function entradaDe(sim: Sim, c: number): EntradaCiudad | null {
     ...(f.q !== undefined ? { quiebra: f.q } : {}),
     ...(sube !== undefined ? { subeEra: sube } : {}),
     ruina: !!w.gone[c],
+    ...(f.r?.length ? { roto: f.r.map((x) => [x[0], x[1], x[2]]) } : {}),
     belicoso: !!cl.warlike,
     fe: cl.values[5] ?? 0,
     artesania: cl.values[7] ?? 0,
@@ -243,11 +246,23 @@ export class VisitaCiudad implements Escena {
     return s;
   }
 
-  tocar(x: number, y: number): string | null {
+  tocar(x: number, y: number, z = 0): string | null {
     const p = this.plano;
     const L = this.mapa.w;
     if (x < 0 || y < 0 || x >= L || y >= this.mapa.h) return null;
     const i = y * L + x;
+    // Parte 3: abajo, la sala honda (sin gente: en paz están arriba).
+    if (z > 0) {
+      const j = z * L * this.mapa.h + i;
+      const ho = p.honda;
+      if (this.mapa.tiles[j] === Tile.Stair) return VISITA.escalera;
+      if (ho.sala.includes(j)) return VISITA.sala;
+      if (ho.despensa.includes(j)) return VISITA.despensa;
+      if (ho.refugio.includes(j)) return VISITA.refugio;
+      if (ho.hondo.includes(j)) return VISITA.hondo;
+      if (ho.tunel.includes(j)) return VISITA.tunel;
+      return null;
+    }
     const era = eraCiudad(this.entrada.era);
     // Alguien en esa casilla o al lado (el dedo es grueso).
     let mejor = -1, md = 3;
@@ -266,11 +281,26 @@ export class VisitaCiudad implements Escena {
     if (i === p.pozo && this.mapa.tiles[i] === Tile.Water) return VISITA.pozo;
     if (i === p.rito) return VISITA.rito;
     if (i === p.taller) return VISITA.taller;
+    if (i === p.honda.escalera) return VISITA.escalera;
+    if (i === p.honda.secreta) return VISITA.secreta;
+    for (const en of p.entradas) {
+      if (en.k === "brecha" && Math.abs((en.pos % L) - x) + Math.abs(((en.pos / L) | 0) - y) <= en.ancho) return VISITA.brecha;
+      if (en.k === "puerta" && en.rota && Math.abs((en.pos % L) - x) + Math.abs(((en.pos / L) | 0) - y) <= 2) return VISITA.puertaRota;
+    }
     for (const t of p.torres) for (const q of [t, t + 1, t + L, t + L + 1]) if (q === i) return VISITA.torre;
     if (p.muralla.includes(i)) return VISITA.muralla(p.murallaAnio);
     for (const c of p.casas)
       if (x >= c.x && x < c.x + 5 && y >= c.y && y < c.y + 5)
-        return c.estado === EstadoCasa.Viva ? VISITA.casaViva(eraCiudad(c.era), c.viven) : c.estado === EstadoCasa.Vacia ? VISITA.casaVacia : VISITA.casaCaida;
+        return c.estado === EstadoCasa.Viva
+          ? VISITA.casaViva(eraCiudad(c.era), c.viven)
+          : c.estado === EstadoCasa.Vacia
+            ? VISITA.casaVacia
+            : c.estado === EstadoCasa.Quemada
+              ? VISITA.casaQuemada
+              : this.entrada.roto?.some((r) => r[0] === Roto.Casa && r[1] === c.k)
+                ? VISITA.casaRota
+                : VISITA.casaCaida;
+    if (this.mapa.mats[i] === Mat.Ceniza) return VISITA.ceniza;
     if (this.mapa.tiles[i] === Tile.Farm) return VISITA.huerto;
     if (this.entrada.ruina) return VISITA.ruina;
     void era;
