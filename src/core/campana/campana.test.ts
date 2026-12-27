@@ -113,6 +113,8 @@ describe("la guerra en el mundo y los que marchan (9d)", () => {
     const ca = campanaOf(sim)!;
     const vivos0 = sim.agents.alive;
     const piedra0 = sim.stock.stone;
+    const g = guerraOf(sim)!;
+    const suyas0 = g.prendas.filter((x) => !x.nuestra).length;
     marchar(sim, c);
     expect(ca.marchas.length).toBe(1);
     const m = ca.marchas[0];
@@ -131,7 +133,10 @@ describe("la guerra en el mundo y los que marchan (9d)", () => {
     const pe = sim.people as People;
     let muertos = 0;
     for (const p of gente) if (pe.dead[p]) muertos++;
-    expect(sim.agents.alive).toBe(vivos0 - muertos);
+    // Si tomaron la plaza, un joven suyo vino en prenda (asalto tomada, 2026-12-27): es uno más entre los vivos.
+    const prendas = g.prendas.filter((x) => !x.nuestra).length - suyas0;
+    expect(prendas).toBe(m.pr ? 1 : 0);
+    expect(sim.agents.alive).toBe(vivos0 - muertos + prendas);
     if (m.ch?.[0] === 1) expect(sim.stock.stone).toBeGreaterThan(piedra0);
     // El clan perdió gente si hubo golpes de muerte de su lado, y nos mira peor.
     expect(worldOf(sim)!.relation[c]).toBeLessThan(100);

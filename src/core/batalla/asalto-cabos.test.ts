@@ -120,6 +120,25 @@ describe("asalto a cabos: botín, cautivos y menos parejo", () => {
     expect(w.pop[c * 3 + 1]).toBe(ad + m.cv!);
   });
 
+  it("si se rinden con los nuestros en su plaza, la ciudad está tomada: más botín, más cautivos y un joven suyo en prenda", () => {
+    const sim = game(4, "clasico");
+    const c = cercano(sim);
+    enGuerra(sim, c);
+    const g = guerraOf(sim)!;
+    if (!g.guerraCon(c)) g.abrir(c, { k: "agravio", frase: "Por la prueba", t: sim.tick, peso: 40 }, "cobrar", true, true);
+    const m = marchar(sim, c);
+    expect(asalto(sim, m)).toBe("ganamos");
+    // Tomada (no solo rendida): la prenda de la plaza y el cupo de cautivos de la tomada.
+    expect(m.pr).toBe(1);
+    expect(m.cv).toBeGreaterThan(ASALTO_BOTIN.cautivosRinden);
+    expect(m.cv).toBeLessThanOrEqual(ASALTO_BOTIN.cautivosTomada);
+    expect(m.botin.comida! + m.botin.piedra + m.botin.mineral).toBeLessThanOrEqual(m.gente.length * ASALTO_BOTIN.carga);
+    const suyas = () => g.prendas.filter((p) => !p.nuestra && p.c === c).length;
+    const antes = suyas();
+    hastaVolver(sim, m);
+    expect(suyas()).toBe(antes + 1);
+  });
+
   it("si perdemos (Clásico): los nuestros caídos que no se cargaron quedan cautivos allá y nuestrosEn los muestra; en Calmo vuelven todos", () => {
     const sim = game(3, "clasico");
     const c = cercano(sim);

@@ -379,7 +379,9 @@ export function pasoAsalto(a: Asalto, ma: MapaAsalto, tick: number, seed: number
     if (tick - a.tc >= ASALTO.corazonTicks) out.fin = "tomada";
   } else a.tc = -1;
   if (!out.fin) {
-    if (r.cede === 1) out.fin = "rinden";
+    // Asalto tomada (2026-12-27): si se rinden con los nuestros pisando su plaza, la ciudad está tomada (botín y prenda
+    // de la plaza); si se rinden antes de que lleguemos, se rinden (términos mejores para ellos).
+    if (r.cede === 1) out.fin = enPlaza ? "tomada" : "rinden";
     else if (r.cede === 0 || r.cede === 2) out.fin = "perdimos";
     else {
       const ult = Math.max(b.ult, b.rU ?? b.t0, a.tt);
