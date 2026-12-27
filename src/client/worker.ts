@@ -1100,7 +1100,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // La guerra, parte 1: una partida de demo nueva con la batalla ya empezada; no se autoguarda.
       scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
       sinAutoguardar = true;
-      if (sim) sim.say(demoBatalla(sim, typeof msg.caso === "string" ? msg.caso : "campo"));
+      if (sim && msg.caso === "asalto") {
+        // La guerra, parte 5: la batalla en su tierra (la colonia sigue; se mira la ciudad del vecino).
+        const r = demoAsalto(sim);
+        sim.say(r.texto);
+        if (r.clan >= 0) entrarAsalto(r.clan, true);
+      } else if (sim) sim.say(demoBatalla(sim, typeof msg.caso === "string" ? msg.caso : "campo"));
       dirty = true;
       break;
     case "demo_caida":
@@ -2670,6 +2675,11 @@ import { vecinosOf } from "../core/vecinos";
 import type { VisitaView } from "../core/protocol";
 import { VISITA } from "../content/visita";
 import { demoCiudad } from "./ciudad-demo";
+import { campanaOf } from "../core/campana";
+import { EscenaAsalto } from "../core/batalla/afuera-escena";
+import { demoAsalto } from "./asalto-demo";
+import { tomadaVisitable } from "../core/vecinos/tomada";
+import { ASALTO_TX } from "../content/asalto";
 
 /** Mirando otra ciudad, estas órdenes señalan casillas de otro mapa: no van a la colonia. */
 const SIN_MIRAR = new Set<string>(["designate", "dig", "farm", "view", "order", "move", "construir", "construir_previa", "cava_previa", "zona", "hearth", "fish", "water_path", "canal", "obra", "bancal", "agua", "aire", "plano", "inspect", "brasa"]);
@@ -2677,7 +2687,10 @@ const SIN_MIRAR = new Set<string>(["designate", "dig", "farm", "view", "order", 
 /** Entra a mirar la ciudad del clan `c` (con nuestra caravana allá; `demo`: sin ella). */
 function entrarVisita(c: number, demo: boolean, z = 0): void {
   if (!sim) return;
-  if (!demo && !caravanasOf(sim)?.enCiudad(c)) return sim.say(VISITA.noHay);
+  // La guerra, parte 5: con un asalto en su ciudad se mira la batalla (no la ciudad en paz).
+  if (campanaOf(sim)?.asaltoEn(c)) return entrarAsalto(c, demo);
+  // La guerra, parte 5: la ciudad tomada (desde el Vapor) se mira sin caravana: es nuestra.
+  if (!demo && !caravanasOf(sim)?.enCiudad(c) && !tomadaVisitable(sim, c)) return sim.say(VISITA.noHay);
   const t0 = performance.now();
   const e = visitaDe(sim, c, visitaMax);
   if (!e) return sim.say(VISITA.noHay);
@@ -2688,6 +2701,18 @@ function entrarVisita(c: number, demo: boolean, z = 0): void {
   diag.anotar("info", "vista", `Mirando la ciudad de los ${e.nombre}: armada en ${Math.round(performance.now() - t0)} ms, ${e.gente.n} personas a la vista`);
   snapshotSoon();
 }
+
+/** La guerra, parte 5: mira la batalla en la ciudad del clan `c` (la colonia sigue igual; un solo «Volver»). */
+function entrarAsalto(c: number, demo = false): void {
+  if (!sim || !campanaOf(sim)?.asaltoEn(c)) return;
+  const e = new EscenaAsalto(sim, c);
+  mirada = nuevaMirada(e, c, demo, 0);
+  diag.anotar("info", "vista", `Mirando la batalla en la ciudad de los ${e.nombre}`);
+  snapshotSoon();
+}
+
+/** ¿Se mira una batalla en su tierra? */
+const mirandoAsalto = (): boolean => !!mirada && mirada.escena.id.startsWith("asalto:");
 
 /** Vuelve a la colonia: la pantalla recibe otra vez todo su mapa (bloques 3D y capas) como al abrir. */
 function salirVisita(): void {
@@ -2717,11 +2742,24 @@ function visitaView(s: Sim, toque?: string | null): VisitaView | undefined {
     const e = vecinosOf(s)?.ficha(c)?.e ?? 0;
     return { clan: c, nombre: w.world.clans[c]?.name ?? "", era: eraCiudad(e), mirando, quedan: v ? car!.diasAlla(v) : 0, puedeQuedar: !!v && car!.puedeQuedar(v) };
   };
+  // La guerra, parte 5: el asalto que corre (el cartel «Ver la batalla» y, mirándolo, su barra).
+  const ca = campanaOf(s);
+  const asalto = (c: number, mirando: boolean): VisitaView => {
+    const v = ver(c, mirando);
+    const r = ca?.asaltoEn(c);
+    const n = r ? r.a.b.lado.reduce((k, l, u) => (r.a.b.st[u] === 1 || r.a.b.st[u] === 2 ? (k[l]++, k) : k), [0, 0]) : [0, 0];
+    v.quedan = 0;
+    v.puedeQuedar = false;
+    v.guerra = { titulo: ASALTO_TX.llegaronTitulo(v.nombre), barra: ASALTO_TX.barra(v.nombre, v.era, n[0], n[1]), si: ASALTO_TX.opciones[0], no: ASALTO_TX.opciones[1] };
+    return v;
+  };
   if (mirada) {
-    const v = ver(mirada.clan, true);
+    const v = mirandoAsalto() ? asalto(mirada.clan, true) : ver(mirada.clan, true);
     if (toque) (v.toque = toque), (visitaToque = null);
     return v;
   }
+  const act = ca?.asaltoActivo();
+  if (act) return asalto(act.m.c, false);
   if (!car) return undefined;
   for (const v of car.viajes) if (car.enCiudad(v.d) === v) return ver(v.d, false);
   return undefined;
@@ -2731,8 +2769,8 @@ function visitaView(s: Sim, toque?: string | null): VisitaView | undefined {
 function snapshotEscena(): void {
   const s = sim!;
   const mi = mirada!;
-  // La caravana se fue (o la ciudad cayó): se vuelve a casa con su causa en la barra.
-  if (!mi.demo && !caravanasOf(s)?.enCiudad(mi.clan)) {
+  // La caravana se fue (o la ciudad cayó): se vuelve a casa con su causa en la barra. La batalla: al terminar.
+  if (mirandoAsalto() ? !campanaOf(s)?.asaltoEn(mi.clan) : !mi.demo && !caravanasOf(s)?.enCiudad(mi.clan) && !tomadaVisitable(s, mi.clan)) {
     salirVisita();
     return;
   }
@@ -2763,6 +2801,8 @@ function snapshotEscena(): void {
     fastForward: ff !== null,
     slow: withSummary ? slowInfo() : undefined,
     goalsDone: goalsDone(),
+    // La guerra, parte 5: las escuadras del asalto (estandartes y órdenes, en el mapa de su ciudad).
+    ...(mirandoAsalto() ? { batalla: campanaOf(s)?.vistaAsalto(mi.clan) ?? undefined } : {}),
     // Las capas de la colonia que la pantalla guarda hasta la próxima: vacías mientras se mira.
     farmWater: new Uint8Array(0),
     waterState: new Uint8Array(0),

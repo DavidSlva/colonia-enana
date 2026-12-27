@@ -42,12 +42,13 @@ export function camposEscena(e: Escena, z = 0): {
   agents: Int16Array; hearths: Int16Array; forage: Int16Array; fauna: Int16Array;
 } {
   const m = e.mapa;
+  if (e.porNivel) e.z = z;
   const f = e.foto();
   const vacio = new Int16Array(0);
   return {
     w: m.w, h: m.h, d: m.d, z,
     tiles: nivel(e, z, m.tiles), marks: nivel(e, z, m.marks), above: nivel(e, z - 1, m.tiles), below: nivel(e, z + 1, m.tiles), mats: nivel(e, z, m.mats),
-    agents: z === 0 ? f.agentes : vacio, hearths: z === 0 ? f.hogueras : vacio, forage: vacio, fauna: vacio,
+    agents: z === 0 || e.porNivel ? f.agentes : vacio, hearths: z === 0 ? f.hogueras : vacio, forage: vacio, fauna: vacio,
   };
 }
 
@@ -88,5 +89,7 @@ export function tresEscena(mi: Mirada, pedido: TresEstado | null, agents: Int16A
   let pendientes = 0;
   for (let z = Math.max(0, st.z0); z <= Math.min(m.d - 1, st.z1); z++)
     for (let b = z * st.bw * st.bh, fin = b + st.bw * st.bh; b < fin; b++) if (!st.alDia[b]) pendientes++;
-  return { bloques: ids, tiles, mats, marks, ...(muros ? { muros } : {}), agents, agentZ: new Uint8Array(na), fauna, hearths: hs, pendientes, ms: performance.now() - t0 };
+  const agentZ = new Uint8Array(na);
+  if (e.porNivel) agentZ.fill(mi.z);
+  return { bloques: ids, tiles, mats, marks, ...(muros ? { muros } : {}), agents, agentZ, fauna, hearths: hs, pendientes, ms: performance.now() - t0 };
 }

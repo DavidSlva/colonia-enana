@@ -79,18 +79,18 @@ body.mirando #tools,body.mirando #build-menu,body.mirando #sidebar,body.mirando 
 function ponerCartel(v: VisitaView): void {
   cartel.replaceChildren();
   const t = document.createElement("span");
-  t.textContent = VISITA.llegaron(v.nombre);
+  t.textContent = v.guerra ? v.guerra.titulo : VISITA.llegaron(v.nombre);
   const si = document.createElement("button");
   si.type = "button";
   si.className = "v-si";
-  si.textContent = VISITA.entrar;
+  si.textContent = v.guerra ? v.guerra.si : VISITA.entrar;
   si.addEventListener("click", () => {
     cartel.hidden = true;
     enviar({ type: "visita", act: "entrar", clan: v.clan, max: gente });
   });
   const no = document.createElement("button");
   no.type = "button";
-  no.textContent = VISITA.seguir;
+  no.textContent = v.guerra ? v.guerra.no : VISITA.seguir;
   no.addEventListener("click", () => {
     apartado = v.clan;
     cartel.hidden = true;
@@ -123,12 +123,12 @@ export function visitaFoto(m: Snapshot, send: Send, baja: boolean): void {
   if (v?.toque) toque(v.toque);
   // El cartel de la llegada (una vez por visita; «Seguir» lo aparta).
   if (v && !mirando && v.clan !== apartado) {
-    if (cartel.hidden || ultima?.clan !== v.clan || ultima.mirando) ponerCartel(v);
+    if (cartel.hidden || ultima?.clan !== v.clan || ultima.mirando || !!ultima.guerra !== !!v.guerra) ponerCartel(v);
     cartel.hidden = false;
   } else cartel.hidden = true;
   barra.hidden = !mirando;
   if (mirando) {
-    texto.textContent = v!.quedan > 0 ? VISITA.barra(v!.nombre, v!.era, v!.quedan) : VISITA.barraDemo(v!.nombre, v!.era);
+    texto.textContent = v!.guerra ? v!.guerra.barra : v!.quedan > 0 ? VISITA.barra(v!.nombre, v!.era, v!.quedan) : VISITA.barraDemo(v!.nombre, v!.era);
     bQuedar.hidden = !(v!.puedeQuedar && v!.quedan <= 1);
     if (m.autoPause) {
       bVolver.classList.add("v-aviso");

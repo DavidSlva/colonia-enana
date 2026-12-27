@@ -23,6 +23,7 @@ import type { DificultadId } from "../../content/dificultad";
 import { ASALTO } from "../../content/asalto";
 import { CAMPANA } from "../../content/campana";
 import { mapaAsalto, campamento } from "./afuera";
+import { EscenaAsalto } from "./afuera-escena";
 
 function game(seed: number, dificultad: DificultadId = "clasico", colonists = 75): Sim {
   const world = generateWorld(seed);
@@ -182,14 +183,24 @@ describe("batalla en su tierra (guerra parte 5, ciudades parte 5)", () => {
       const m = marchar(sim, c);
       hastaLlegar(sim, m);
       const ca = campanaOf(sim)!;
+      let esc: EscenaAsalto | null = null;
+      let vistos = 0;
       for (let i = 0; i < TICKS_PER_DAY; i++) {
         if (mirar && m.as) {
           ca.asaltoEn(c);
           ca.vistaAsalto(c);
+          esc ??= new EscenaAsalto(sim, c);
+          esc.paso();
+          for (const z of [0, 1]) {
+            esc.z = z;
+            vistos += esc.foto().agentes.length;
+          }
+          esc.tocar(64, 64, 0);
           stateHash(sim);
         }
         sim.step();
       }
+      if (mirar) expect(vistos, "la escena muestra a los que pelean").toBeGreaterThan(0);
       return stateHash(sim);
     };
     expect(correr(true)).toBe(correr(false));

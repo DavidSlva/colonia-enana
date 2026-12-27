@@ -62,6 +62,8 @@ export interface Asalto {
   ref: number;
   /** Último tick en que alguno de los nuestros estaba pegado a uno de ellos (trabados también es pelear). */
   tt: number;
+  /** Tick en que cayó lo primero (puerta o muro): el tope de la batalla cuenta desde ahí (romper es parte del asalto). */
+  tr?: number;
 }
 
 /** El mapa del asalto y lo que se necesita de él (no se guarda: sale de `ent` y `rot`). */
@@ -313,6 +315,7 @@ export function pasoAsalto(a: Asalto, ma: MapaAsalto, tick: number, seed: number
       m.mats[q] = Mat.Grava;
       if (q < P) ma.muros[q] = 0;
       a.rot.push(q);
+      a.tr ??= tick;
       out.cayeron.push(q);
       out.dice.push(ASALTO_TX.rompen(ma.cerradas.includes(q) ? ASALTO_TX.puerta : ASALTO_TX.muro));
       const cz = ma.cerradas.includes(q) ? ASALTO_TX.causas.puerta : ASALTO_TX.causas.muro;
@@ -367,7 +370,7 @@ export function pasoAsalto(a: Asalto, ma: MapaAsalto, tick: number, seed: number
     else if (r.cede === 0 || r.cede === 2) out.fin = "perdimos";
     else {
       const ult = Math.max(b.ult, b.rU ?? b.t0, a.tt);
-      if (tick - a.t0 >= ASALTO.topeTicks) out.fin = "parejo";
+      if (tick - (a.tr ?? a.t0) >= ASALTO.topeTicks) out.fin = "parejo";
       else if (b.contacto && tick - ult >= ASALTO.calmaTicks) out.fin = "parejo";
       else if (!b.contacto && tick - ult >= ASALTO.sinContactoTicks) out.fin = "parejo";
     }

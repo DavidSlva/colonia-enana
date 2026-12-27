@@ -17,7 +17,7 @@ export const ASALTO = {
   corazonTicks: 100,
   /** Una escuadra nuestra sin nadie de ellos a esta distancia va a sostener la plaza. [M] */
   buscaDist: 18,
-  /** Tope del asalto desde que llegan (ticks; 18 horas) y calma sin golpes ni muros golpeados. [M] */
+  /** Tope del asalto (ticks; 18 horas) desde que llegan o, con muralla, desde que cae lo primero; y calma sin golpes ni muros golpeados. [M] */
   topeTicks: 900,
   calmaTicks: 200,
   /** Sin contacto todavía (caminando o rompiendo la puerta), lo más que dura antes de volverse. [M] */

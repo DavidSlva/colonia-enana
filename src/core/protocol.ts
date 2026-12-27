@@ -707,6 +707,8 @@ export interface VisitaView {
   puedeQuedar: boolean;
   /** Lo que dice el último toque en la ciudad mirada (una sola foto). */
   toque?: string;
+  /** La guerra, parte 5: un asalto en su ciudad (el cartel y la barra dicen la batalla, no la visita). */
+  guerra?: { titulo: string; barra: string; si: string; no: string };
 }
 
 export interface Snapshot {
