@@ -847,7 +847,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
       sinAutoguardar = true;
       if (sim) {
-        const r = demoCiudad(sim, msg.era, msg.estado, msg.honda);
+        const r = demoCiudad(sim, msg.era, msg.estado, msg.honda, msg.nuestros);
         sim.say(r.texto);
         if (r.clan >= 0) entrarVisita(r.clan, true, msg.honda ? 1 : 0);
       }

@@ -105,6 +105,8 @@ export const RUMOR_CIUDAD = {
 /** Las causas (verdaderas) de esos hechos. */
 export const CAUSA_CIUDAD = {
   eraContacto: "lo que aprendieron de vecinos que sabían más",
+  /** Ciudades vecinas, parte 4: buena parte lo copiaron de nuestros tratos. */
+  eraNosotros: "lo que copiaron de nosotros en cada trato",
   eraSola: "su propio empeño, año tras año",
   quiebra: (golpe: string) => `una tierra cansada de tanta gente y ${golpe}`,
   golpeCosecha: "una mala cosecha",

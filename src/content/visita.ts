@@ -82,3 +82,37 @@ export const MIRAR = {
   noQuedan: "Ya no pueden quedarse más.",
   sinComida: "No hay comida para que se queden otro día.",
 };
+
+/**
+ * Ciudades vecinas, parte 4 ("Aprender mirando, y los tuyos allá"): lo que se ve de un oficio que no sabemos, lo que
+ * cuentan los que vuelven, lo que nos copian y los nuestros que viven allá. Topes: toque ≤ 160, crónica en pasado.
+ */
+export const APRENDER = {
+  /** Al tocar a alguien cuyo oficio no sabemos: "Ama: trabaja en «Cobre que corre», que nosotros no sabemos." */
+  oficio: (nombre: string, saber: string) => `${nombre}: trabaja en «${saber}», que nosotros no sabemos.`,
+  /** Lo que se agrega según lo miremos. */
+  mirando: (quien: string) => ` ${quien} lo mira de cerca.`,
+  visto: " Ya lo miramos una vez: lo demás hay que indagarlo en casa.",
+  /** El taller cuando hacen algo que no sabemos. */
+  taller: (saber: string) => `Un taller con su fuego: aquí hacen «${saber}», que nosotros no sabemos.`,
+  /** Lo que cuentan al volver (va en la carta de la vuelta). */
+  cuentan: (quien: string, clan: string, saber: string) => `${quien} miró cómo los ${clan} hacen «${saber}».`,
+  /** El ¿Por qué? de la línea de indagación que adelantó. */
+  porque: (quien: string, clan: string) => `${quien} lo vio hacer en la ciudad de los ${clan}.`,
+  cronica: (quien: string, clan: string, saber: string) =>
+    `${quien} volvió de la ciudad de los ${clan} habiendo visto cómo hacían «${saber}»: lo empezamos a entender.`,
+  espera: (quien: string, saber: string) => `${quien} vio «${saber}», pero ahora nadie tiene tiempo para indagarlo.`,
+  cronicaCopian: (clan: string, era: string) =>
+    `Los ${clan} llegaron a la ${era}; buena parte lo habían copiado de nuestros tratos.`,
+  // Los nuestros allá.
+  prenda: (nombre: string, desde: number, hasta: number) =>
+    `${nombre}, de los nuestros: vive aquí en prenda de paz desde el año ${desde}; vuelve el año ${hasta}.`,
+  sequia: (nombre: string, anio: number) => `${nombre}, de los nuestros: llegó con la sequía del año ${anio} y espera la lluvia.`,
+  sequiaSeQuedo: (nombre: string, anio: number) => `${nombre}, de los nuestros: llegó con la sequía del año ${anio} y se quedó.`,
+  casado: (con: string) => ` Se casó con ${con}, de aquí.`,
+  /** La casa de los forasteros, donde viven los nuestros. */
+  casaNuestros: (nombres: string) => `La casa de los forasteros. Aquí viven los nuestros: ${nombres}.`,
+  /** Un pariente de alguien de este clan que vive con nosotros. */
+  pariente: (nombre: string, lazo: string, nuestro: string) => `${nombre}: ${lazo} de ${nuestro}, que vive con nosotros.`,
+  lazos: ["la madre", "el hermano", "la hermana", "el tío", "la prima", "el abuelo"] as const,
+};

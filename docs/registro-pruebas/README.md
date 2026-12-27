@@ -21,16 +21,16 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-27 11:33](corridas/2026-12-27_113306_rapidas-parcial.md) | ⚡ rápidas (parcial) | df2d6d9* | 11 / 0 | 7.4 s | — |
+| [12-27 11:25](corridas/2026-12-27_112509_rapidas-parcial.md) | ⚡ rápidas (parcial) | df2d6d9* | 10 / 0 | 8.3 s | — |
+| [12-27 11:24](corridas/2026-12-27_112449_rapidas-parcial.md) | ⚡ rápidas (parcial) | df2d6d9* | 1 / 0 | 5.7 s | — |
+| [12-27 11:24](corridas/2026-12-27_112429_rapidas-parcial.md) | ⚡ rápidas (parcial) | df2d6d9* | 7 / **3** | 9.3 s | 3 fallas nuevas |
+| [12-27 11:23](corridas/2026-12-27_112351_rapidas-parcial.md) | ⚡ rápidas (parcial) | df2d6d9* | 7 / **3** | 6.2 s | 3 fallas nuevas |
 | [12-26 16:36](corridas/2026-12-26_163607_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 6 / 0 | 1.0 s | — |
 | [12-26 16:31](corridas/2026-12-26_163154_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 321 / 0 | 44.6 s | — |
 | [12-26 16:30](corridas/2026-12-26_163037_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 68 / 0 | 48.3 s | — |
 | [12-26 16:29](corridas/2026-12-26_162938_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 5 / 0 | 10.3 s | — |
 | [12-26 16:29](corridas/2026-12-26_162919_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 4 / **1** | 9.7 s | 1 fallas nuevas |
-| [12-26 16:29](corridas/2026-12-26_162900_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 1 / **1** | 8.9 s | 1 fallas nuevas |
-| [12-26 16:28](corridas/2026-12-26_162840_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 4 / **1** | 10.6 s | 1 fallas nuevas |
-| [12-26 16:28](corridas/2026-12-26_162820_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 1 / 0 | 8.0 s | — |
-| [12-26 16:28](corridas/2026-12-26_162800_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 1 / 0 | 7.4 s | — |
-| [12-26 16:27](corridas/2026-12-26_162743_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9a47385* | 0 / **5** | 9.7 s | 5 fallas nuevas |
 | [12-25 00:56](corridas/2026-12-25_005647_rapidas.md) | ⚡ rápidas | 35002ab* | 1549 / **7** | 22 min 8 s | 7 fallas nuevas, +157 % |
 | [12-24 20:58](corridas/2026-12-24_205806_rapidas.md) | ⚡ rápidas | a0d92f9 | 1552 / 0 | 8 min 37 s | −14 % |
 | [12-24 20:25](corridas/2026-12-24_202531_rapidas.md) | ⚡ rápidas | 01d76ed | 1550 / 0 | 10 min 2 s | 1 arregladas, +11 % |
