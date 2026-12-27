@@ -6730,6 +6730,8 @@ Organizar ayuda, sobre todo al salir al campo en Clásico, pero no es obligatori
 
 En `src/client/batalla-demo.test.ts`, la demo `paz`.
 
+**Corrida completa** (`REGISTRO=0 nice npm test`, tras el merge de main con ciudades-3, en dos mitades `--shard`): todo pasa, 2255 pruebas en 231 archivos. Bundle principal 237,3 KB, sin nada de esta rama.
+
 **Demo** (sin consola, no se autoguarda): `?demo=batalla&caso=paz`. Tres escuadras organizadas (escudos en fila cerrada que practicaron, golpe que se releva y persigue, cuidadores) con los niños al fondo salen al campo. El panel 🛡 muestra lo que les pusiste.
 
 **Pendiente.**
