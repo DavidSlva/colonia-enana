@@ -12,7 +12,9 @@
  * se ven cuando los nuestros los ven). La guerra, parte 4: `muro` tapia la boca con cuatro muros de piedra (en Calmo la
  * demo pasa a Clásico: en Calmo no rompen nada tuyo) y la cierra: golpean el muro que más los acerca hasta que cae, y
  * la barra dice cuál y por qué; `tunel` (en Desquiciado) cierra la boca y su jefe manda cavar al lado: se oye el pico y a
- * las seis horas sale la escalera nueva por donde bajan. La guerra, parte 7 (jefes con carácter): `jefe` (en Desquiciado)
+ * las seis horas sale la escalera nueva por donde bajan (parte 6: cavaban desde hacía horas y se oyó tarde: la contramina
+ * no llega). La guerra, parte 6 (bajo tierra): `mina` (en Desquiciado) es el mismo túnel oído a tiempo: se oye el pico
+ * abajo, los nuestros salen a cavar la contramina y le hunden el techo antes de que abran. La guerra, parte 7 (jefes con carácter): `jefe` (en Desquiciado)
  * trae a un jefe astuto con nombre que ya vino una vez y perdió, y que sabe que salimos: en el campo finge que huye
  * («¡Atrás, atrás!»), y si los nuestros salen tras ellos se da vuelta con la escuadra escondida; al irse, la barra dice
  * por qué lo hizo y en qué se equivocó. `jefe-arrojado` y `jefe-paciente` traen a los otros dos caracteres (sin fingir).
@@ -77,9 +79,9 @@ export function demoBatalla(sim: Sim, caso0: string): string {
     }
   }
   let boca = -1;
-  if ((caso === "muro" || caso === "tunel") && m.d > 1) {
+  if ((caso === "muro" || caso === "tunel" || caso === "mina") && m.d > 1) {
     boca = m.idx(Math.min(m.w - 6, x + 5), y, 0);
-    d.dif = caso === "tunel" ? "caotico" : d.dif === "calmo" ? "clasico" : d.dif;
+    d.dif = caso === "tunel" || caso === "mina" ? "caotico" : d.dif === "calmo" ? "clasico" : d.dif;
   }
   if (caso === "muro" && boca >= 0) {
     const co = construirOf(sim);
@@ -121,7 +123,11 @@ export function demoBatalla(sim: Sim, caso0: string): string {
     }
     h.pl = { plan: PlanE.Cavar, obj: boca, t: sim.tick, g: 0 };
     priv.cavar(h, h.pl);
-    return h.cv ? "Demo: la puerta no cede; su jefe mandó cavar al lado." : "Demo: no hay dónde cavar junto a la boca (agua, roca labrada o niños abajo).";
+    if (!h.cv) return "Demo: no hay dónde cavar junto a la boca (agua, roca labrada o niños abajo).";
+    if (caso === "mina") return "Demo: se oye el pico abajo, junto a la boca; los nuestros salen a cortarles el túnel antes de que abran.";
+    // Parte 4 tal cual: cavaban desde hacía horas cuando se oyó (la contramina llega tarde).
+    h.cv.h = 1;
+    return "Demo: la puerta no cede; su jefe mandó cavar al lado hace horas y se oyó tarde.";
   }
   if (caso === "piensa" && d.bocas().length) {
     // Acampados frente a la boca que buscaban; cerramos todo y que miren.

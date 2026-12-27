@@ -149,6 +149,22 @@ describe("la guerra en el mundo y los que marchan (9d)", () => {
           enGuerraCon(sim, c);
           const ca = campanaOf(sim)!;
           if (gancho === "mata") ca.st.enfermeria = mata;
+          // Los que la enfermería mata en el mismo golpe (solo Desquiciado, por diseño: no hay carta antes).
+          const enActo = new Set<number>();
+          if (gancho === "nulo") {
+            const real = ca.st.enfermeria;
+            const des = real.desenlace.bind(real);
+            ca.st.enfermeria = new Proxy(real, {
+              get: (t, k) =>
+                k === "desenlace"
+                  ? (...a: Parameters<typeof des>) => {
+                      const d = des(...a);
+                      if (a[5] && d.muere) enActo.add(a[0]);
+                      return d;
+                    }
+                  : (Reflect.get(t, k, t) as unknown),
+            });
+          }
           // Contra muchos y con hierro (era 2), y los nuestros armados (un ArmasHook de prueba): golpes de muerte.
           const w = worldOf(sim)!;
           w.pop[c * 3 + 1] = 400;
@@ -177,6 +193,12 @@ describe("la guerra en el mundo y los que marchan (9d)", () => {
           if (gancho === "nulo") {
             // La enfermería de verdad (E3): solo mueren con la carta antes (6 horas como mínimo) y con su causa.
             for (const q of muertos) {
+              // La guerra, parte 8 (2026-12-27): morir en el acto es de Desquiciado (regla de David) y no lleva carta;
+              // en Clásico sigue sin pasar nunca. Con las eras el choque de la semilla 12 en Desquiciado tiene uno.
+              if (enActo.has(q)) {
+                expect(dificultad, `${seed}`).toBe("caotico");
+                continue;
+              }
               const aviso = enCasa.get(q) ?? cartaMuerte;
               const muere = pe.deathTick[q] - 1;
               expect(aviso, `${dificultad} ${seed}`).toBeGreaterThanOrEqual(0);

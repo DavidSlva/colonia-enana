@@ -23,6 +23,8 @@ type O = Record<string, unknown>;
 export const SIN_CASILLAS: readonly string[] = [
   "cronica", "eventos", "idioma", "saber", "sitio", "tradicion", "personas", "sistemas", "ciudades",
   // El mundo y lo de fuera: celdas del mundo, clanes y años, nunca casillas del mapa local.
+  // La guerra, parte 5: el asalto de "campana" (`MarchaP.as`: posiciones, lo roto) va en casillas del mapa de 128 × 128
+  // de la ciudad del vecino (`levantarCiudad`), nunca del mapa local: tomar tierra no las mueve.
   "mundo", "historia", "historia-sabe", "exterior", "guerra", "campana", "comercio-rutas",
   // Las eras: entre ciudades, clanes, personas, saberes y años (leídos en su serialize: ninguno guarda casillas).
   "mercado", "liga", "tren", "escrito", "conquista", "independencia", "caidas", "maldiciones", "criaturas-oficios",
@@ -49,7 +51,7 @@ function rarezasEras(r: R, o: O): void {
 }
 
 /** La guerra, parte 3 (batalla/pensar.ts): las bocas que vio una hueste. */
-const ENTRADA_VISTA = ["p", "t", "cer", "hp", "max", "def", "caen", "trampa", "tap"];
+const ENTRADA_VISTA = ["p", "t", "cer", "hp", "max", "def", "caen", "trampa", "tap", "pd"];
 function creenciaCasillas(r: R, cr: unknown, donde: string): void {
   // Parte 4: `q`, los huertos que vieron (casillas).
   r.obj(cr, ["c"], ["q"], ["c", "ent", "mir", "nos", "nosT", "hab", "hue", "q"], donde);
@@ -480,6 +482,7 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
         "id", "bando", "guerra", "nombre", "razon", "piedra", "mineral", "grupo", "comida", "fase", "t0", "tCamp", "tFase", "borde", "boca", "camp", "frente",
         "card", "postura", "diaChoque", "choques", "dias", "bajas", "llevan", "bestia", "cr", "pl", "dec", "tx", "gr", "n0", "ts", "cv", "nc", "qd",
         "jf", // la guerra, parte 7: el jefe con nombre (sin casillas)
+        "fu", "cm", // la guerra, parte 6: la puerta que arde (casilla) y el túnel que les hundimos
       ], "hostiles.");
       // La guerra, parte 3: lo que cada hueste sabe (la boca que buscaba, las bocas vistas, su plan y sus decisiones).
       for (const h of (o.hostiles as O[]) ?? []) {
@@ -487,11 +490,13 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
         r.obj(h.pl, ["obj"], [], ["plan", "obj", "t", "g"], "hostiles.pl.");
         decisionesCasillas(r, h.dec);
         // La guerra, parte 4: el túnel que cavan (casilla de arriba y la boca) y las bocas donde no se pudo.
-        r.obj(h.cv, ["s", "b"], [], ["s", "b", "h"], "hostiles.cv.");
+        r.obj(h.cv, ["s", "b"], [], ["s", "b", "h", "c", "o"], "hostiles.cv.");
+        // La guerra, parte 6: la puerta de madera que arde (la casilla de la boca).
+        r.obj(h.fu, ["b"], [], ["b", "h"], "hostiles.fu.");
         r.lista(h.nc);
       }
       r.obj(o.choque, ["boca"], [], ["h", "lance", "max", "donde", "ag", "nos", "caidos", "golpes", "causas", "boca", "mods", "saltaron"], "choque.");
-      r.objs(o.cerradas, ["pos"], [], ["pos", "hp", "max", "tile"], "cerradas.");
+      r.objs(o.cerradas, ["pos"], [], ["pos", "hp", "max", "tile", "pd"], "cerradas.");
       r.filas(o.uso, [0]);
       // La guerra, parte 4: los muros golpeados [casilla, aguante] y los rotos que se levantan de nuevo.
       r.pasos(o.mh, 0, 2);

@@ -53,14 +53,15 @@ export const GUERRA_ERAS: readonly GuerraEra[] = [
   { arma: 6, armadura: 6, tiro: { alcance: 6, pct: 60, cada: 2 }, perfora: false, fila: 3, lanza: 80, piso: 70, asedio: 200, muroContra: 100, trinchera: 100, contagio: 100, ayuda: 12, orden: 5, tiradores: 0 },
   // 4 Gremios: picas largas, ballesta, armadura de placas y zapadores de oficio.
   { arma: 8, armadura: 9, tiro: { alcance: 8, pct: 80, cada: 2 }, perfora: false, fila: 3, lanza: 100, piso: 70, asedio: 250, muroContra: 100, trinchera: 100, contagio: 100, ayuda: 12, orden: 5, tiradores: 25 },
-  // 5 Pólvora: arcabuz (lejos, lento, atraviesa el escudo), la mina y el petardo rompen muros, el muro vale la mitad.
-  { arma: 11, armadura: 8, tiro: { alcance: 10, pct: 110, cada: 3 }, perfora: true, fila: 3, lanza: 100, piso: 70, asedio: 400, muroContra: 50, trinchera: 100, contagio: 100, ayuda: 12, orden: 5, tiradores: 33 },
+  // 5 Pólvora: arcabuz en filas que se turnan (lejos, atraviesa el escudo), la mina y el petardo rompen muros, el muro
+  // vale la mitad. La media armadura sigue (la placa no se dejó hasta el fusil): ninguna era se defiende peor que la anterior.
+  { arma: 11, armadura: 10, tiro: { alcance: 10, pct: 100, cada: 2 }, perfora: true, fila: 3, lanza: 100, piso: 70, asedio: 400, muroContra: 50, trinchera: 100, contagio: 100, ayuda: 12, orden: 5, tiradores: 33 },
   // 6 Vapor: fusil, trinchera en zigzag y defensa en profundidad; la corneta y el tren de tropas juntan más.
-  { arma: 13, armadura: 8, tiro: { alcance: 12, pct: 130, cada: 2 }, perfora: true, fila: 2, lanza: 100, piso: 70, asedio: 500, muroContra: 50, trinchera: 50, contagio: 50, ayuda: 16, orden: 5, tiradores: 50 },
+  { arma: 13, armadura: 10, tiro: { alcance: 12, pct: 130, cada: 2 }, perfora: true, fila: 2, lanza: 100, piso: 70, asedio: 500, muroContra: 50, trinchera: 50, contagio: 50, ayuda: 16, orden: 5, tiradores: 50 },
   // 7 Rayo: la radio: la orden llega al instante y todos los cabos ven lo que ve cada uno.
-  { arma: 15, armadura: 9, tiro: { alcance: 12, pct: 150, cada: 2 }, perfora: true, fila: 2, lanza: 100, piso: 70, asedio: 500, muroContra: 50, trinchera: 50, contagio: 50, ayuda: 99, orden: 0, tiradores: 50 },
+  { arma: 15, armadura: 11, tiro: { alcance: 12, pct: 150, cada: 2 }, perfora: true, fila: 2, lanza: 100, piso: 70, asedio: 500, muroContra: 50, trinchera: 50, contagio: 50, ayuda: 99, orden: 0, tiradores: 50 },
   // 8 Estrellas Profundas: lo del Rayo con armadura cerrada y aire propio.
-  { arma: 16, armadura: 11, tiro: { alcance: 12, pct: 150, cada: 2 }, perfora: true, fila: 2, lanza: 100, piso: 70, asedio: 500, muroContra: 50, trinchera: 50, contagio: 50, ayuda: 99, orden: 0, tiradores: 50 },
+  { arma: 16, armadura: 12, tiro: { alcance: 12, pct: 150, cada: 2 }, perfora: true, fila: 2, lanza: 100, piso: 70, asedio: 500, muroContra: 50, trinchera: 50, contagio: 50, ayuda: 99, orden: 0, tiradores: 50 },
 ];
 
 /** La era de la tabla para un lado (−1 o fuera de rango: la de antes, era 0; más alta: la última). */

@@ -52,6 +52,7 @@ import { caravanasOf, crecerClanesCaravanas } from "../comercio/caravana";
 import { peligroExtra } from "../ciudades/caravanas";
 import { BLOQUES_DEL_PUEBLO } from "../ciudades";
 import { VISITA } from "../../content/visita";
+import { tomadaVisitable } from "./tomada";
 import { gentePorCasa, semillaCiudad, h as hashCiudad, CASAS_TOPE } from "./levantar";
 import { Roto, sumarRoto, repararRoto, cuentaRoto, type EntradaRota } from "./roto";
 import { DESCUBRIMIENTOS } from "../../content/saber";
@@ -917,7 +918,7 @@ export class Vecinos {
       linea,
       // Parte 2: desde que una caravana llegó, lo que vimos (gente y casas de ese día) en vez de "según cuentan".
       segun: f.v ? VISITA.vista(anioDe(f.v[0]), f.v[1], f.v[2]) + VISITA.vistaRoto(cuentaRoto(f.vr)) : VECINOS_TXT.segun,
-      ...(caravanasOf(this.sim)?.enCiudad(c) ? { mirar: true } : {}),
+      ...(caravanasOf(this.sim)?.enCiudad(c) || tomadaVisitable(this.sim, c) ? { mirar: true } : {}),
       adelante: w.gone[c] ? 0 : Math.max(0, f.e - col),
       hitos: lineas.reverse(),
       muralla: !!f.m,

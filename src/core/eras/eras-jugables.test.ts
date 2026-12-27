@@ -346,10 +346,15 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // semillas 7 y 31 tienen una guerra de fuera en su primera estación y su ficha cambia a propósito (con FORMAT 1:
     // 2220899269 y 1816989650). Sin vecinos, igual. Con vecinos: 748974792 → 4172634347, 3478264163 → 2914828710,
     // 1391828348 → 1008519857.
+    // La guerra, parte 6 (2026-12-27, rama guerra-6, "Guerra bajo tierra"): en Clásico, cuando golpean la puerta de
+    // madera, la colonia propone la puerta de piedra; la semilla 2026 tiene ese asedio antes del día 30 y la respuesta de
+    // la partida la acepta y la levanta (obra "rueda", bloque "defensa" FORMAT 4), así que cambia a propósito (sin vecinos
+    // 1995654351 → 4261905157; con vecinos 4172634347 → 576034153). Con `RUEDA_DIF.clasico` = 0 da otra vez 1995654351:
+    // el humo en la batalla y el relevo no cambian nada aquí. Las semillas 7 y 31, sin choque, igual.
     expect([2026, 7, 31].map((s) => hash(s, { vecinos: false }))).toEqual(HASHES_SIN_VECINOS);
     expect([2026, 7, 31].map((s) => hash(s))).toEqual(HASHES_DE_HOY);
   }, 600_000);
 });
 
-const HASHES_SIN_VECINOS = [1995654351, 2692421729, 596112395];
-const HASHES_DE_HOY = [4172634347, 2914828710, 1008519857];
+const HASHES_SIN_VECINOS = [4261905157, 2692421729, 596112395];
+const HASHES_DE_HOY = [576034153, 2914828710, 1008519857];

@@ -19,6 +19,7 @@ import type { DificultadId } from "../../content/dificultad";
 import { BATALLA, Modo, Papel, Tiro } from "../../content/batalla";
 import { MILICIA } from "../../content/milicia";
 import { guerraEra, type GuerraEra } from "../../content/guerra-eras";
+import { BAJO } from "../../content/bajo-tierra";
 
 /** Estado de una unidad. */
 export const enum Est {
@@ -146,6 +147,11 @@ export interface Batalla {
   /** Parte 7: la unidad del jefe de ellos (para saber si cae). */
   jU?: number;
   /**
+   * Parte 5 (batalla en su tierra): qué lado rompe los muros de `rom` (sin esto, ellos, como en la parte 4). Con 0 rompen
+   * los nuestros que empujan sin ruta y sin camino, por el muro que más los acerca a ellos (o a `meta`).
+   */
+  romL?: 0 | 1;
+  /**
    * "Organizar en paz" (solo si la batalla se armó con la milicia organizada; sin esto, nada cambia): el grado de lo
    * que practicó cada escuadra (de a cuatro: cerrar la fila, tirar juntos, relevarse, andar callados; 0..3), si
    * persigue al que huye, y los lazos entre unidades de la misma escuadra (de a dos: u, v) que duelen cuando cae uno.
@@ -153,6 +159,11 @@ export interface Batalla {
   eGr?: number[];
   ePe?: number[];
   lzP?: number[];
+  /**
+   * La guerra, parte 6 (bajo tierra): cuántos relevos hizo cada escuadra en el pasillo angosto (solo si alguno hubo; la
+   * defensa lo dice la primera vez). Sin esto, nadie se relevó.
+   */
+  rlv?: number[];
   /**
    * Parte 8 (la guerra de cada era): la era de cada lado [nuestra, de ellos] (−1: sin era, como antes). Sin esto (una
    * batalla guardada antes, sin el módulo de las eras) todo es lo de antes. `oq`: las órdenes nuestras que todavía van
@@ -506,6 +517,8 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
     }
     (b.lado[u] === 0 ? f0 : f1).push(l);
   }
+  // Parte 6: el relevo en el pasillo angosto (solo las escuadras nuestras que practicaron relevarse).
+  const relevados = b.eGr ? relevos(b, m) : null;
   // d0: distancia a los nuestros (la siguen los de ellos); d1: a los de ellos (la siguen los nuestros).
   const conPuerta = b.plan === Plan.Puerta;
   const metaL = local(b, m, b.meta);
@@ -572,7 +585,8 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
       if (l >= 0) romDe[l] = k + 1;
     }
     const pl = local(b, m, b.puerta);
-    campoMuros(b, conPuerta ? (pl >= 0 ? [pl] : []) : f0.length ? f0 : metaL >= 0 ? [metaL] : [], dMuro);
+    const fu = b.romL === 0 ? f1 : f0;
+    campoMuros(b, conPuerta ? (pl >= 0 ? [pl] : []) : fu.length ? fu : metaL >= 0 ? [metaL] : [], dMuro);
     return (dW = dMuro);
   };
   const romper = (u: number, l: number): boolean => {
@@ -685,6 +699,10 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
       continue;
     }
     if (occ[l] !== u + 1) continue; // apilado (ya se apartó o no pudo)
+    if (relevados && relevados.has(u)) {
+      movio = true; // se cambiaron de casilla en este paso: no dan otro
+      continue;
+    }
     let d: Int16Array;
     let aPunto = false;
     if (s === Est.Huye) {
@@ -719,7 +737,9 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
         d = dv;
         aPunto = true;
       } else {
-        if (b.lado[u] === 1 && dl === LEJOS && conMuros && !b.eEsp[e]) {
+        // Parte 5: en su tierra rompen los nuestros (los que empujan, sin ruta pendiente).
+        const rompe = b.romL === 0 ? b.lado[u] === 0 && md === Modo.Empujar && b.eRi[e] >= b.eRuta[e].length : b.lado[u] === 1;
+        if (rompe && dl === LEJOS && conMuros && !b.eEsp[e]) {
           if (romper(u, l)) movio = true;
           continue;
         }
@@ -795,6 +815,47 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
 }
 
 /**
+ * Parte 6 (bajo tierra): el relevo. En un pasillo angosto (la casilla del que pelea tiene dos salidas o menos en su
+ * nivel, o es una escalera) el cansado del frente (aliento bajo `BAJO.relevoBaja`) cambia de casilla con un compañero
+ * de su escuadra que está detrás, fresco (más de `BAJO.relevoSube`) y sin nadie de ellos al lado. Solo los nuestros y
+ * solo las escuadras que practicaron relevarse (grado 1 o más): es lo que se practica en paz. Usa `occ` de este paso.
+ * Devuelve las unidades que se cambiaron (no dan otro paso en este).
+ */
+function relevos(b: BatallaP2, m: GameMap): Set<number> | null {
+  let out: Set<number> | null = null;
+  const vs = [0, 0, 0, 0, 0, 0];
+  const cand: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const N = b.lado.length;
+  for (let u = 0; u < N; u++) {
+    if (b.lado[u] !== 0 || b.st[u] !== Est.Pelea || b.ali[u] >= BAJO.relevoBaja || b.hel[u] || (out && out.has(u))) continue;
+    if (gradoDe4(b, b.es[u], 2) < 1) continue;
+    const l = local(b, m, b.pos[u]);
+    if (l < 0 || occ[l] !== u + 1 || alLado(b, m, u, cand) === 0) continue;
+    const k = vecinos(b, m, l, vs);
+    let salidas = 0;
+    for (let j = 0; j < k; j++) if (mkHoy[vs[j]] & 1) salidas++;
+    if (salidas > 2 && m.tiles[deCaja(b, m, l)] !== Tile.Stair) continue;
+    for (let j = 0; j < k; j++) {
+      const o = occ[vs[j]];
+      if (!o) continue;
+      const v = o - 1;
+      if (b.es[v] !== b.es[u] || b.st[v] !== Est.Pelea || b.ali[v] <= BAJO.relevoSube || b.hel[v] || (out && out.has(v)) || alLado(b, m, v, cand) > 0) continue;
+      const pu = b.pos[u];
+      b.pos[u] = b.pos[v];
+      b.pos[v] = pu;
+      occ[l] = v + 1;
+      occ[vs[j]] = u + 1;
+      (out ??= new Set()).add(u).add(v);
+      const r = (b.rlv ??= new Array<number>(b.eLado.length).fill(0));
+      while (r.length < b.eLado.length) r.push(0);
+      r[b.es[u]]++;
+      break;
+    }
+  }
+  return out;
+}
+
+/**
  * Parte 2: los puestos de la fila de la escuadra `e` en su destino (índices de la caja): una fila de frente al rumbo
  * guardado (cerrada: hasta 6 de ancho y en dos filas; suelta: hasta 4, separados). Solo casillas caminables.
  */
@@ -857,15 +918,17 @@ function aTiro(b: Batalla, m: GameMap, u: number, r: number): number {
 }
 
 /** Los blancos de la honda de `u`: los vivos del otro lado más cercanos a tiro (todos a la misma distancia). */
-function blancosHonda(b: Batalla, m: GameMap, u: number, out: number[]): number {
+function blancosHonda(b: Batalla, m: GameMap, u: number, out: number[], humo?: (p: number) => boolean): number {
   const p = b.pos[u], x = m.xOf(p), y = m.yOf(p), z = m.zOf(p);
-  let best = eraDe(b, b.lado[u]).tiro.alcance + 1, k = 0;
+  // Parte 6: en el humo no se ve a tiro (ni desde él ni hacia él): solo de cerca. Parte 8: el alcance, el de su era.
+  const enHumo = !!humo && humo(p);
+  let best = (enHumo ? BAJO.humoVista : eraDe(b, b.lado[u]).tiro.alcance) + 1, k = 0;
   for (let v = 0; v < b.lado.length; v++) {
     if (b.lado[v] === b.lado[u] || !vivo(b.st[v])) continue;
     const q = b.pos[v];
     if (m.zOf(q) !== z) continue;
     const dd = Math.max(Math.abs(m.xOf(q) - x), Math.abs(m.yOf(q) - y));
-    if (dd < 2 || dd > best || !vistaLibre(b, m, p, q)) continue;
+    if (dd < 2 || dd > best || (humo && dd > BAJO.humoVista && humo(q)) || !vistaLibre(b, m, p, q)) continue;
     if (dd < best) {
       best = dd;
       k = 0;
@@ -971,7 +1034,7 @@ export const esPulso = (b: Batalla, tick: number): boolean => tick > b.t0 && (ti
  * El pulso: todos los que estaban vivos al empezar pegan a la vez (el que cae en este pulso todavía pega), el ánimo de
  * cada escuadra baja por sus heridas y sube si respira, y las escuadras rotas huyen.
  */
-export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: DificultadId): PulsoRes {
+export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: DificultadId, humo?: (p: number) => boolean): PulsoRes {
   const b = asegurar(b0);
   const res: PulsoRes = { golpes: [], rotas: [], puerta: 0, cede: -1, repliegan: [], sorpresas: [] };
   const n = b.bw * b.bh * b.bd;
@@ -1107,7 +1170,9 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
   // Aliento y caídos.
   for (let u = 0; u < N; u++) {
     if (!vivo(b.st[u])) continue;
-    b.ali[u] = trabado[u] ? Math.max(0, b.ali[u] - R.alientoBaja) : Math.min(100, b.ali[u] + R.alientoSube);
+    // Parte 6: en un cuarto con humo se cansan más y no toman aire.
+    if (humo && humo(b.pos[u])) b.ali[u] = Math.max(0, b.ali[u] - (trabado[u] ? R.alientoBaja : 0) - BAJO.humoAli);
+    else b.ali[u] = trabado[u] ? Math.max(0, b.ali[u] - R.alientoBaja) : Math.min(100, b.ali[u] + R.alientoSube);
   }
   if (res.golpes.length || res.puerta) {
     b.contacto = 1;

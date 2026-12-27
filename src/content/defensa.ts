@@ -57,7 +57,7 @@ export const DEFENSA_DIF: Readonly<Record<DificultadId, DefensaDif>> = {
 };
 
 /** Obras de defensa (regla 7). "solo": la colonia las hace sola; "carta": las propone; "jugador": las decide él. */
-export type DefensaObraTipo = "muro" | "tranca" | "vigia" | "patio" | "estandarte" | "piedra" | "puerta" | "zanja" | "humo" | "techo";
+export type DefensaObraTipo = "muro" | "tranca" | "vigia" | "patio" | "estandarte" | "piedra" | "puerta" | "zanja" | "humo" | "techo" | "rueda" | "oido" | "contra";
 export const OBRA_DEF: Readonly<Record<DefensaObraTipo, { nombre: string; icono: string; quien: "solo" | "carta" | "jugador"; trabajo: number; piedra: number }>> = {
   muro: { nombre: "Muro en la boca", icono: "🧱", quien: "solo", trabajo: 0, piedra: 0 },
   tranca: { nombre: "Tranca de la puerta", icono: "🪵", quien: "solo", trabajo: 0, piedra: 0 },
@@ -69,6 +69,10 @@ export const OBRA_DEF: Readonly<Record<DefensaObraTipo, { nombre: string; icono:
   zanja: { nombre: "Zanja de puntas", icono: "🪤", quien: "carta", trabajo: 360, piedra: 0 },
   humo: { nombre: "Humo en la boca", icono: "💨", quien: "carta", trabajo: 250, piedra: 0 },
   techo: { nombre: "Techo suelto", icono: "🪨", quien: "jugador", trabajo: 300, piedra: 0 },
+  // La guerra, parte 6 (bajo tierra): números y textos en `src/content/bajo-tierra.ts`.
+  rueda: { nombre: "Puerta de piedra", icono: "🪨", quien: "carta", trabajo: 600, piedra: 20 },
+  oido: { nombre: "Oído en la roca", icono: "👂", quien: "solo", trabajo: 120, piedra: 0 },
+  contra: { nombre: "Contramina", icono: "⛏", quien: "solo", trabajo: 150, piedra: 0 },
 };
 
 /** Secuelas (regla 10: una de cada tres graves). */
