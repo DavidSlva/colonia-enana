@@ -6607,4 +6607,6 @@ La caída de la colonia no cambia de forma sistemática: los mismos días ± 3 (
 
 **Demos (sin consola, no se autoguardan).** `?demo=batalla&caso=muro` (la boca tapiada con cuatro muros; en Calmo la demo pasa a Clásico) y `?demo=batalla&caso=tunel` (en Desquiciado, el jefe manda cavar y a las 6 horas bajan por la escalera nueva). Sin botones nuevos; la cámara no se mueve sola.
 
+**Corrida completa** (`REGISTRO=0 nice npm test`, tras el merge de main con bundle-1, en dos mitades `--shard`): todo pasa, 2228 pruebas en 229 archivos. Ninguna huella cambió (eras-jugables y miedo pasan sin tocarlas). Bundle principal 237,3 KB: nada de esta rama en él (la demo va en el worker).
+
 **Pendiente.** "Organizar en paz" (la parte 4 del diseño); la colonia encerrada del todo por una muralla sin puerta (el campamento puede caer adentro: `marchaDe` no lo mira); quemar la leña o las puertas de madera (hoy solo huertos); que los nuestros salgan a cortar el túnel mientras se oye el pico.
