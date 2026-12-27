@@ -135,6 +135,16 @@ export interface Batalla {
   romCae?: number[];
   rU?: number;
   /**
+   * Parte 7 (jefes con carácter, Desquiciado): fingir que huyen. `p`: la casilla adonde retroceden (y donde esperan);
+   * `t`: desde cuándo; `h`: −1 avanzan hasta el primer contacto, 0 retroceden, 1 dieron la vuelta, 2 se volvió huida de
+   * verdad; `s`: cuántos de los nuestros salieron tras ellos al dar la vuelta; `e`: la escuadra que espera escondida al
+   * costado (−1 ninguna); `c`: dónde estaban los nuestros al empezar a retroceder; `v`: tick de la vuelta. Sin esto
+   * (casi siempre) el motor anda como en la parte 4.
+   */
+  fg?: { p: number; t: number; h: number; s: number; e: number; c: number; v: number };
+  /** Parte 7: la unidad del jefe de ellos (para saber si cae). */
+  jU?: number;
+  /**
    * "Organizar en paz" (solo si la batalla se armó con la milicia organizada; sin esto, nada cambia): el grado de lo
    * que practicó cada escuadra (de a cuatro: cerrar la fila, tirar juntos, relevarse, andar callados; 0..3), si
    * persigue al que huye, y los lazos entre unidades de la misma escuadra (de a dos: u, v) que duelen cuando cae uno.
@@ -632,6 +642,10 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
       hacia[e] = l >= 0 ? campoA([l]) : null;
     } else if (b.eDest[e] >= 0) hacia[e] = campoA(puestosDe(b, m, e, sn[e])); // el destino: los puestos de su fila
   }
+  // Parte 7: mientras fingen huir, los de ellos que vuelven van al punto de la vuelta (y allí esperan), no a sus tiendas.
+  const fingeE = !!b.fg && b.fg.h === 0 && !b.eVuelveE;
+  const fpL = fingeE ? local(b, m, b.fg!.p) : -1;
+  const dF = fpL >= 0 ? campoA([fpL]) : null;
   const quieto = R.alcanceQuieta;
   let movio = false;
   for (const u of apilados) {
@@ -673,15 +687,18 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
       const md = b.eModo[e];
       const vuelve = (b.lado[u] === 0 || !!b.p3) && md === Modo.Volver;
       // Al lado de uno de los otros: pega, no camina (el que se repliega da la cara: se aparta un paso de cada dos).
-      if (alLado(b, m, u, cand) > 0 && !(vuelve && par)) continue;
+      // Parte 7: los que fingen huir se despegan a cada paso (para eso fingen: que los sigan, no quedarse a pelear).
+      if (alLado(b, m, u, cand) > 0 && !(vuelve && (par || (fingeE && b.lado[u] === 1)))) continue;
       const dE = b.lado[u] === 1 ? d0 : b.ePe && b.ePe[e] === 1 ? d1h : d1;
       const dl = dDe(dE, l);
       if (vuelve) {
         // Vuelven adentro: sin casa en la caja (o al llegar), salen y los lleva el camino de siempre. Parte 3: los de
         // ellos vuelven a su campamento (`d2`).
-        const dv = b.lado[u] === 1 ? (campL >= 0 && vuelve1 ? d2 : null) : casaD;
+        const dv = b.lado[u] === 1 ? (fingeE ? dF : campL >= 0 && vuelve1 ? d2 : null) : casaD;
         const dc = dv ? propia(dv, l) : LEJOS;
-        if (!dv || dc <= 1 || dc === LEJOS) {
+        if (b.lado[u] === 1 && fingeE) {
+          if (!dv || dc <= 1 || dc === LEJOS) continue; // llegaron (o no hay por dónde): esperan dando la cara
+        } else if (!dv || dc <= 1 || dc === LEJOS) {
           b.st[u] = Est.Fuera;
           occ[l] = 0;
           continue;

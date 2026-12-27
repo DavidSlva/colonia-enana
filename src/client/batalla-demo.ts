@@ -12,7 +12,11 @@
  * se ven cuando los nuestros los ven). La guerra, parte 4: `muro` tapia la boca con cuatro muros de piedra (en Calmo la
  * demo pasa a Clásico: en Calmo no rompen nada tuyo) y la cierra: golpean el muro que más los acerca hasta que cae, y
  * la barra dice cuál y por qué; `tunel` (en Desquiciado) cierra la boca y su jefe manda cavar al lado: se oye el pico y a
- * las seis horas sale la escalera nueva por donde bajan. "Organizar en paz": `paz` organiza la milicia antes de que
+ * las seis horas sale la escalera nueva por donde bajan. La guerra, parte 7 (jefes con carácter): `jefe` (en Desquiciado)
+ * trae a un jefe astuto con nombre que ya vino una vez y perdió, y que sabe que salimos: en el campo finge que huye
+ * («¡Atrás, atrás!»), y si los nuestros salen tras ellos se da vuelta con la escuadra escondida; al irse, la barra dice
+ * por qué lo hizo y en qué se equivocó. `jefe-arrojado` y `jefe-paciente` traen a los otros dos caracteres (sin fingir).
+ * "Organizar en paz": `paz` organiza la milicia antes de que
  * lleguen (todos armados en tres escuadras: escudos en fila cerrada que practicaron cerrarla, una de golpe que se releva
  * y persigue, y cuidadores atrás; los niños al fondo; la práctica dada para la demo) y salen al campo: el panel 🛡 muestra
  * las escuadras con lo que les pusiste.
@@ -20,7 +24,9 @@
 import type { Sim } from "../core/sim";
 import { Tile } from "../core/map";
 import { construirOf } from "../core/systems/construir";
-import { PlanE } from "../content/batalla";
+import { Caracter, PlanE } from "../content/batalla";
+import { claveBando } from "../core/defensa";
+import { nombreRespaldo, semillaNombre } from "../core/batalla/jefes";
 import { Activity, Tier } from "../core/agents";
 import { defensaOf, FaseHostil } from "../core/defensa";
 import { TICKS_POR_HORA } from "../core/guerra/api";
@@ -39,7 +45,7 @@ export function demoBatalla(sim: Sim, caso: string): string {
   for (let a = 0; a < ag.count && a0 < 0; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && ag.pos[a] < m.w * m.h) a0 = a;
   if (a0 < 0) return "No hay nadie arriba para la demo.";
   const x = m.xOf(ag.pos[a0]), y = m.yOf(ag.pos[a0]);
-  if (caso !== "campo" && caso !== "rodean" && m.d > 1) {
+  if (caso !== "campo" && caso !== "rodean" && !caso.startsWith("jefe") && m.d > 1) {
     // Una boca con su sala al pie (la de una colonia que ya bajó).
     const bx = Math.min(m.w - 6, x + 5);
     for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = bx - 4; xx <= bx + 4; xx++) if (m.inBounds(xx, yy, 1)) m.setTile(m.idx(xx, yy, 1), Tile.Open);
@@ -70,6 +76,16 @@ export function demoBatalla(sim: Sim, caso: string): string {
   sim.apply({ type: "defensa", act: "armar", on: true });
   if (caso === "escuadras") darHondas(sim, 4);
   if (caso === "paz") organizar(sim);
+  // Parte 7: el jefe de la demo, como si su pueblo ya lo recordara (vino una vez y perdió).
+  const jefeCaso = caso === "jefe" ? Caracter.Astuto : caso === "jefe-arrojado" ? Caracter.Arrojado : caso === "jefe-paciente" ? Caracter.Paciente : -1;
+  if (jefeCaso >= 0) {
+    d.dif = "caotico";
+    const clave = claveBando({ k: "clan", clan: 1 });
+    const n = sim.lengua ? sim.lengua.name(2, "persona", semillaNombre(sim.seed, clave, 0)).word : nombreRespaldo(sim.seed, clave, 0);
+    const r = [40, 40, 40, 50, 50];
+    r[jefeCaso] = 90;
+    d.mem.j[clave] = { n, car: jefeCaso, r, g: 0, ve: 1, de: 1, t: sim.tick };
+  }
   const id = d.llega({ k: "clan", clan: 1 }, -1, 14, { nombre: "los de la demo", razon: "La demo de la batalla", piedra: 10, mineral: 0 });
   const h = d.hostiles.find((q) => q.id === id);
   if (!h) return "No llegó nadie.";
@@ -98,16 +114,17 @@ export function demoBatalla(sim: Sim, caso: string): string {
     h.tx = sim.tick;
     return "Demo: cerramos las dos bocas; ellos salen a mirar y su jefe decide con lo que ve.";
   }
-  if (caso === "rodean" && h.cr) {
+  if ((caso === "rodean" || jefeCaso === Caracter.Astuto) && h.cr) {
     // Su pueblo recuerda que salimos al paso: vienen a rodear.
     h.cr.hab = [0, 100];
     h.cr.nos = 16;
   }
-  if (caso === "campo" || caso === "escuadras" || caso === "rodean" || caso === "paz" || !d.bocas().length) {
+  if (caso === "campo" || caso === "escuadras" || caso === "rodean" || caso === "paz" || jefeCaso >= 0 || !d.bocas().length) {
     h.fase = FaseHostil.Acampan;
     h.postura = "salir";
     priv.empezar(h, "campo");
     if (caso === "paz") return "Demo: la milicia que organizaste en paz sale al campo: escudos en fila cerrada, los de golpe que persiguen y los cuidadores atrás.";
+    if (jefeCaso >= 0) return `Demo: los guía ${h.jf?.n ?? "su jefe"}; salimos al paso. Escuchen lo que grita.`;
     return caso === "rodean" ? "Demo: salimos al paso y ellos saben que salimos: miren los costados." : "Demo: salimos al paso; la batalla es en el campo.";
   }
   h.postura = "cerrar";

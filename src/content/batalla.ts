@@ -198,6 +198,8 @@ export const enum PlanE {
   Irse = 5,
   Cavar = 6,
   Quemar = 7,
+  /** Parte 7 (jefes con carácter): fingir que huyen para sacarnos de la fila (solo en la batalla del campo). */
+  Fingir = 8,
 }
 
 export const PENSAR = {
@@ -253,14 +255,14 @@ export interface PensarDif {
 export const PENSAR_DIF: Readonly<Record<DificultadId, PensarDif>> = {
   calmo: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.Irse], exploradores: 1, reaccion: 300, memoriaAnios: 0, terco: 0 },
   clasico: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.DosFrentes, PlanE.AbrirPaso, PlanE.Cercar, PlanE.Irse], exploradores: 2, reaccion: 150, memoriaAnios: 10, terco: 20 },
-  caotico: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.DosFrentes, PlanE.AbrirPaso, PlanE.Cercar, PlanE.Irse, PlanE.Cavar, PlanE.Quemar], exploradores: 3, reaccion: 80, memoriaAnios: 60, terco: 50 },
+  caotico: { planes: [PlanE.Tantear, PlanE.Masa, PlanE.DosFrentes, PlanE.AbrirPaso, PlanE.Cercar, PlanE.Irse, PlanE.Cavar, PlanE.Quemar, PlanE.Fingir], exploradores: 3, reaccion: 80, memoriaAnios: 60, terco: 50 },
 };
 
 /** Lado de una boca respecto de la principal, en palabras ("del norte"). */
 const LADO = ["del norte", "del noreste", "del este", "del sureste", "del sur", "del suroeste", "del oeste", "del noroeste"];
 
 export const PENSAR_TX = {
-  plan: ["mirar antes", "ir todos juntos", "sujetar de frente y rodear", "romper lo cerrado", "cercar", "irse", "cavar al lado", "quemar lo de afuera"] as readonly string[],
+  plan: ["mirar antes", "ir todos juntos", "sujetar de frente y rodear", "romper lo cerrado", "cercar", "irse", "cavar al lado", "quemar lo de afuera", "fingir que huyen"] as readonly string[],
   lado: (s: number) => (s < 0 ? "principal" : LADO[s & 7]),
   /** Lo que grita su jefe al cambiar de plan (solo si es verdad: se vuelve a evaluar contra lo que saben en ese tick). */
   grito: (jefe: string, plan: number, donde: string): string => {
@@ -273,6 +275,7 @@ export const PENSAR_TX = {
       "«¡Nos vamos! Esto no vale lo que cuesta.»",
       `«¡Esa puerta no cede: piquen al lado de la boca ${donde}!»`,
       "«¡Fuego a sus huertos! Que tengan hambre adentro.»",
+      "«¡Atrás, atrás!»",
     ][plan];
     return `${jefe} grita: ${g}`;
   },
@@ -303,7 +306,7 @@ export const PENSAR_TX = {
   despues: (quienes: string, hechos: string[], errores: string[]): string =>
     `Lo que hicieron ${quienes}: ${hechos.join("; ")}.${errores.length ? ` ${errores.join(" ")}` : ""}`,
   hecho: (plan: number, r: string) =>
-    `${["miraron alrededor", "fueron todos juntos", "nos sujetaron de frente y rodearon", "rompieron lo cerrado", "nos cercaron", "se fueron", "cavaron un túnel", "quemaron lo de afuera"][plan]} porque ${r}`,
+    `${["miraron alrededor", "fueron todos juntos", "nos sujetaron de frente y rodearon", "rompieron lo cerrado", "nos cercaron", "se fueron", "cavaron un túnel", "quemaron lo de afuera", "fingieron que huían"][plan]} porque ${r}`,
   // Parte 4: cavar y quemar (en pasado y con su causa; el ruido del pico es la señal).
   cavan: (quienes: string, d: string) => `Se oyó picar la roca junto a la boca ${d}: ${quienes} empezaron a cavar para entrar.`,
   cavaron: (quienes: string, d: string) => `${quienes} abrieron un túnel junto a la boca ${d}, porque la puerta no cedía, y entraron por ahí.`,
@@ -313,4 +316,100 @@ export const PENSAR_TX = {
   noSabian: (d: string) => `No sabían de la boca ${d}.`,
   noSabianTrampa: (t: string) => `No sabían de ${t}.`,
   recuerdan: (quienes: string) => `${quienes} recuerdan la última guerra: vienen sabiendo por dónde entrar.`,
+} as const;
+
+/**
+ * La guerra, parte 7: "Jefes con carácter y memoria" (decisión en `docs/decisiones.md`; diseño "La guerra", parte 7).
+ * Cada hueste de un clan viene con su jefe: nombre en la lengua de su pueblo y un carácter que sale de su gente (la
+ * cultura del clan) y de su historia (lo que su pueblo ya perdió contra nosotros). El carácter NUNCA cambia por lo que
+ * pase (no hay jefes que asciendan ni rencores con una persona nuestra): lo que el jefe aprende son lecciones sobre
+ * planes que le fallaron, y se acuerda de sus derrotas, solo si vuelve vivo a contarlo.
+ */
+export const enum Caracter {
+  Arrojado = 0,
+  Paciente = 1,
+  Astuto = 2,
+}
+
+export const JEFES = {
+  /** Peso de cada carácter al nacer el jefe (sobre 100 + lo que suma su pueblo). */
+  pesoBase: 30,
+  /** El rasgo que da el carácter va de `domina` a 100; los otros dos de esos tres, de 10 a 10 + `resto`. */
+  domina: 70,
+  resto: 50,
+  /** Lo que su pueblo ya perdió contra nosotros (caídos que recuerda) empuja a elegir un jefe paciente: tantos puntos por caído, con tope. */
+  caidoPaciente: 3,
+  caidoTope: 30,
+  /**
+   * Cuánto pesa el carácter en cada plan (orden de `PlanE`: mirar, todos juntos, rodear, romper, cercar, irse, cavar,
+   * quemar, fingir). Se suma al puntaje del plan: es lo que hace legible al jefe (el arrojado no espera, el paciente
+   * cerca y cava, el astuto mira y rodea). [M]
+   */
+  peso: [
+    [-15, 15, 0, 10, -20, -10, -10, 0, -30],
+    [10, -10, -5, -5, 20, 0, 15, 0, -10],
+    [15, -5, 15, 0, 0, 0, 5, 5, 20],
+  ] as readonly (readonly number[])[],
+  /** Un plan que le falló contra nosotros pierde tantos puntos por vez, con tope (lo que aprendió). */
+  falloPeso: 12,
+  falloTope: 36,
+  /**
+   * Fingir que huyen (solo en la batalla del campo y en los modos que lo traen; diseño: "solo jefes astutos con gente
+   * disciplinada"): astucia mínima, lo que saben de que solemos salir (`hab[1]`), el ánimo que cuesta empezar y con qué
+   * ánimo se vuelve huida de verdad. [M]
+   */
+  fingeAstucia: 65,
+  fingeSale: 40,
+  fingeCosto: 5,
+  fingeQuiebra: 30,
+  /** Empiezan a retroceder cuando alguno de los nuestros está a tantas casillas (o al primer golpe). [M] */
+  fingeCerca: 4,
+  /** Ánimo que recuperan al darse vuelta si alguien salió tras ellos (la trampa funcionó). [M] */
+  fingeAnimo: 25,
+  /** Retroceden hasta tantas casillas detrás de donde estaban; dan la vuelta cuando los nuestros salieron tras ellos tantas casillas, o pasado `fingeEspera` (menos que `BATALLA.calmaTicks`: si no, la batalla se calma antes). [M] */
+  fingeDist: 8,
+  fingeSacar: 3,
+  fingeEspera: 100,
+  /** Ánimo que pierden todas sus escuadras cuando cae su jefe. [M] */
+  caeAnimo: 15,
+} as const;
+
+/** Lo que se dice del jefe (en pasado y con su causa). */
+export const JEFES_TX = {
+  caracter: ["arrojado", "paciente", "astuto"] as readonly string[],
+  /** Lo que significa cada carácter, para el que lee: qué esperar de él. */
+  queHace: ["no espera: va derecho a la boca", "sabe esperar: cerca, cava y mira antes", "busca otra entrada y sabe engañar"] as readonly string[],
+  /** Al llegar: quién los guía y qué se sabe de él. */
+  llega: (jefe: string, quienes: string, car: number, guerras: number, derrotas: number, muerto: string): string => {
+    const quien = `Los guía ${jefe}, jefe de ${quienes}: dicen que es ${JEFES_TX.caracter[car]} (${JEFES_TX.queHace[car]}).`;
+    if (muerto) return `${quien} El de antes, ${muerto}, no volvió de la última guerra contra nosotros.`;
+    if (guerras <= 0) return quien;
+    const d = derrotas <= 0 ? "y nunca perdió" : derrotas === guerras ? `y perdió ${derrotas === 1 ? "esa vez" : "todas"}` : `y perdió ${derrotas}`;
+    return `${quien} Ya vino ${guerras === 1 ? "una vez" : `${guerras} veces`} ${d}.`;
+  },
+  /** Gritos propios de cada carácter (se agregan al del plan; solo si es verdad). */
+  dice: [
+    ["«¡Sin mirar atrás!»", "«¡El que dude, que se quede!»"],
+    ["«Sin apuro: el tiempo es nuestro.»", "«Que esperen ellos.»"],
+    ["«Que crean lo que quieran creer.»", "«Por donde no miran.»"],
+  ] as readonly (readonly string[])[],
+  // Fingir que huyen: la seña legible (retroceden en orden y sin soltar las armas), la vuelta y cómo sale.
+  finge: (jefe: string) => `${jefe} grita: «¡Atrás, atrás!» Los suyos retroceden en orden y sin soltar las armas.`,
+  fingeVuelta: (jefe: string) => `${jefe} grita: «¡Ahora! ¡Media vuelta!» Los que parecían huir se dan vuelta contra los que los seguían.`,
+  fingeNadie: (jefe: string) => `${jefe} grita: «¡No muerden! ¡Adelante, todos!» Nadie salió tras ellos.`,
+  fingeQuiebra: (jefe: string) => `El ardid de ${jefe} se deshizo: los suyos ya no fingen, huyen de verdad.`,
+  /** Lo que se lee después (razones y errores nuevos). */
+  razonCaracter: (car: number) => `su jefe es ${JEFES_TX.caracter[car]}`,
+  razonFallo: (plan: string) => `ya les había fallado ${plan} contra nosotros`,
+  errorFingeNadie: "Fingieron huir, pero nadie salió tras ellos.",
+  errorFingeQuiebra: "Fingieron huir y terminaron huyendo de verdad.",
+  bienFinge: (n: number) => `Fingieron huir: ${n === 1 ? "uno de los nuestros salió" : `${n} de los nuestros salieron`} tras ellos y se les dieron vuelta encima.`,
+  /** El encabezado de lo que se lee después, con el jefe. */
+  quien: (jefe: string, car: number, quienes: string) => `${quienes} (su jefe, ${jefe}, el ${JEFES_TX.caracter[car]})`,
+  /** Lo que se recuerda de él al irse. */
+  derrota: (jefe: string, n: number) => (n <= 1 ? `${jefe} se va derrotado.` : `${jefe} se va derrotado: ya perdió ${n} veces contra nosotros.`),
+  vence: (jefe: string) => `${jefe} se va con lo que vino a buscar.`,
+  cae: (jefe: string, quienes: string) => `${jefe}, el jefe de ${quienes}, cayó en la batalla.`,
+  /** Nombre de respaldo (sin lengua en la partida). */
+  silabas: ["Ur", "gal", "Bra", "dok", "Mo", "rin", "Tha", "rek", "Ga", "lum", "Dru", "bok"] as readonly string[],
 } as const;

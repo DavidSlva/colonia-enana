@@ -103,9 +103,10 @@ import { pathfinderOf } from "../systems/index";
 import { Est, Plan, nuevaBatalla, agregar, tamEscuadra, pasos, pulso, esPulso, animoLado, local, asegurar, type Batalla } from "../batalla/motor";
 import { Milicia, type MiliciaBlob, type MiliciaVista } from "../milicia";
 import { planCabos, aplicarMilicia, ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla, type EscuadraVista, type EscuadraEllos } from "../batalla/escuadras";
-import { BATALLA, BATALLA_DIF, BATALLA_TX, Modo, PENSAR, PENSAR_DIF, PENSAR_TX, PlanE, Tiro } from "../../content/batalla";
+import { BATALLA, BATALLA_DIF, BATALLA_TX, JEFES, JEFES_TX, Modo, PENSAR, PENSAR_DIF, PENSAR_TX, PlanE, Tiro } from "../../content/batalla";
 import { creenciaNueva, contar, decidir, explicar, jefeDe, lado as ladoDe, planCampo, escuadrasEllos, puntoExplorador, razonTx, ver, verdad, type Decision, type Mundo, type Propias } from "../batalla/pensar";
 import { MemoriaGuerra, MEMORIA_BLOB } from "../batalla/memoria";
+import { aprender, nacerJefe, nombreRespaldo, semillaNombre, type JefeH } from "../batalla/jefes";
 import { caosOf } from "../caos";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
@@ -245,7 +246,7 @@ export interface LlegadaOpts {
   jefe?: string;
 }
 
-const claveBando = (b: BandoId): string => (b.k === "colonia" || b.k === "hija" ? `${b.k}:${b.ciudad}` : b.k === "clan" ? `clan:${b.clan}` : `bestia:${b.id}`);
+export const claveBando = (b: BandoId): string => (b.k === "colonia" || b.k === "hija" ? `${b.k}:${b.ciudad}` : b.k === "clan" ? `clan:${b.clan}` : `bestia:${b.id}`);
 const idiv = (a: number, b: number) => Math.trunc(a / b);
 
 
@@ -917,6 +918,7 @@ export class Defensa {
 
   private irse(h: Hostil, por: string): void {
     if (h.fase === FaseHostil.Retiran || h.fase === FaseHostil.Fuera) return;
+    if (h.jf && por === DEF.pagaron) h.jf.gano = 1; // parte 7: se van con lo que vinieron a buscar
     h.fase = FaseHostil.Retiran;
     h.tFase = this.sim.tick;
     if (h.card >= 0) {
@@ -1177,6 +1179,41 @@ export class Defensa {
     h.gr = -1;
     h.n0 = h.grupo.n;
     h.ts = [];
+    this.traerJefe(h);
+  }
+
+  /**
+   * Parte 7: el jefe que los guía. Si su pueblo lo recuerda vivo (y dentro de los años del modo), vuelve el mismo, con lo
+   * que aprendió y sus derrotas; si no, nace uno nuevo (otra generación) de la cultura de su gente y de lo que su pueblo
+   * ya perdió contra nosotros. Su carácter no cambia nunca. La barra y la crónica dicen quién es.
+   */
+  private traerJefe(h: Hostil): void {
+    const sim = this.sim;
+    // Calmo es el refugio: sin carácter ni memoria del jefe, como antes de la parte 7 (la misma partida, el mismo hash).
+    if (PENSAR_DIF[this.dif].memoriaAnios <= 0) return;
+    const clave = claveBando(h.bando);
+    const jm = this.mem.jefe(clave, this.dif);
+    let jf: JefeH;
+    if (jm.vigente && jm.mem) {
+      const r = jm.mem;
+      jf = { n: r.n, car: r.car, r: r.r.slice(), g: r.g, ve: r.ve, de: r.de };
+      if (r.f) jf.f = r.f.slice();
+    } else {
+      const clan = h.bando.k === "clan" ? worldOf(sim)?.world.clans[h.bando.clan] : undefined;
+      const pueblo = this.mem.de(clave, this.dif);
+      const caidos = pueblo ? pueblo.ent.reduce((a, e) => a + e.caen, 0) : 0;
+      // Sin nada recordado (nunca volvió nadie a contar), cada guerra trae a otro: la semilla lleva la hueste.
+      const cj = jm.mem ? clave : `${clave}#${h.id}`;
+      const { car, r } = nacerJefe(sim.seed, cj, jm.g, { valores: clan?.values ?? null, belicoso: !!clan?.warlike, caidos });
+      const cultura = h.bando.k === "clan" ? h.bando.clan + 1 : 0;
+      const lengua = sim.lengua;
+      const n = lengua ? lengua.name(cultura, "persona", semillaNombre(sim.seed, cj, jm.g)).word : nombreRespaldo(sim.seed, cj, jm.g);
+      jf = { n, car, r, g: jm.g, ve: 0, de: 0 };
+    }
+    h.jf = jf;
+    const tx = JEFES_TX.llega(jf.n, h.nombre, jf.car, jf.ve, jf.de, jm.vigente ? "" : jm.muerto);
+    sim.say(tx);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "defensa:jefe", x: tx });
   }
 
   /** Ven cómo nos defendemos (0 cerrar, 1 salir): los que piensan lo suman a lo que saben. */
@@ -1190,7 +1227,9 @@ export class Defensa {
   }
 
   private jefe(h: Hostil) {
-    return jefeDe(this.sim.seed, claveBando(h.bando));
+    const j = h.jf;
+    if (!j) return jefeDe(this.sim.seed, claveBando(h.bando)); // una hueste de antes de la parte 7
+    return { audacia: j.r[0], paciencia: j.r[1], astucia: j.r[2], cuidado: j.r[3], orgullo: j.r[4], car: j.car, ...(j.f ? { f: j.f } : {}) };
   }
 
   private vistaR(): number {
@@ -1357,16 +1396,25 @@ export class Defensa {
     if (ult && ult.plan === d.plan && ult.obj === d.obj) return;
     dec.push(d);
     if (dec.length > PENSAR.decisionesMax) dec.shift();
+    // Parte 7: fingir no se grita al decidirlo (sería avisar): se grita al retroceder, y eso es verdad.
+    if (d.plan === PlanE.Fingir) return;
     if (h.gr !== undefined && h.gr >= 0 && sim.tick - h.gr < PENSAR.gritoCada) return;
     h.gr = sim.tick;
     const m = sim.map;
     const lugar = donde || PENSAR_TX.lado(d.obj < 0 || d.obj === centro ? -1 : ladoDe(m, centro, d.obj));
-    sim.say(PENSAR_TX.grito(this.jefeNombre(h), d.plan, lugar));
+    let g = PENSAR_TX.grito(this.jefeNombre(h), d.plan, lugar);
+    // Parte 7: lo que dice su carácter, cuando el plan es de los que su carácter prefiere.
+    const jf = h.jf;
+    if (jf && (JEFES.peso[jf.car]?.[d.plan] ?? 0) > 0) g += " " + JEFES_TX.dice[jf.car][d.t % 2];
+    sim.say(g);
   }
 
-  /** Sin nombre propio a propósito: el pueblo recuerda, no un jefe que asciende (ver decisiones, parte 3). */
+  /**
+   * Parte 7: el jefe con su nombre (el pueblo lo recuerda; nunca sube de rango ni se venga de una persona nuestra, ver
+   * decisiones, partes 3 y 7). Las huestes de antes de la parte 7 siguen sin nombre propio.
+   */
   private jefeNombre(h: Hostil): string {
-    return `El jefe de ${h.nombre}`;
+    return h.jf ? h.jf.n : `El jefe de ${h.nombre}`;
   }
 
   /** En el asedio, cada hora: el jefe piensa cuando le toca (o tras un golpe grave) y hace su plan. */
@@ -1549,12 +1597,34 @@ export class Defensa {
     const cr = h.cr;
     if (!cr || h.bestia) return;
     const sim = this.sim;
-    const tx = explicar(sim.map, h.nombre, h.dec ?? [], cr, this.bocas(), h.ts ?? []);
+    const jf = h.jf;
+    // Parte 7: lo que salió de fingir que huían (si lo intentaron) va primero entre lo que se lee.
+    const mas: string[] = [];
+    if (jf?.fi === 1) mas.push(JEFES_TX.bienFinge(jf.s ?? 1));
+    else if (jf?.fi === 2) mas.push(JEFES_TX.errorFingeNadie);
+    else if (jf?.fi === 3) mas.push(JEFES_TX.errorFingeQuiebra);
+    const quienes = jf ? JEFES_TX.quien(jf.n, jf.car, h.nombre) : h.nombre;
+    const tx = explicar(sim.map, quienes, h.dec ?? [], cr, this.bocas(), h.ts ?? [], mas);
     if (tx) {
       sim.say(tx);
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:explica", x: tx });
     }
-    this.mem.contar(claveBando(h.bando), cr, this.dif, h.grupo.n);
+    const clave = claveBando(h.bando);
+    this.mem.contar(clave, cr, this.dif, h.grupo.n);
+    if (jf) {
+      // Lo que su pueblo recordará de él: si volvió, sus derrotas y lo que le falló; si no, que no volvió.
+      const derrota = !jf.gano;
+      const vuelve = !jf.cae && h.grupo.n > 0;
+      if (vuelve) {
+        const tj = derrota ? JEFES_TX.derrota(jf.n, jf.de + 1) : JEFES_TX.vence(jf.n);
+        sim.say(tj);
+        sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "defensa:jefe", x: tj });
+      }
+      const fingeMal = jf.fi === undefined ? null : jf.fi !== 1;
+      const f = aprender(jf.f, (h.dec ?? []).map((d) => d.plan), derrota, fingeMal, PlanE.Fingir);
+      // Si no vuelve nadie, nadie cuenta nada (como la memoria de la parte 3): solo queda que el que recordaban no volvió.
+      if (h.grupo.n > 0 || this.mem.j[clave]) this.mem.contarJefe(clave, jf, this.dif, vuelve, derrota, f);
+    }
   }
 
   // ------------------------------------------------------------------ el choque por lances
@@ -1732,6 +1802,7 @@ export class Defensa {
       const u = agregar(b, { lado: 1, pos, ag: -1, la: nom ? nom.agente : -1, lp: -1, fz: fz(f, 1), arma: nom ? nom.arma : ENEMIGO.arma, arm: nom ? nom.armadura : ENEMIGO.armadura, st: Est.Pelea }, e, mo1);
       e = b.es[u];
       enE++;
+      if (k === 0 && h.jf && !h.jf.cae) asegurar(b).jU = u; // parte 7: el primero es su jefe
     }
     b.reserva = n - activos;
     // Parte 3: los que piensan arman su plan con lo que ven (en el campo pueden rodear); en la boca, la masa cerrada.
@@ -1922,7 +1993,9 @@ export class Defensa {
       const g = escuadrasEllos(b, m, tick, this.dif, this.jefeNombre(h), this.vistaR());
       if (g) {
         this.gritoBat = [tick, g];
-        if (h.gr === undefined || h.gr < 0 || tick - h.gr >= PENSAR.gritoCada) {
+        // Parte 7: lo del ardid se grita siempre (es lo que se ve: retroceden, dan la vuelta, huyen).
+        const ardid = !!b.fg && (b.fg.t === tick || b.fg.v === tick);
+        if (ardid || h.gr === undefined || h.gr < 0 || tick - h.gr >= PENSAR.gritoCada) {
           h.gr = tick;
           sim.say(g);
         }
@@ -1949,6 +2022,16 @@ export class Defensa {
       const gl: Golpe = { lance: cv.lance, bando: b.lado[v] as 0 | 1, a: b.lado[v] === 0 ? b.la[v] : -1, persona: b.lp[v], grado: g.grado, de, avisoHoras: g.avisoHoras, enElActo: g.enElActo, secuela: g.secuela, t: tick, ix };
       if (b.lado[u] === 0 && b.ag[u] >= 0) gl.da = b.ag[u];
       this.golpeBatalla(h, cv, gl, v);
+    }
+    // Parte 7: si cae su jefe, se dice con su nombre y a los suyos se les va el ánimo (como el asedio que se rompe al
+    // caer quien lo lleva).
+    const jU = b.jU;
+    if (h.jf && !h.jf.cae && jU !== undefined && b.st[jU] === Est.Caido) {
+      h.jf.cae = 1;
+      sim.say(JEFES_TX.cae(h.jf.n, h.nombre));
+      sim.cronica?.record({ t: tick, k: HechoTipo.Otro, i: 1, s: "defensa:jefe:cae", x: JEFES_TX.cae(h.jf.n, h.nombre) });
+      const bq = asegurar(b);
+      for (let q = 0; q < bq.eLado.length; q++) if (bq.eLado[q] === 1) bq.eMo[q] = Math.max(0, bq.eMo[q] - JEFES.caeAnimo);
     }
     // La puerta.
     const cer = b.plan === Plan.Puerta ? this.cerradas.find((c) => c.pos === b.puerta) : undefined;
@@ -2099,6 +2182,13 @@ export class Defensa {
   /** Al terminar: los que la batalla reclutó vuelven a lo suyo. */
   private cerrarBatalla(cv: ChoqueVivo): void {
     if (cv.bat) this.guardarMuros(cv.bat);
+    // Parte 7: cómo les salió fingir que huían (1 salieron tras ellos, 2 nadie, 3 se volvió huida), para lo que se lee y lo que aprende el jefe.
+    const fg = cv.bat?.fg;
+    const h = fg && fg.h >= 1 ? this.hostiles.find((x) => x.id === cv.h) : undefined;
+    if (h?.jf && fg) {
+      h.jf.fi = fg.h === 2 ? 3 : fg.s > 0 ? 1 : 2;
+      if (fg.s > 0) h.jf.s = fg.s;
+    }
     const ex = this.st.extra;
     for (const a of cv.dr ?? []) if (a < this.sim.agents.count) {
       ex.drafted[a] = 0;
@@ -2466,6 +2556,7 @@ export class Defensa {
         sim.say(DEF.saqueo(h.nombre, comida, piedra, h.bando.k === "bestia"));
         // Salas equipadas, parte 4 (Desquiciado): la gente que entra se lleva además la mejor pieza de las salas.
         if (h.bando.k !== "bestia") salasOf(sim)?.robo(h.nombre);
+        if (h.jf) h.jf.gano = 1; // parte 7: entraron y se llevaron lo que pudieron
         this.irse(h, DEF.saqueo(h.nombre, comida, piedra, h.bando.k === "bestia"));
       }
     } else if (cv.donde === "campo") {
@@ -2734,6 +2825,8 @@ export class Defensa {
     } as Record<string, unknown>;
     // Parte 4: solo si pasó algo de ella (sin esto el bloque es el de antes, con su FORMAT y su hash).
     const p4 = this.mh.length > 0 || this.rotos.length > 0 || !!this.choqueVivo?.bat?.rom || this.hostiles.some((h) => h.cv || h.nc || h.qd !== undefined);
+    // Parte 7: el jefe (`Hostil.jf`) y el ardid (`Batalla.fg`) son campos opcionales, como lo que sabe la hueste de la
+    // parte 3: el bloque sigue en su FORMAT (lo nuevo entre guerras va en "guerra-memoria" FORMAT 2).
     if (p4) {
       d.f = FORMAT_P4;
       d.mh = this.mh;

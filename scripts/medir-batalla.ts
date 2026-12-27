@@ -3,12 +3,17 @@
  * boca con su sala), por semilla, modo y postura ("salir" o "cerrar"), con 16 colonos armados contra una hueste de `n`.
  * Corre igual antes (lances) y después (la batalla de verdad): solo usa la API pública de la defensa (`llega`, la carta
  * de la postura, `alChoque`). Escribe una línea JSON por choque y un resumen al final.
- * Uso: npx vite-node scripts/medir-batalla.ts -- [semillas=12] [n=14] [dias=6] [obras=0] [org=0]
- * Con `org` = 1 ("Organizar en paz"): antes de que lleguen, la milicia organizada como lo haría un jugador (la primera
+ * Uso: npx vite-node scripts/medir-batalla.ts -- [semillas=12] [n=14] [dias=6] [obras=0] [jefes=0] [sabe=0] [fingeClasico=0] [org=0]
+ * Con `org` = 1 (8.º argumento) ("Organizar en paz"): antes de que lleguen, la milicia organizada como lo haría un jugador (la primera
  * escuadra en fila cerrada practicando cerrarla, la segunda de golpe, relevándose y persiguiendo, la última de cuidadores
  * si hay tres o más, los niños al fondo) con 16 días de práctica dados (grado 2); `org` = 0, lo que ponen los cabos.
  * Con `obras` = 1 (la guerra, parte 4): otra boca al oeste con su pasillo, tapiada con cuatro muros de piedra, y un
  * huerto de 3 × 2 al norte; cuenta muros que cayeron, túneles y casillas de huerto perdidas (`muros`, `tuneles`, `huerto`).
+ * La guerra, parte 7 (jefes con carácter): `[jefes=0] [sabe=0] [fingeClasico=0]` después de `obras`. Con `jefes` = 1 cada
+ * semilla se corre con los tres caracteres forzados (arrojado, paciente, astuto; el rasgo que manda en 85) y el resumen va
+ * por modo/postura/carácter; `sabe` = 1 les hace saber que salimos (`hab[1]` = 100: el astuto puede fingir); con
+ * `fingeClasico` = 1, Clásico también finge (para decidir si va: hoy solo Desquiciado). Cuenta `fingio` (empezaron a
+ * retroceder), `vuelta` (alguien salió tras ellos y se dieron vuelta) y `jefeCae`.
  */
 import { Sim } from "../src/core/sim";
 import { Tile } from "../src/core/map";
@@ -18,11 +23,14 @@ import { TICKS_PER_DAY } from "../src/core/calendar";
 import { defensaOf, FaseHostil } from "../src/core/defensa";
 import { construirOf } from "../src/core/systems/construir";
 import type { DificultadId } from "../src/content/dificultad";
+import { PENSAR_DIF, PlanE, Papel } from "../src/content/batalla";
 import { CampoMil } from "../src/content/milicia";
-import { Papel } from "../src/content/batalla";
 
 const args = process.argv.slice(2).filter((a) => a !== "--");
-const semillas = Number(args[0] ?? 12), n = Number(args[1] ?? 14), dias = Number(args[2] ?? 6), obras = Number(args[3] ?? 0) === 1, org = Number(args[4] ?? 0) === 1;
+const semillas = Number(args[0] ?? 12), n = Number(args[1] ?? 14), dias = Number(args[2] ?? 6), obras = Number(args[3] ?? 0) === 1;
+const jefes = Number(args[4] ?? 0) === 1, sabe = Number(args[5] ?? 0) === 1, fingeClasico = Number(args[6] ?? 0) === 1, org = Number(args[7] ?? 0) === 1;
+if (fingeClasico) (PENSAR_DIF.clasico.planes as number[]).push(PlanE.Fingir);
+const CARS = jefes ? [0, 1, 2] : [-1];
 const MUROS = [[6, 19], [7, 20], [6, 21], [5, 20]] as const;
 const DAY = TICKS_PER_DAY;
 
@@ -51,10 +59,11 @@ function valle(seed: number, dif: DificultadId): Sim {
   return sim;
 }
 
-type Fila = { org: number; escuadras: number; modo: DificultadId; seed: number; postura: string; choques: number; ganamos: number; perdimos: number; parejos: number; leves: number; graves: number; muerte: number; enElActo: number; bajasEllos: number; muertos: number; lances: number; ms: number; muros: number; tuneles: number; huerto: number };
+type Fila = { org: number; escuadras: number; modo: DificultadId; seed: number; postura: string; car: number; fingio: number; vuelta: number; jefeCae: number; choques: number; ganamos: number; perdimos: number; parejos: number; leves: number; graves: number; muerte: number; enElActo: number; bajasEllos: number; muertos: number; lances: number; ms: number; muros: number; tuneles: number; huerto: number };
 const filas: Fila[] = [];
 for (const modo of ["calmo", "clasico", "caotico"] as const)
   for (const postura of ["salir", "cerrar"] as const)
+    for (const carF of CARS)
     for (let s = 0; s < semillas; s++) {
       const seed = 300 + s;
       const sim = valle(seed, modo);
@@ -74,9 +83,13 @@ for (const modo of ["calmo", "clasico", "caotico"] as const)
         mil(0, CampoMil.Ninos, 1);
         for (const e of d.mil.esc) if (e.pr >= 0) e.d[e.pr] = 16;
       }
-      const f: Fila = { org: org ? 1 : 0, escuadras: d.mil.escuadras().length, modo, seed, postura, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0 };
+      const f: Fila = { org: org ? 1 : 0, escuadras: d.mil.escuadras().length, modo, seed, postura, car: -1, fingio: 0, vuelta: 0, jefeCae: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0 };
       const say = sim.say.bind(sim);
-      sim.say = (t: string) => (/rompieron el muro/.test(t) ? f.muros++ : /abrieron un túnel/.test(t) ? f.tuneles++ : 0, say(t));
+      sim.say = (t: string) => (
+        /rompieron el muro/.test(t) ? f.muros++ : /abrieron un túnel/.test(t) ? f.tuneles++ : 0,
+        /«¡Atrás, atrás!»/.test(t) && f.fingio++, /se dan vuelta/.test(t) && f.vuelta++, /cayó en la batalla/.test(t) && f.jefeCae++,
+        say(t)
+      );
       d.alChoque.push((res) => {
         f.choques++;
         if (res.cede === "ellos") f.ganamos++;
@@ -96,6 +109,13 @@ for (const modo of ["calmo", "clasico", "caotico"] as const)
       });
       const id = d.llega({ k: "clan", clan: 2 }, 1, n, { nombre: "los Rok", razon: "Por el grano", piedra: 20, mineral: 0, borde: 0 });
       const h = d.hostiles.find((x) => x.id === id)!;
+      if (h.jf && carF >= 0) {
+        h.jf.car = carF;
+        h.jf.r = [40, 40, 40, 50, 50];
+        h.jf.r[carF] = 85;
+      }
+      if (sabe && h.cr) h.cr.hab[1] = 100;
+      f.car = h.jf?.car ?? -1;
       for (let k = 0; k < 2 * DAY && h.card < 0; k++) sim.step();
       sim.apply({ type: "choose", card: h.card, option: d.opciones(h).indexOf(postura) });
       const t0 = performance.now();
@@ -108,9 +128,9 @@ for (const modo of ["calmo", "clasico", "caotico"] as const)
     }
 const res: Record<string, Record<string, number>> = {};
 for (const f of filas) {
-  const k = `${f.modo}/${f.postura}`;
-  const r = (res[k] ??= { partidas: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0 });
+  const k = `${f.modo}/${f.postura}${jefes ? `/${["arrojado", "paciente", "astuto"][f.car] ?? "sin"}` : ""}`;
+  const r = (res[k] ??= { fingio: 0, vuelta: 0, jefeCae: 0, partidas: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0 });
   r.partidas++;
-  for (const c of ["choques", "ganamos", "perdimos", "parejos", "leves", "graves", "muerte", "enElActo", "bajasEllos", "muertos", "lances", "ms", "muros", "tuneles", "huerto"] as const) r[c] += f[c];
+  for (const c of ["fingio", "vuelta", "jefeCae", "choques", "ganamos", "perdimos", "parejos", "leves", "graves", "muerte", "enElActo", "bajasEllos", "muertos", "lances", "ms", "muros", "tuneles", "huerto"] as const) r[c] += f[c];
 }
 console.log("RESUMEN " + JSON.stringify(res));
