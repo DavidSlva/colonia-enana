@@ -6959,3 +6959,20 @@ Tras unir main otra vez (ciudades-4, sin conflictos) se corrió la batería de n
 **Guardado.** Campos nuevos opcionales: `MarchaP.botin.comida`, `MarchaP.cv`, `MarchaP.pr` (bloque "campana" FORMAT 1 igual), `Cautivo.as` (bloque "defensa" igual), `Prenda.k` como sexto elemento del arreglo (bloque "guerra" igual; sin él, el de antes). Sin asaltos, ninguno se escribe: el `stateHash` de una partida de hoy no cambia. No se guardan casillas nuevas.
 
 **Pruebas.** `src/core/batalla/asalto-cabos.test.ts`: si se rinden (botín dentro de lo que cargan, cautivos a la defensa y de vuelta a su clan con la paz, la prenda nuestra vuelve), si perdemos (quedan atrás, `nuestrosEn` los muestra, Calmo los trae a todos), guardar y seguir igual, y menos parejo con la muralla que vale (12 semillas en Clásico: abierta ≤ 2 parejo, muralla ≤ 5, y se gana menos con muralla).
+
+## 2026-12-27 · Asalto tomada: rendirse con nosotros en su plaza es la ciudad tomada (rama asalto-tomada; pendiente de "Asalto a cabos")
+
+**Duda.** Con la presión en su plaza (asalto a cabos), ellos ceden antes de que pasen los 100 ticks de plaza libre: el asalto ya no terminaba nunca en «tomada» (antes, 1 de cada 12), y el 40 % de botín, el cupo de 6 cautivos y la prenda de la plaza no salían nunca. ¿Cuándo está tomada una ciudad?
+
+**Qué hacen los dos juegos.** En RimWorld no hay "tomar" aparte: la base enemiga se vence cuando sus defensores huyen o caen, y lo que vale es quién queda en pie en el lugar (se saquea a gusto lo que haya). En Dwarf Fortress, la incursión de conquista triunfa si los defensores del sitio se rinden o huyen con los atacantes adentro; el sitio pasa a quien lo ocupa en ese momento. En los dos, la rendición con el enemigo adentro es la derrota completa, no una salida con mejores términos.
+
+**Qué decidimos.** Las tres ideas evaluadas: (1) decidir "tomada" por haber sostenido la plaza alguna vez, aunque se rindan después; (2) rendirse con los nuestros pisando su plaza cuenta como tomada; (3) bajar `corazonTicks`. La (3) cambia cuándo termina y obliga a volver a medir el parejo y la muralla; la (1) premia haber pasado por la plaza aunque nos hayan echado. Elegimos la (2) (`pasoAsalto` de `batalla/afuera.ts`): si ceden con alguno de los nuestros a `corazonDist` del fuego, es "tomada" (40 %, hasta 6 cautivos, prenda); si ceden antes de que lleguemos, "rinden" (25 %, hasta 3; rendirse a tiempo sigue dando mejores términos). Sostener la plaza libre los 100 ticks también sigue siendo tomada. Solo cambia el nombre del desenlace: no cambia cuándo termina el asalto ni quién gana, así que las cifras del parejo y de la muralla no se mueven. Sigue sin haber conquista antes del Vapor: "tomada" en el asalto es botín y prenda, no quedarse con la ciudad.
+
+**Cifras** (`scripts/medir-asalto.ts`, 12 semillas; tomada-rinden-perdimos-parejo en Calmo / Clásico / Desquiciado):
+- Antes: abierta 0-6-4-2 / 0-7-4-1 / 0-7-4-1; muralla 0-2-5-5 / 0-1-7-4 / 0-1-7-4.
+- Después: abierta 4-2-4-2 / 4-3-4-1 / 4-3-4-1; muralla 1-1-5-5 / 0-1-7-4 / 0-1-7-4.
+- Botín medio por asalto (contando las pérdidas) en abierta Clásico: 79 → 107; cautivos medios 1,75 → 2,42. Con muralla casi nunca se llega a la plaza: la muralla sigue valiendo.
+
+**Prueba.** `asalto-cabos.test.ts`: "si se rinden con los nuestros en su plaza, la ciudad está tomada" (Clásico, semilla 4: prenda, cautivos sobre el cupo de rendirse y la prenda suya que llega al volver).
+
+**Ajuste de una prueba** (`campana.test.ts`, "una hueste propia va, choca y vuelve"): en la semilla 11 el asalto ahora termina tomado y llega un joven suyo en prenda, así que hay uno más entre los vivos. La prueba ahora cuenta a esa prenda (y exige que llegue justo cuando la plaza se tomó). No baja la exigencia.
