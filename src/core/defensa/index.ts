@@ -101,7 +101,8 @@ import { decidirMiedo } from "./miedo";
 import { Rng } from "../rng";
 import { pathfinderOf } from "../systems/index";
 import { Est, Plan, nuevaBatalla, agregar, tamEscuadra, pasos, pulso, esPulso, animoLado, local, asegurar, type Batalla } from "../batalla/motor";
-import { planCabos, ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla, type EscuadraVista, type EscuadraEllos } from "../batalla/escuadras";
+import { Milicia, type MiliciaBlob, type MiliciaVista } from "../milicia";
+import { planCabos, aplicarMilicia, ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla, type EscuadraVista, type EscuadraEllos } from "../batalla/escuadras";
 import { BATALLA, BATALLA_DIF, BATALLA_TX, Modo, PENSAR, PENSAR_DIF, PENSAR_TX, PlanE, Tiro } from "../../content/batalla";
 import { creenciaNueva, contar, decidir, explicar, jefeDe, lado as ladoDe, planCampo, escuadrasEllos, puntoExplorador, razonTx, ver, verdad, type Decision, type Mundo, type Propias } from "../batalla/pensar";
 import { MemoriaGuerra, MEMORIA_BLOB } from "../batalla/memoria";
@@ -112,6 +113,8 @@ export { FaseHostil, type Hostil } from "./hostiles";
 /** 1; 2 solo si hay algo de la guerra, parte 4 (muros golpeados o rotos, un túnel, bocas sin túnel, el día del fuego). Lee los dos. */
 const FORMAT = 1;
 const FORMAT_P4 = 2;
+/** "Organizar en paz": con la milicia organizada (campo `mil`; lleva también lo de la parte 4). */
+const FORMAT_MIL = 3;
 const DAY = TICKS_PER_DAY;
 const HORA = TICKS_POR_HORA;
 /** Desfases de los sistemas (no chocan con los de exterior y obras). La vista de las peleas lee el de la hora. */
@@ -173,6 +176,8 @@ export interface DefensaSlow {
   vega: boolean;
   techo: boolean;
   fuerza: string[];
+  /** "Organizar en paz": las escuadras de la milicia (las de los cabos mientras no des una orden). */
+  milicia?: MiliciaVista;
 }
 
 interface Muerte {
@@ -324,6 +329,8 @@ export class Defensa {
   private marchas = new Map<number, Marcha>();
   /** La guerra, parte 3: lo que cada pueblo recuerda de una guerra a otra (bloque "guerra-memoria", perezoso). */
   readonly mem: MemoriaGuerra;
+  /** "Organizar en paz": la milicia (campo `mil` del bloque, solo desde la primera orden de milicia). */
+  readonly mil: Milicia;
   /** El último grito de ellos en la batalla (solo vista, no se guarda). */
   private gritoBat: [number, string] | null = null;
   private hechas = 0;
@@ -334,6 +341,32 @@ export class Defensa {
   ) {
     this.dif = exteriorOf(sim)?.dif.id ?? DIFICULTAD_POR_DEFECTO;
     this.mem = new MemoriaGuerra(sim);
+    this.mil = new Milicia(sim, st, {
+      // Con "Armar a todos", la milicia son todos los adultos (la guardia primero): todos salen a pelear.
+      guardia: () => {
+        const g = this.guardia;
+        if (!this.armar) return g;
+        const ya = new Set(g);
+        return [...g, ...adultos(sim).map((x) => sim.agents.nameId[x]).filter((p) => !ya.has(p))];
+      },
+      amenaza: () => this.amenaza() !== null,
+      choque: () => !!this.choqueVivo,
+      boca: () => this.bocaPrincipal(),
+      cerrada: () => this.cerradas.length > 0,
+      herido: (p) => this.herido(p),
+      tiro: (a) => {
+        const d = armasOf(sim)?.detalle(a);
+        return d?.honda ? Tiro.Honda : d?.lanza ? Tiro.Lanza : Tiro.Mano;
+      },
+      descansa: (p, horas, m) => {
+        const ev = this.ev();
+        if (!ev) return;
+        const r = ev.st.rests.get(p);
+        const desde = r && r.u > sim.tick ? r.u : sim.tick;
+        ev.st.rests.set(p, { u: desde + horas * HORA, m: r && r.u > sim.tick ? r.m : m });
+      },
+      reubicar: (a, pos) => this.ev()?.hooks.relocate(a, pos),
+    });
   }
 
   get D(): DefensaDif {
@@ -805,7 +838,9 @@ export class Defensa {
   private entrada(h: Hostil, donde: "campo" | "boca" | "puerta", puerta: number): ChoqueEntrada {
     const g = ganchosDe(this.sim);
     const drafted = (a: number) => a < this.st.extra.capacity && this.st.extra.drafted[a] === 1;
-    const nos = nuestros(this.sim, g, this.guardia, drafted, (p) => this.herido(p), donde !== "campo", this.armar);
+    let nos = nuestros(this.sim, g, this.guardia, drafted, (p) => this.herido(p), donde !== "campo", this.armar);
+    // Organizar en paz: los que se quedan en casa no salen al campo.
+    if (donde === "campo" && this.mil.activa) nos = nos.filter((l) => !this.mil.seQueda(l.persona));
     const ancho = donde === "campo" ? 0 : 1;
     const noche = this.sim.tick % DAY >= (DAY * 19) / 24 || this.sim.tick % DAY < (DAY * 5) / 24;
     return {
@@ -953,6 +988,7 @@ export class Defensa {
       this.cerradas.push({ pos: b, hp: max, max, tile: m.tiles[b] });
       m.setTile(b, Tile.Rock);
     }
+    this.mil.ninosAlFondo();
     this.version++;
   }
 
@@ -980,6 +1016,7 @@ export class Defensa {
     const quien = this.amenaza();
     if (quien || this.nivel !== "pocos") this.activar();
     if (this.practica()) this.practicar();
+    this.mil.dia();
     if (quien) this.planificar(quien);
     else this.usoDesde = -1;
     this.avanzarObras();
@@ -1009,6 +1046,7 @@ export class Defensa {
     const bestias = ganchosDe(sim).amenazas.length ? amenazasValidas(ganchosDe(sim)) : [];
     for (const b of bestias) if (b.llegaTick <= sim.tick && !this.hostiles.some((h) => h.bando.k === "bestia" && h.bando.id === b.bando.id))
       this.llega(b.bando, -1, b.grupo, { nombre: b.grupo.causa ?? b.causa, razon: b.razon?.frase ?? b.causa }); // el nombre de la bestia, no su causa
+    if (this.mil.activa) this.mil.hora();
     if (!this.hostiles.length) return;
     if (this.amenaza()) this.medirUso();
     const hora = Math.floor((sim.tick % DAY) / HORA);
@@ -1555,6 +1593,7 @@ export class Defensa {
     for (const l of nos) if (l.persona >= 0) this.ev()?.st.rests.set(l.persona, { u: sim.tick + LANCES.max * HORA, m: DEF.enFrente });
     // La guerra, parte 1: nadie salta al frente; cada uno camina y la batalla pasa en el mapa.
     this.armarBatalla(h, this.choqueVivo, nos, c);
+    if (donde !== "puerta") this.mil.ninosAlFondo(); // con la puerta, ya bajaron al cerrar
     sim.say(DEF.choqueEmpieza(donde === "campo" ? DEF.enElCampo : donde === "puerta" ? DEF.enLaPuerta : DEF.enLaBoca));
     this.version++;
   }
@@ -1604,9 +1643,42 @@ export class Defensa {
       return d.honda ? Tiro.Honda : d.lanza ? Tiro.Lanza : Tiro.Mano;
     };
     const conTiro = nos.slice(0, BATALLA.maxLado).map((l) => ({ l, ti: tiroDe(l) }));
-    const orden = [...conTiro.filter((x) => x.ti !== Tiro.Honda), ...conTiro.filter((x) => x.ti === Tiro.Honda)];
+    let orden = [...conTiro.filter((x) => x.ti !== Tiro.Honda), ...conTiro.filter((x) => x.ti === Tiro.Honda)];
+    // Organizar en paz: con la milicia organizada, cada escuadra de la milicia es una escuadra de la batalla (en su
+    // orden); los demás (los que se arman o bajan a pelear sin ser guardia) van después, como siempre.
+    const grupos = this.mil.grupos();
+    const corte = new Set<number>();
+    const milDe: number[] = [];
+    if (grupos) {
+      const porP = new Map<number, (typeof orden)[number]>();
+      for (const x of conTiro) if (x.l.persona >= 0) porP.set(x.l.persona, x);
+      const usados = new Set<(typeof orden)[number]>();
+      const o2: typeof orden = [];
+      grupos.forEach((g, gi) => {
+        let primero = true;
+        for (const p of g) {
+          const x = porP.get(p);
+          if (!x || usados.has(x)) continue;
+          usados.add(x);
+          if (primero) corte.add(o2.length);
+          primero = false;
+          o2.push(x);
+          milDe.push(gi);
+        }
+      });
+      const resto = orden.filter((x) => !usados.has(x));
+      if (resto.length) corte.add(o2.length);
+      for (const x of resto) {
+        o2.push(x);
+        milDe.push(-1);
+      }
+      orden = o2;
+    }
+    const escMil: number[] = [];
+    let nuevo = false;
     let nHonda = 0, nLanza = 0;
     orden.forEach(({ l, ti }, k) => {
+      if (corte.has(k)) nuevo = true;
       const a = l.agente;
       const real = a >= 0 && a < ag.count && ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && l.persona >= 0 && ag.nameId[a] === l.persona;
       const spot = spots.length ? spots[k % spots.length] : ancla;
@@ -1627,14 +1699,17 @@ export class Defensa {
         else ex.clearPath(a);
       }
       if (spot < 0 && !real) return;
-      if (enE >= tam0) e = -1, enE = 0;
+      const deMil = grupos ? milDe[k] >= 0 : false;
+      if (nuevo) e = -1, enE = 0, nuevo = false;
+      if (enE >= tam0 && !deMil) e = -1, enE = 0;
       // La escuadra de honda empieza aparte (los de mano no se mezclan con ellos).
-      if (ti === Tiro.Honda && !nHonda && enE) e = -1, enE = 0;
+      if (ti === Tiro.Honda && !nHonda && enE && !deMil) e = -1, enE = 0;
       if (ti === Tiro.Honda) nHonda++;
       else if (ti === Tiro.Lanza) nLanza++;
       const u = agregar(b, { lado: 0, pos, ag: real ? a : -1, la: a, lp: l.persona, fz: fz(fuerzaLuchador(l), 0), arma: l.arma, arm: l.armadura, st, ti }, e, mo0);
       e = b.es[u];
       enE++;
+      if (grupos) escMil[e] = milDe[k];
     });
     if (nHonda) cv.causas.push(BATALLA_TX.causaHonda(nHonda));
     if (nLanza) cv.causas.push(BATALLA_TX.causaLanza(nLanza));
@@ -1680,6 +1755,12 @@ export class Defensa {
     const bp = asegurar(b);
     bp.casa = donde === "campo" && boca >= 0 && boca < m.size && local(b, m, boca) >= 0 && m.walkable(boca) ? boca : -1;
     if (pc.n) sim.say(BATALLA_TX.planCabos(pc.n, pc.honderos));
+    // Organizar en paz: lo que el jugador dejó puesto en paz (papel, forma, modo, cuándo vuelven, perseguir, práctica)
+    // y quién va con quién (lazos dentro de cada escuadra).
+    if (grupos) {
+      const aj = bp.eLado.map((_, q) => (escMil[q] !== undefined && escMil[q] >= 0 ? this.mil.ajuste(escMil[q]) : null));
+      aplicarMilicia(b, aj, this.mil.lazos(b.lp));
+    }
     // Parte 4: los muros que pueden romper si no tienen otro camino (Clásico y Desquiciado).
     this.murosBatalla(b);
     cv.bat = b;
@@ -2483,6 +2564,7 @@ export class Defensa {
       vega: (huertosOf(sim)?.plots(0).length ?? 0) > 0 && !(this.vega >= 0 && sim.tick - this.vega < 30 * DAY),
       techo: this.bocas().length > 0 && sim.map.d > 1,
       fuerza: this.fuerzaVista().map((c) => c.frase),
+      milicia: this.guardia.length || this.armar || this.mil.activa ? this.mil.vista() : undefined,
     };
   }
 
@@ -2620,6 +2702,12 @@ export class Defensa {
         this.version++;
         break;
       }
+      case "mil":
+        if (this.mil.orden(c.n, c.p, c.pos)) {
+          armasOf(sim)?.repartir();
+          this.version++;
+        }
+        break;
       case "vega":
         if ((huertosOf(sim)?.plots(0).length ?? 0) === 0) {
           sim.say(DEF.vegaNo);
@@ -2651,6 +2739,14 @@ export class Defensa {
       d.mh = this.mh;
       d.rotos = this.rotos;
     }
+    // Organizar en paz: solo con la milicia organizada (sin ella, el bloque de antes).
+    const mil = this.mil.blob();
+    if (mil) {
+      d.f = FORMAT_MIL;
+      d.mh = this.mh;
+      d.rotos = this.rotos;
+      d.mil = mil;
+    }
     return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
   }
 
@@ -2664,6 +2760,7 @@ export class Defensa {
       uso: d.uso, usoDesde: d.usoDesde, vetos: d.vetos, victoria: d.victoria, muertos: d.muertos, vega: d.vega, sig: d.sig, hechas: d.hechas ?? 0,
       mh: d.mh ?? [], rotos: d.rotos ?? [],
     });
+    this.mil.restore(d.mil as MiliciaBlob | undefined);
   }
 }
 
@@ -2672,7 +2769,7 @@ export class Defensa {
 export function parseDefensaBlob(buf: ArrayBuffer): any | null {
   try {
     const d = JSON.parse(new TextDecoder().decode(buf));
-    return d && (d.f === FORMAT || d.f === FORMAT_P4) ? d : null;
+    return d && (d.f === FORMAT || d.f === FORMAT_P4 || d.f === FORMAT_MIL) ? d : null;
   } catch {
     return null;
   }
@@ -2705,7 +2802,10 @@ export function installDefensa(sim: Sim, st: SystemsState): Defensa {
   modules.set(sim, d);
   // 9c: la guardia se arma del estante (solo desde que la defensa se activó: en paz la economía no cambia).
   const ar = armasOf(sim);
-  if (ar) ar.guardia = () => d.agentesGuardia();
+  if (ar) {
+    ar.guardia = () => d.agentesGuardia();
+    ar.prefiere = (a) => d.mil.prefiere(a);
+  }
   // Lo que da a la 9a (guerra/api.ts, `DefensaHook`).
   registrarDefensa(sim, { fuerzaVista: () => d.fuerzaVistaUna(), hueste: (q) => d.hueste(q), vista: () => d.vistaGuerra() });
   st.jobs.custom[JOB_DEFENSA] = {

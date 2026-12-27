@@ -1332,6 +1332,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply(msg);
       afterCommand();
       break;
+    case "defensa": {
+      // Fase 9, tramo 9b: las órdenes del panel 🛡 Defensa (y "Organizar en paz": `mil`); las valida src/core/defensa.
+      // Hasta "Organizar en paz" el worker no las atendía: los botones del panel no hacían nada.
+      if (!sim || !["nivel", "armar", "guardia", "quitar", "noaqui", "techo", "vega", "mil"].includes(msg.act)) break;
+      const num = (v: unknown) => (Number.isInteger(v) ? (v as number) : undefined);
+      sim.apply({ type: "defensa", act: msg.act, n: num(msg.n), on: msg.on === undefined ? undefined : !!msg.on, p: num(msg.p), pos: num(msg.pos) });
+      afterCommand();
+      break;
+    }
     case "armar":
       // Fase 9, tramo 9c: "Armar a todos" del estante de armas (src/core/elaboracion/armas.ts).
       if (!sim) break;

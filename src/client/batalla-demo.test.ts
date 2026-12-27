@@ -4,7 +4,7 @@ import { Sim } from "../core/sim";
 import { Tile } from "../core/map";
 import { registerSystems } from "../core/systems";
 import { defensaOf } from "../core/defensa";
-import { BATALLA } from "../content/batalla";
+import { BATALLA, Papel } from "../content/batalla";
 import { demoBatalla } from "./batalla-demo";
 
 function partida(seed: number): Sim {
@@ -15,6 +15,24 @@ function partida(seed: number): Sim {
   registerSystems(sim, { events: { director: false, goals: false }, eras: false, dificultad: "calmo" } as Parameters<typeof registerSystems>[1]);
   return sim;
 }
+
+describe("demo de organizar en paz", () => {
+  it("paz: tres escuadras organizadas en paz salen al campo con su papel, su práctica y quien persigue; no guarda encima", () => {
+    const sim = partida(9);
+    expect(demoBatalla(sim, "paz")).toMatch(/organizaste en paz/);
+    const d = defensaOf(sim)!;
+    expect(d.mil.activa).toBe(true);
+    expect(d.mil.esc.length).toBe(3);
+    expect(d.mil.n).toBe(1);
+    const b = d.choqueVivo!.bat!;
+    expect(b.eGr).toBeDefined();
+    expect(b.ePa).toContain(Papel.Golpe);
+    expect(b.ePa).toContain(Papel.Cuidadores);
+    expect(b.ePe).toContain(1);
+    expect(b.eGr!.some((g) => g === 3)).toBe(true);
+    for (let k = 0; k < 400 && d.choqueVivo; k++) sim.step();
+  }, 60_000);
+});
 
 describe("demos de la guerra, parte 4", () => {
   it("muro: en una partida en Calmo la demo pasa a Clásico, tapia la boca y rompen un muro", () => {

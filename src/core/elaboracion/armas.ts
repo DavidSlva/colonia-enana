@@ -73,6 +73,11 @@ interface Lleva {
 export class Armas implements ArmasElab, ArmasHook {
   /** Agentes de la guardia (9b lo pone; sin él, solo los reclutados y "Armar a todos"). */
   guardia: (() => readonly number[]) | null = null;
+  /**
+   * "Organizar en paz" (9b, la milicia): la forma de arma que prefiere un agente por el papel de su escuadra (−1
+   * ninguna). Sin él, o con −1 para todos, el reparto es el de siempre.
+   */
+  prefiere: ((agente: number) => number) | null = null;
   private cache: Lleva[] = [];
   private cacheV = -1;
   private cacheN = -1;
@@ -194,6 +199,15 @@ export class Armas implements ArmasElab, ArmasHook {
     out[Arma.LanzaGuerra - ARMAS_DESDE] = lanzas;
     out[Arma.Maza - ARMAS_DESDE] = melee - lanzas;
     out[Arma.Honda - ARMAS_DESDE] = honda;
+    // La milicia: lo que prefieren por su papel se pide (si se sabe hacer), sin bajar lo de siempre.
+    if (this.prefiere) {
+      const quiere = new Int32Array(NA);
+      for (const a of lista) {
+        const f = this.prefiere(a);
+        if (f >= ARMAS_DESDE && f - ARMAS_DESDE < NA && armaDe(f)?.hueco === "arma" && e.sabe(FORMAS[f].clave)) quiere[f - ARMAS_DESDE]++;
+      }
+      for (let i = 0; i < NA; i++) if (quiere[i] > out[i]) out[i] = quiere[i];
+    }
     if (e.sabe("parar")) {
       out[Arma.Escudo - ARMAS_DESDE] = lvl === 0 ? 0 : lvl === 1 ? n : n + rep;
       out[Arma.Casco - ARMAS_DESDE] = lvl === 0 ? 0 : lvl === 1 ? nG : n;
@@ -365,17 +379,26 @@ export class Armas implements ArmasElab, ArmasHook {
       for (let k = 0; k < e.n; k++) if (this.esArma(k) && e.holder[k] === a && armaDe(e.forma[k])!.hueco === hueco) return k;
       return -1;
     };
+    // La milicia: la forma que prefiere cada uno por su papel vale más que cualquier otra (solo en el hueco del arma).
+    const pref = this.prefiere;
+    const PREF = 1 << 20;
+    const valor = (a: number, k: number, hueco: string): number => {
+      const v = this.puntos(k);
+      if (!pref || hueco !== "arma") return v;
+      const f = pref(a);
+      return f >= 0 && e.forma[k] === f ? v + PREF : v;
+    };
     for (const hueco of ["arma", "escudo", "casco"] as const) {
       for (const a of lista) {
         const pid = sim.agents.nameId[a];
         const cur = llevaHueco(a, hueco);
-        let best = -1, bestV = cur >= 0 ? this.puntos(cur) : -1, suya = -1;
+        let best = -1, bestV = cur >= 0 ? valor(a, cur, hueco) : -1, suya = -1;
         for (let k = 0; k < e.n; k++) {
           if (!this.esArma(k) || e.holder[k] !== ARMERO || armaDe(e.forma[k])!.hueco !== hueco || this.condenada(k)) continue;
           const d = e.nid[k] && soc ? soc.duenoDe(e.nid[k]) : -1;
           if (d >= 0 && d === pid) suya = k;
           if (d >= 0 && d !== pid) continue; // la con nombre de otro no se toma
-          const v = this.puntos(k);
+          const v = valor(a, k, hueco);
           if (v > bestV) {
             best = k;
             bestV = v;
@@ -386,6 +409,34 @@ export class Armas implements ArmasElab, ArmasHook {
         if (cur >= 0) e.holder[cur] = ARMERO;
         e.holder[toma] = a;
         e.version++;
+      }
+    }
+    if (pref) this.cambiarPorPapel(lista, llevaHueco);
+  }
+
+  /**
+   * La milicia: quien no consiguió la forma que prefiere la cambia con otro que la lleva sin preferirla (si el otro
+   * prefiere la suya o no prefiere nada). Una pasada, en el orden de `armados`.
+   */
+  private cambiarPorPapel(lista: number[], llevaHueco: (a: number, hueco: string) => number): void {
+    const e = this.e;
+    const pref = this.prefiere!;
+    for (const a of lista) {
+      const f = pref(a);
+      if (f < 0) continue;
+      const mia = llevaHueco(a, "arma");
+      if (mia >= 0 && e.forma[mia] === f) continue;
+      for (const b of lista) {
+        if (b === a) continue;
+        const suya = llevaHueco(b, "arma");
+        if (suya < 0 || e.forma[suya] !== f) continue;
+        const fb = pref(b);
+        if (fb === f || (fb >= 0 && (mia < 0 || e.forma[mia] !== fb))) continue;
+        if (e.nid[suya] || (mia >= 0 && e.nid[mia])) continue; // las con nombre no se cambian
+        e.holder[suya] = a;
+        if (mia >= 0) e.holder[mia] = b;
+        e.version++;
+        break;
       }
     }
   }
