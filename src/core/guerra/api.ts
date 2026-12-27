@@ -516,6 +516,11 @@ export interface DefensaHook {
   fuerzaVista(): CausaVista | null;
   hueste(h: HuesteALaPuerta): boolean;
   vista?(): Pick<GuerraView, "postura" | "guardia">;
+  /**
+   * Asalto a cabos: `n` de ese bando llegan como cautivos con la marcha que asaltó su ciudad (los vigila la defensa,
+   * comen y vuelven con la paz por `liberarCautivos`, que les devuelve la gente a su clan). Devuelve cuántos quedaron.
+   */
+  cautivos?(bando: BandoId, n: number, nombre: string): number;
 }
 
 const defensas = new WeakMap<object, DefensaHook>();

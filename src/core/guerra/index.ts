@@ -180,6 +180,8 @@ export interface Prenda {
   hasta: number;
   nuestra: boolean;
   desde: number;
+  /** Asalto a cabos: 1 si es uno de los nuestros que quedó atrás, herido, en un asalto perdido (no una prenda de paz). */
+  k?: 1;
 }
 
 /** Agravio o sangre que guarda un clan contra nosotros por la guerra (lo del comercio queda en el comercio). */
@@ -1020,6 +1022,18 @@ export class Relaciones {
     return true;
   }
 
+  /**
+   * Asalto a cabos: uno de los nuestros que marchaba quedó atrás, herido, cuando perdimos el asalto (ya está fuera del
+   * mapa: marchaba). Vive allá como los de prenda (`nuestrosEn` lo muestra) hasta el plazo, o antes si una marcha lo
+   * libera (`cautivos` del enlace de la campaña ya lo cuenta).
+   */
+  quedaCautivo(persona: number, c: number, anios: number): void {
+    const sim = this.sim;
+    if (this.prendas.some((p) => p.persona === persona)) return;
+    this.prendas.push({ persona, c, hasta: sim.tick + anios * TICKS_PER_YEAR, nuestra: true, desde: sim.tick, k: 1 });
+    this.version++;
+  }
+
   /** Un joven del clan viene a vivir con nosotros (con su apellido y su cultura). */
   recibirPrenda(c: number, anios: number): boolean {
     const sim = this.sim;
@@ -1054,8 +1068,9 @@ export class Relaciones {
         if (spot === undefined) continue;
         sim.agents.add(spot, p.persona, Tier.Detailed);
         sim.people?.addXp(p.persona, SOCIAL, 200);
-        sim.say(PRENDA.vuelve(n, c));
-        sim.cronica?.record({ t: now, k: HechoTipo.Otro, i: 2, a: p.persona, s: "guerra:prenda_vuelve", x: PRENDA.vuelve(n, c) });
+        const dice = p.k ? PRENDA.vuelveCautivo(n, c) : PRENDA.vuelve(n, c);
+        sim.say(dice);
+        sim.cronica?.record({ t: now, k: HechoTipo.Otro, i: 2, a: p.persona, s: "guerra:prenda_vuelve", x: dice });
       } else {
         const a = pe.agentOf[p.persona];
         if (a >= 0) {
@@ -1375,7 +1390,7 @@ export class Relaciones {
       ]),
       t: this.treguas.map((t) => [t.c, t.hasta, t.dios]),
       tr: this.tributos.map((t) => [t.de, t.c, t.piedra, t.mineral, t.hasta]),
-      p: this.prendas.map((p) => [p.persona, p.c, p.hasta, p.nuestra ? 1 : 0, p.desde]),
+      p: this.prendas.map((p) => (p.k ? [p.persona, p.c, p.hasta, p.nuestra ? 1 : 0, p.desde, 1] : [p.persona, p.c, p.hasta, p.nuestra ? 1 : 0, p.desde])),
       a: this.agravios.map((a) => [a.c, a.k === "sangre" ? 1 : 0, a.p, a.x, a.t]),
       b: this.bodas.map((b) => [b.c, b.a, b.b, b.t, b.card]),
     };
@@ -1396,7 +1411,7 @@ export class Relaciones {
     }));
     this.treguas = d.t.map((a) => ({ c: a[0], hasta: a[1], dios: a[2] }));
     this.tributos = d.tr.map((a) => ({ de: a[0], c: a[1], piedra: a[2], mineral: a[3], hasta: a[4] }));
-    this.prendas = d.p.map((a) => ({ persona: a[0], c: a[1], hasta: a[2], nuestra: a[3] === 1, desde: a[4] }));
+    this.prendas = d.p.map((a) => ({ persona: a[0], c: a[1], hasta: a[2], nuestra: a[3] === 1, desde: a[4], ...(a[5] === 1 ? { k: 1 as const } : {}) }));
     this.agravios = d.a.map((a) => ({ c: a[0], k: a[1] === 1 ? "sangre" : "agravio", p: a[2], x: a[3], t: a[4] }));
     this.bodas = d.b.map((a) => ({ c: a[0], a: a[1], b: a[2], t: a[3], card: a[4] }));
   }

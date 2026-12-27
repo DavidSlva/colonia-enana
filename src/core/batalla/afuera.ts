@@ -347,6 +347,7 @@ export function pasoAsalto(a: Asalto, ma: MapaAsalto, tick: number, seed: number
     out.golpes.push(gl);
   }
   haciaPlaza(b, m, ma);
+  presion(b, m, ma, tick - a.t0);
   // ¿Siguen trabados? (los golpes son pocos por pulso: estar pegados no es calma).
   if (trabados(b, m)) a.tt = tick;
   // Los nuestros en la plaza: lo dicen una vez, y los de la sala honda suben.
@@ -414,6 +415,28 @@ function haciaPlaza(b0: Batalla, m: GameMap, ma: MapaAsalto): void {
     b.eRuta[e] = [ma.pie];
     b.eRi[e] = 0;
     b.eDest[e] = ma.pie;
+  }
+}
+
+/**
+ * Asalto a cabos (2026-12-27): lo que inclina una batalla trabada (ver docs/decisiones.md, "menos parejo"). Corre en
+ * cada pulso, después del ánimo del motor, y no guarda nada (sale de las posiciones y del tick):
+ *  - Su corazón: mientras alguno de los nuestros pisa la plaza (a `corazonDist`), cada escuadra de ellos que todavía
+ *    pelea pierde `presionCorazon` por pulso (abajo esperan sus familias); en sus calles (a `callesDist`),
+ *    `presionCalles`. Con la muralla en pie no llegamos: no pesa.
+ *  - Lejos de casa: desde `cansaDesde` ticks de llegar, cada escuadra nuestra pierde `cansancio` cada `cansaCada`
+ *    pulsos (duermen al raso, la comida contada). El que espera frente a la muralla también se cansa.
+ */
+function presion(b: Batalla, m: GameMap, ma: MapaAsalto, dt: number): void {
+  let d = 99;
+  for (let u = 0; u < b.lado.length; u++) if (b.lado[u] === 0 && b.st[u] === Est.Pelea && m.zOf(b.pos[u]) === 0) d = Math.min(d, cheb(m, b.pos[u], ma.cor));
+  const pr = d <= ASALTO.corazonDist ? ASALTO.presionCorazon : d <= ASALTO.callesDist ? ASALTO.presionCalles : 0;
+  const cansa = dt >= ASALTO.cansaDesde && Math.floor(dt / BATALLA.pulso) % ASALTO.cansaCada === 0;
+  if (!pr && !cansa) return;
+  for (let e = 0; e < b.eLado.length; e++) {
+    if (b.eRota[e]) continue;
+    const q = b.eLado[e] === 1 ? pr : cansa ? ASALTO.cansancio : 0;
+    if (q) b.eMo[e] = Math.max(0, b.eMo[e] - q);
   }
 }
 
