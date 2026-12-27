@@ -1,4 +1,7 @@
-/** Las demos de la guerra, parte 4 (`?demo=batalla&caso=muro|tunel`): arrancan y pasa lo que dicen, sin consola. */
+/**
+ * Las demos de la guerra, parte 4 (`?demo=batalla&caso=muro|tunel`) y parte 7 (`caso=jefe`): arrancan y pasa lo que
+ * dicen, sin consola.
+ */
 import { describe, it, expect } from "vitest";
 import { Sim } from "../core/sim";
 import { Tile } from "../core/map";
@@ -37,5 +40,20 @@ describe("demos de la guerra, parte 4", () => {
     expect(demoBatalla(sim, "tunel")).toMatch(/mandó cavar/);
     for (let k = 0; k < 300 && !dichos.some((t) => /abrieron un túnel/.test(t)); k++) sim.step();
     expect(dichos.some((t) => /abrieron un túnel/.test(t))).toBe(true);
+  }, 60_000);
+
+  it("jefe: en Desquiciado llega un jefe astuto con nombre que ya vino, finge que huye y al irse se dice por qué", () => {
+    const sim = partida(9);
+    const dichos: string[] = [];
+    const say = sim.say.bind(sim);
+    sim.say = (t: string) => (dichos.push(t), say(t));
+    expect(demoBatalla(sim, "jefe")).toMatch(/los guía/);
+    const d = defensaOf(sim)!;
+    expect(d.dif).toBe("caotico");
+    expect(dichos.some((t) => /^Los guía .+: dicen que es astuto/.test(t) && /Ya vino una vez y perdió esa vez/.test(t))).toBe(true);
+    for (let k = 0; k < BATALLA.topeTicks + 10 && d.choqueVivo; k++) sim.step();
+    expect(dichos.some((t) => /«¡Atrás, atrás!»/.test(t))).toBe(true);
+    for (let k = 0; k < 3 * BATALLA.topeTicks && !dichos.some((t) => /^Lo que hicieron/.test(t)); k++) sim.step();
+    expect(dichos.some((t) => /^Lo que hicieron los de la demo \(su jefe, .+, el astuto\): fingieron que huían/.test(t))).toBe(true);
   }, 60_000);
 });

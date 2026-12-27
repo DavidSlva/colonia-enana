@@ -78,9 +78,9 @@ function guerra(sim: Sim, postura: "cerrar" | "salir", n = 14, dias = 7, guardar
 }
 
 /** ¿El grito es el de alguno de estos planes? (el lugar no cuenta). */
-function esGritoDe(t: string, planes: number[]): boolean {
+function esGritoDe(t: string, planes: number[], quien = "El jefe de los Rok"): boolean {
   return planes.some((p) => {
-    const g = PENSAR_TX.grito("El jefe de los Rok", p, "\u0000");
+    const g = PENSAR_TX.grito(quien, p, "\u0000");
     return t.startsWith(g.split("\u0000")[0]);
   });
 }
@@ -138,13 +138,15 @@ describe("guerra, parte 3: solo saben lo que vieron", () => {
   it("P5: lo que grita su jefe es lo que decidió (y vuelto a pensar con lo que sabía, sale igual)", () => {
     for (const dif of ["clasico", "caotico"] as const) {
       const r = guerra(valle(302, dif, true), "cerrar", 14, 7);
-      const gritos = r.dichos.filter((t) => t.startsWith("El jefe de los Rok grita:"));
+      // Parte 7: desde Clásico el jefe grita con su nombre (ver decisiones, "jefes con carácter y memoria").
+      const quien = r.h.jf?.n ?? "El jefe de los Rok";
+      const gritos = r.dichos.filter((t) => t.startsWith(`${quien} grita:`));
       expect(gritos.length).toBeGreaterThan(0);
       const planes = (r.h.dec ?? []).map((x) => x.plan);
       expect(planes.length).toBeGreaterThan(0);
       // Cada grito de plan es el de una decisión anotada (y `anotar` solo anota lo que `verdad` sostiene).
-      for (const g of gritos) if (!/a la vez|A las tiendas/.test(g)) expect(esGritoDe(g, planes)).toBe(true);
-      expect(r.dichos.some((t) => t.startsWith("Lo que hicieron los Rok:") || /se van|Se van/.test(t))).toBe(true);
+      for (const g of gritos) if (!/a la vez|A las tiendas/.test(g)) expect(esGritoDe(g, planes, quien)).toBe(true);
+      expect(r.dichos.some((t) => t.startsWith("Lo que hicieron los Rok") || /se van|Se van/.test(t))).toBe(true);
     }
     // `verdad` es la misma cuenta: con otra creencia no se sostiene.
     const cr = creenciaNueva(820);

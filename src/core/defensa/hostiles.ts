@@ -6,6 +6,7 @@
  * ticks de llegada, de acampar y de irse, así guardar y seguir es igual a no guardar y el camino no entra en el
  * guardado (se rehace al cargar, igual, porque sale del mapa).
  */
+import type { JefeH } from "../batalla/jefes";
 import type { GameMap } from "../map";
 import type { BandoId, GrupoResumido } from "../guerra/api";
 import type { Creencia, Decision } from "../batalla/pensar";
@@ -98,6 +99,12 @@ export interface Hostil {
   cv?: { s: number; b: number; h: number };
   nc?: number[];
   qd?: number;
+  /**
+   * La guerra, parte 7 (jefes con carácter y memoria): su jefe, con nombre, carácter, rasgos, lo que recuerda de otras
+   * guerras contra nosotros y cómo le va en esta. Solo las huestes de un pueblo llegadas desde la parte 7 (no las bestias):
+   * con alguno el bloque "defensa" pasa a FORMAT 3.
+   */
+  jf?: JefeH;
 }
 
 /** Un camino de marcha: casillas desde el borde hasta la boca (inclusive). */
