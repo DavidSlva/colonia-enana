@@ -6791,4 +6791,8 @@ En `src/client/batalla-demo.test.ts`, la demo `paz`.
 
 **Demos (sin consola, no se autoguardan).** `?demo=batalla&caso=mina` (en Desquiciado: se oye el pico, los nuestros cavan la contramina y les hunden el techo). La demo `tunel` de la parte 4 sigue mostrando el túnel que se abre: ahora empieza con el túnel de horas que se oyó tarde (la contramina no llega), porque con la parte 6 el túnel oído a tiempo se corta (su prueba no se tocó). La cámara no se mueve sola.
 
+**Huella.** La semilla 2026 de `eras-jugables` tiene un asedio en Clásico antes del día 30: golpean la puerta, sale la carta de la puerta de piedra, la partida la acepta y la levanta, así que su `stateHash` cambia a propósito (sin vecinos 1995654351 → 4261905157, con vecinos 4172634347 → 576034153). Con `RUEDA_DIF.clasico` = 0 vuelve a 1995654351: el humo y el relevo no cambian nada ahí. Las semillas 7 y 31, igual.
+
+**Corrida completa** (`REGISTRO=0 nice npm test`, en dos mitades `--shard`, sin commits nuevos en main): mitad 2, 1168 pruebas en 116 archivos, todo pasa; mitad 1, 1102 de 1105: la huella de arriba (actualizada y vuelta a correr: pasa) y dos de costo con la máquina cargada (carga ~10), `plano-frio` y `sociedad2` (500 creyentes: 17,5 ms contra 10), que pasan solas y no tocan nada de esta rama.
+
 **Pendiente.** Quemar la leña del montón (hoy los huertos y la puerta); bajar a pelear dentro del túnel (hoy la contramina lo hunde al llegar); que el humo de la boca lo encienda el jugador a mano; relevos del enemigo si algún día practican; la wiki de DF respondió 429 en "Siege" y "Smoke": revisar asedios y humo de DF cuando responda.
