@@ -6829,4 +6829,6 @@ En `src/client/batalla-demo.test.ts`, la demo `paz`.
 
 **Corrida completa** (`REGISTRO=0 nice npm test`, en dos mitades `--shard`, sin commits nuevos en main): mitad 2, 1168 pruebas en 116 archivos, todo pasa; mitad 1, 1102 de 1105: la huella de arriba (actualizada y vuelta a correr: pasa) y dos de costo con la máquina cargada (carga ~10), `plano-frio` y `sociedad2` (500 creyentes: 17,5 ms contra 10), que pasan solas y no tocan nada de esta rama.
 
+Tras unir main otra vez (ciudades-4, sin conflictos) se corrió la batería de nuevo, una vez: mitad 1, 1103 de 1103; mitad 2, 1180 de 1181 (la intermitente `mapa-grande`, que sola pasa: 10 de 10). La huella con vecinos de la semilla 2026 sigue en 576034153. Build: principal 237,3 KB.
+
 **Pendiente.** Quemar la leña del montón (hoy los huertos y la puerta); bajar a pelear dentro del túnel (hoy la contramina lo hunde al llegar); que el humo de la boca lo encienda el jugador a mano; relevos del enemigo si algún día practican; la wiki de DF respondió 429 en "Siege" y "Smoke": revisar asedios y humo de DF cuando responda.
