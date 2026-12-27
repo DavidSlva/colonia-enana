@@ -16,6 +16,10 @@
  * trae a un jefe astuto con nombre que ya vino una vez y perdió, y que sabe que salimos: en el campo finge que huye
  * («¡Atrás, atrás!»), y si los nuestros salen tras ellos se da vuelta con la escuadra escondida; al irse, la barra dice
  * por qué lo hizo y en qué se equivocó. `jefe-arrojado` y `jefe-paciente` traen a los otros dos caracteres (sin fingir).
+ * "Organizar en paz": `paz` organiza la milicia antes de que
+ * lleguen (todos armados en tres escuadras: escudos en fila cerrada que practicaron cerrarla, una de golpe que se releva
+ * y persigue, y cuidadores atrás; los niños al fondo; la práctica dada para la demo) y salen al campo: el panel 🛡 muestra
+ * las escuadras con lo que les pusiste.
  */
 import type { Sim } from "../core/sim";
 import { Tile } from "../core/map";
@@ -29,6 +33,8 @@ import { TICKS_POR_HORA } from "../core/guerra/api";
 import { elaboracionOf } from "../core/elaboracion";
 import { armasOf, ARMERO } from "../core/elaboracion/armas";
 import { Arma, Grado, MAT_FIBRA } from "../content/formas";
+import { Papel } from "../content/batalla";
+import { CampoMil } from "../content/milicia";
 
 export function demoBatalla(sim: Sim, caso: string): string {
   const d = defensaOf(sim);
@@ -69,6 +75,7 @@ export function demoBatalla(sim: Sim, caso: string): string {
   sim.stock.food = Math.max(sim.stock.food, 500);
   sim.apply({ type: "defensa", act: "armar", on: true });
   if (caso === "escuadras") darHondas(sim, 4);
+  if (caso === "paz") organizar(sim);
   // Parte 7: el jefe de la demo, como si su pueblo ya lo recordara (vino una vez y perdió).
   const jefeCaso = caso === "jefe" ? Caracter.Astuto : caso === "jefe-arrojado" ? Caracter.Arrojado : caso === "jefe-paciente" ? Caracter.Paciente : -1;
   if (jefeCaso >= 0) {
@@ -112,10 +119,11 @@ export function demoBatalla(sim: Sim, caso: string): string {
     h.cr.hab = [0, 100];
     h.cr.nos = 16;
   }
-  if (caso === "campo" || caso === "escuadras" || caso === "rodean" || jefeCaso >= 0 || !d.bocas().length) {
+  if (caso === "campo" || caso === "escuadras" || caso === "rodean" || caso === "paz" || jefeCaso >= 0 || !d.bocas().length) {
     h.fase = FaseHostil.Acampan;
     h.postura = "salir";
     priv.empezar(h, "campo");
+    if (caso === "paz") return "Demo: la milicia que organizaste en paz sale al campo: escudos en fila cerrada, los de golpe que persiguen y los cuidadores atrás.";
     if (jefeCaso >= 0) return `Demo: los guía ${h.jf?.n ?? "su jefe"}; salimos al paso. Escuchen lo que grita.`;
     return caso === "rodean" ? "Demo: salimos al paso y ellos saben que salimos: miren los costados." : "Demo: salimos al paso; la batalla es en el campo.";
   }
@@ -128,6 +136,33 @@ export function demoBatalla(sim: Sim, caso: string): string {
   }
   priv.empezar(h, "boca");
   return "Demo: bajan por la boca abierta; se pelea al pie de la escalera.";
+}
+
+/**
+ * "Organizar en paz", solo la demo: las órdenes de milicia que daría un jugador (por `sim.apply`, como desde el panel),
+ * en tres escuadras, y la práctica dada (lo que tardaría semanas).
+ */
+function organizar(sim: Sim): void {
+  const d = defensaOf(sim)!;
+  const mil = (n: number, p: number, pos: number) => sim.apply({ type: "defensa", act: "mil", n, p, pos });
+  mil(0, CampoMil.Ninos, 1); // la primera orden congela lo de los cabos
+  const todos = d.mil.esc.flatMap((e) => e.g);
+  todos.forEach((p, k) => {
+    const n = k % 3;
+    if (n < d.mil.esc.length && d.mil.esc[n].g.includes(p)) return;
+    mil(Math.min(n, d.mil.esc.length), CampoMil.Pasa, p);
+  });
+  const E = d.mil.esc.length;
+  mil(0, CampoMil.Papel, Papel.Escudos);
+  mil(0, CampoMil.Forma, 1);
+  mil(0, CampoMil.Practica, 0);
+  if (E >= 2) {
+    mil(1, CampoMil.Papel, Papel.Golpe);
+    mil(1, CampoMil.Practica, 2);
+    mil(1, CampoMil.Sigue, 1);
+  }
+  if (E >= 3) mil(2, CampoMil.Papel, Papel.Cuidadores);
+  for (const e of d.mil.esc) if (e.pr >= 0) e.d[e.pr] = 32;
 }
 
 /** Parte 2, solo la demo: `n` de los de arriba con una honda de fibra en la mano (lo que llevaban vuelve al estante). */

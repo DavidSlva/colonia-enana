@@ -7,6 +7,7 @@
  */
 import type { GameMap } from "../map";
 import { BATALLA, BATALLA_DIF, BATALLA_TX, Modo, Papel, Tiro } from "../../content/batalla";
+import { MILICIA } from "../../content/milicia";
 import type { DificultadId } from "../../content/dificultad";
 import { asegurar, local, puestosDe, Est, Plan, type Batalla, type BatallaP2 } from "./motor";
 import { vistaLibreMapa } from "./pensar";
@@ -99,6 +100,77 @@ export function planCabos(b0: Batalla, m: GameMap, dif: DificultadId, ancla = -1
     }
   }
   return { n, honderos };
+}
+
+/** Lo que la milicia organizada en paz pone a una escuadra de la batalla (−1 en cada campo: lo del cabo). */
+export interface AjusteMil {
+  pa: number;
+  fo: number;
+  mo: number;
+  vu: number;
+  /** Persiguen al que huye (1) o no (0, −1). */
+  si: number;
+  /** Grado de cada práctica (cerrar, tirar, relevo, callados), 0..3. */
+  g: readonly number[];
+}
+
+/**
+ * "Organizar en paz": después del plan de los cabos, lo que el jugador dejó puesto en paz para cada escuadra (por su
+ * índice en la batalla). Lo que no se puede cumplir (honderos sin hondas, hostigar sin ser honderos) queda como lo puso
+ * el cabo. Los grados de la práctica y el perseguir van a `eGr`/`ePe` (solo existen si hay milicia).
+ */
+export function aplicarMilicia(b0: Batalla, aj: readonly (AjusteMil | null)[], lazos: readonly number[] = []): void {
+  const b = asegurar(b0);
+  const E = b.eLado.length;
+  // Quién va con quién: cada lazo dentro de una escuadra la sostiene al empezar (hasta un tope); al caer uno, duele.
+  const lz: number[] = [];
+  const sosten = new Array<number>(E).fill(0);
+  for (let i = 0; i + 1 < lazos.length; i += 2) {
+    const u = lazos[i], v = lazos[i + 1];
+    if (u < 0 || v < 0 || u >= b.lado.length || v >= b.lado.length || b.es[u] !== b.es[v] || b.lado[u] !== 0) continue;
+    lz.push(u, v);
+    sosten[b.es[u]] += MILICIA.lazoSosten;
+  }
+  if (lz.length) {
+    b.lzP = lz;
+    for (let e = 0; e < E; e++) if (sosten[e]) {
+      const s = Math.min(MILICIA.lazoSostenMax, sosten[e]);
+      b.eMo[e] += s;
+      b.eMo0[e] += s;
+    }
+  }
+  b.eGr = new Array(E * 4).fill(0);
+  b.ePe = new Array(E).fill(0);
+  for (let e = 0; e < E && e < aj.length; e++) {
+    const a = aj[e];
+    if (!a || b.eLado[e] !== 0) continue;
+    for (let k = 0; k < 4; k++) b.eGr[e * 4 + k] = Math.max(0, Math.min(3, a.g[k] | 0));
+    b.ePe[e] = a.si === 1 ? 1 : 0;
+    if (a.pa >= 0 && a.pa <= Papel.Cuidadores && a.pa !== b.ePa[e]) {
+      let ok = true;
+      if (a.pa === Papel.Honderos) {
+        let tot = 0, hon = 0;
+        for (let u = 0; u < b.lado.length; u++) if (b.es[u] === e) {
+          tot++;
+          if (b.ti[u] === Tiro.Honda) hon++;
+        }
+        ok = hon * 2 >= tot;
+      }
+      if (ok) {
+        b.ePa[e] = a.pa;
+        b.eFo[e] = a.pa === Papel.Escudos || a.pa === Papel.Lanzas ? 1 : 0;
+        if (a.pa !== Papel.Honderos) {
+          if (b.eModo[e] === Modo.Hostigar) b.eModo[e] = b.eModoC[e] = b.plan === Plan.Campo ? Modo.Empujar : Modo.Aguantar;
+          b.eRuta[e] = [];
+          b.eDest[e] = -1;
+        }
+      }
+    }
+    if (a.fo === 0 || a.fo === 1) b.eFo[e] = a.fo;
+    if (a.mo >= 0 && a.mo <= Modo.Hostigar && (a.mo !== Modo.Hostigar || b.ePa[e] === Papel.Honderos)) b.eModo[e] = b.eModoC[e] = a.mo;
+    if (b.ePa[e] === Papel.Cuidadores) b.eModo[e] = b.eModoC[e] = Modo.Aguantar;
+    if (a.vu >= 10 && a.vu <= 100) b.eVu[e] = a.vu;
+  }
 }
 
 /** La casilla caminable de la caja más cercana a x, y, z (hasta 2 casillas), o −1. */
@@ -216,7 +288,7 @@ export function ordenar(b0: Batalla, m: GameMap, o: OrdenBatalla): string | null
       return null;
     case "papel": {
       const p = o.p;
-      if (!Number.isInteger(p) || p < 0 || p > 3) return BATALLA_TX.noEscuadra;
+      if (!Number.isInteger(p) || p < 0 || p > Papel.Cuidadores) return BATALLA_TX.noEscuadra;
       if (p === Papel.Honderos) {
         let tot = 0, hon = 0;
         for (let u = 0; u < b.lado.length; u++) if (b.es[u] === q && enPie(b.st[u])) {
@@ -228,6 +300,7 @@ export function ordenar(b0: Batalla, m: GameMap, o: OrdenBatalla): string | null
       b.ePa[q] = p;
       b.eFo[q] = p === Papel.Escudos || p === Papel.Lanzas ? 1 : 0;
       if (p !== Papel.Honderos && b.eModo[q] === Modo.Hostigar) b.eModo[q] = Modo.Aguantar;
+      if (p === Papel.Cuidadores) b.eModo[q] = Modo.Aguantar;
       b.eMa[q] = 1;
       return null;
     }

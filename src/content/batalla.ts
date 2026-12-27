@@ -100,6 +100,10 @@ export const enum Papel {
   Lanzas = 1,
   Honderos = 2,
   Golpe = 3,
+  /** "Organizar en paz": tapan la puerta mientras la golpean. */
+  Zapadores = 4,
+  /** "Organizar en paz": se quedan atrás y sacan a los caídos. */
+  Cuidadores = 5,
 }
 /** Cómo pelea una escuadra (las cuatro opciones del estandarte). */
 export const enum Modo {
@@ -138,8 +142,8 @@ export const BATALLA_TX = {
   donde: { campo: "Se pelea en el campo, frente a la boca", boca: "Se pelea al pie de la boca", puerta: "Golpean la puerta de la boca" } as Record<string, string>,
   nuestrosHuyen: "Una de nuestras filas se rompió y corre adentro.",
   // Parte 2: las escuadras, sus papeles, el plan de los cabos y las órdenes (con la razón cuando no se cumplen).
-  papel: ["Escudos", "Lanzas", "Honderos", "Golpe"] as readonly string[],
-  papelIcono: ["🛡", "🔱", "🪨", "🪓"] as readonly string[],
+  papel: ["Escudos", "Lanzas", "Honderos", "Golpe", "Zapadores", "Cuidadores"] as readonly string[],
+  papelIcono: ["🛡", "🔱", "🪨", "🪓", "⛏", "🩹"] as readonly string[],
   modo: ["Aguantar", "Empujar", "Hostigar", "Volver"] as readonly string[],
   escuadra: (cabo: string) => `Escuadra de ${cabo}`,
   /** Lo que el cabo quiere hacer (la tarjeta lo muestra; con el plan de la postura). */
@@ -147,6 +151,8 @@ export const BATALLA_TX = {
     if (espera) return "Esperan escondidos la señal";
     if (modo === 3) return "Vuelven adentro dando la cara";
     if (ruta) return modo === 1 ? "Van por el camino que marcaste y cargan" : "Van por el camino que marcaste y aguantan allí";
+    if (papel === 5) return "Se quedan atrás y sacan a los caídos";
+    if (papel === 4 && plan === 2) return "Tapan la puerta mientras la golpean";
     if (papel === 2) return modo === 2 ? "Tiran piedras desde atrás y se apartan si llegan" : "Tiran piedras desde donde están";
     if (plan === 0) return modo === 1 ? (papel === 1 ? "Salen detrás de los escudos y pinchan desde la segunda fila" : "Salen al paso y cargan") : "Aguantan en el campo";
     if (plan === 2) return "Esperan detrás de la puerta";
