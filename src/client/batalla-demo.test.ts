@@ -75,3 +75,19 @@ describe("demos de la guerra, parte 4", () => {
     expect(dichos.some((t) => /^Lo que hicieron los de la demo \(su jefe, .+, el astuto\): fingieron que huían/.test(t))).toBe(true);
   }, 60_000);
 });
+
+describe("demo de la guerra de cada era (parte 8)", () => {
+  it("era: `?demo=batalla&caso=era&era=5&ellos=6` arma la batalla con esas eras, sus tiradores y la línea de quién va adelante", () => {
+    const sim = partida(10);
+    const dichos: string[] = [];
+    const say = sim.say.bind(sim);
+    sim.say = (t: string) => (dichos.push(t), say(t));
+    expect(demoBatalla(sim, "era:5:6")).toMatch(/Pólvora/);
+    const d = defensaOf(sim)!;
+    const b = d.choqueVivo!.bat!;
+    expect(b.er).toEqual([5, 6]);
+    expect(b.ti!.some((t, u) => b.lado[u] === 1 && t === 2)).toBe(true);
+    expect(dichos.some((t) => /una era adelante/.test(t))).toBe(true);
+    for (let k = 0; k < 200 && d.choqueVivo; k++) sim.step();
+  }, 60_000);
+});

@@ -35,10 +35,27 @@ import { armasOf, ARMERO } from "../core/elaboracion/armas";
 import { Arma, Grado, MAT_FIBRA } from "../content/formas";
 import { Papel } from "../content/batalla";
 import { CampoMil } from "../content/milicia";
+import { GUERRA_ERAS, GUERRA_ERAS_TX } from "../content/guerra-eras";
 
-export function demoBatalla(sim: Sim, caso: string): string {
+/** La guerra, parte 8: la línea de la demo de las eras. */
+function demoEraTx([a, b]: [number, number]): string {
+  return `Demo: nosotros con lo de ${GUERRA_ERAS_TX.era[a]} (${GUERRA_ERAS_TX.lleva[a]}); ellos con lo de ${GUERRA_ERAS_TX.era[b]}.`;
+}
+
+export function demoBatalla(sim: Sim, caso0: string): string {
   const d = defensaOf(sim);
   if (!d) return "Sin la defensa no hay batalla.";
+  // La guerra, parte 8: "era:N:M" (campo) o "era-puerta:N:M" (la boca cerrada): las eras de la batalla, solo en la demo.
+  let caso = caso0;
+  let eras: [number, number] | null = null;
+  if (/^era(-puerta)?:/.test(caso0)) {
+    const [k, a, b] = caso0.split(":");
+    const top = GUERRA_ERAS.length - 1;
+    eras = [Math.max(0, Math.min(top, Number(a) | 0)), Math.max(0, Math.min(top, Number(b) | 0))];
+    caso = k === "era-puerta" ? "puerta" : "escuadras";
+    d.erasForzadas = eras;
+    if (d.dif === "calmo" && k === "era-puerta") d.dif = "clasico"; // en Calmo no rompen nada tuyo
+  }
   const m = sim.map;
   const ag = sim.agents;
   let a0 = -1;
@@ -123,6 +140,7 @@ export function demoBatalla(sim: Sim, caso: string): string {
     h.fase = FaseHostil.Acampan;
     h.postura = "salir";
     priv.empezar(h, "campo");
+    if (eras) return demoEraTx(eras);
     if (caso === "paz") return "Demo: la milicia que organizaste en paz sale al campo: escudos en fila cerrada, los de golpe que persiguen y los cuidadores atrás.";
     if (jefeCaso >= 0) return `Demo: los guía ${h.jf?.n ?? "su jefe"}; salimos al paso. Escuchen lo que grita.`;
     return caso === "rodean" ? "Demo: salimos al paso y ellos saben que salimos: miren los costados." : "Demo: salimos al paso; la batalla es en el campo.";
@@ -132,6 +150,7 @@ export function demoBatalla(sim: Sim, caso: string): string {
   if (caso === "puerta") {
     priv.cerrarBocas();
     priv.empezar(h, "puerta");
+    if (eras) return demoEraTx(eras);
     return "Demo: golpean la barricada de la boca.";
   }
   priv.empezar(h, "boca");

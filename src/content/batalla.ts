@@ -22,6 +22,8 @@ export const BATALLA = {
    * hora (5): con todos trabados da los mismos golpes por hora que el lance de antes.
    */
   golpeDiv: 750,
+  /** La guerra, parte 8: cuánto pesa cada punto de metal de la era de quien pega (y de armadura de quien recibe), en %. [M] */
+  eraMetalPct: 5,
   /** Tope de la probabilidad de un golpe por pulso (por mil). */
   golpeTope: 900,
   /** Por la espalda o el costado (según el rumbo de su escuadra), y a quien huye. % [M] */

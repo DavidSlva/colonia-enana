@@ -105,6 +105,11 @@ export interface Hostil {
    * con alguno el bloque "defensa" pasa a FORMAT 3.
    */
   jf?: JefeH;
+  /**
+   * La guerra, parte 8 (la guerra de cada era): las eras con que pelean [nuestra al llegar, la suya], fijas para toda
+   * la guerra con esta hueste. Sin el campo (llegada antes, o sin el módulo de las eras), la batalla de antes.
+   */
+  er?: number[];
 }
 
 /** Un camino de marcha: casillas desde el borde hasta la boca (inclusive). */

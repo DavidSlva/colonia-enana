@@ -16,9 +16,17 @@ import { F, NUM_FACETS } from "../people/data";
 import { armasDe, luchadoresExtra, type GanchosGuerra, type ChoqueEntrada, type GrupoResumido, type Luchador, type Lugar } from "../guerra/api";
 import { resolverResumido, fuerzaLuchador, type ResumidoOpciones } from "../guerra/formula";
 import type { DificultadId } from "../../content/dificultad";
+import { guerraEra } from "../../content/guerra-eras";
 
 /** Un enemigo típico por era del clan (combate, arma y armadura en puntos del contrato). */
 export const ENEMIGO = { combate: 5, arma: 6, armadura: 4 } as const;
+
+/** La guerra, parte 8: el arma y la armadura de un enemigo típico de la era `era` (−1: el de antes). */
+export function enemigoDeEra(era: number): { arma: number; armadura: number } {
+  if (era <= 0) return { arma: ENEMIGO.arma, armadura: ENEMIGO.armadura };
+  const g = guerraEra(era);
+  return { arma: ENEMIGO.arma + g.arma, armadura: ENEMIGO.armadura + g.armadura };
+}
 
 /** Colonos N0 adultos vivos, en orden de ranura. */
 export function adultos(sim: Sim): number[] {
@@ -87,9 +95,11 @@ export function nuestros(sim: Sim, g: GanchosGuerra, guardia: readonly number[],
 }
 
 /** El grupo enemigo de `n` cabezas (si quien lo manda no trae su fuerza), con su jefe con nombre. */
-export function grupoEnemigo(n: number, jefe: string): GrupoResumido {
-  const una = fuerzaLuchador({ agente: 0, persona: -1, combate: ENEMIGO.combate, arma: ENEMIGO.arma, armadura: ENEMIGO.armadura, animo: 0, causa: "" });
-  const j: Luchador = { agente: 0, persona: -1, combate: ENEMIGO.combate + 3, arma: ENEMIGO.arma + 2, armadura: ENEMIGO.armadura + 2, animo: 20, causa: jefe };
+export function grupoEnemigo(n: number, jefe: string, era = -1): GrupoResumido {
+  // La guerra, parte 8: el metal y la armadura de su era (sin era, el de antes).
+  const e = enemigoDeEra(era);
+  const una = fuerzaLuchador({ agente: 0, persona: -1, combate: ENEMIGO.combate, arma: e.arma, armadura: e.armadura, animo: 0, causa: "" });
+  const j: Luchador = { agente: 0, persona: -1, combate: ENEMIGO.combate + 3, arma: e.arma + 2, armadura: e.armadura + 2, animo: 20, causa: jefe };
   return { n: Math.max(1, n), fuerza: una * Math.max(1, n), aguante: 0, nombrados: [j], causa: `uno de los suyos` };
 }
 

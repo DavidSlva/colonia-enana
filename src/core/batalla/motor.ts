@@ -18,6 +18,7 @@ import type { Grado } from "../guerra/api";
 import type { DificultadId } from "../../content/dificultad";
 import { BATALLA, Modo, Papel, Tiro } from "../../content/batalla";
 import { MILICIA } from "../../content/milicia";
+import { guerraEra, type GuerraEra } from "../../content/guerra-eras";
 
 /** Estado de una unidad. */
 export const enum Est {
@@ -152,7 +153,19 @@ export interface Batalla {
   eGr?: number[];
   ePe?: number[];
   lzP?: number[];
+  /**
+   * Parte 8 (la guerra de cada era): la era de cada lado [nuestra, de ellos] (−1: sin era, como antes). Sin esto (una
+   * batalla guardada antes, sin el módulo de las eras) todo es lo de antes. `oq`: las órdenes nuestras que todavía van
+   * de boca en boca (tick en que llegan y la orden); las aplica quien usa el motor.
+   */
+  er?: number[];
+  oq?: { t: number; o: Record<string, unknown> }[];
+  /** Parte 8: ya se dijo en la barra que la orden tarda (una vez por batalla). */
+  oqD?: 1;
 }
+
+/** Parte 8: lo de la era de un lado (sin `er`, la era 0, que son los números de antes). */
+export const eraDe = (b: Batalla, lado: number): GuerraEra => guerraEra(b.er ? (b.er[lado] ?? -1) : -1);
 
 /** Grado (0..3) de la práctica `k` de la escuadra `e` (0 sin la milicia). */
 export const gradoDe4 = (b: Batalla, e: number, k: number): number => (b.eGr ? b.eGr[e * 4 + k] | 0 : 0);
@@ -576,7 +589,7 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
     if (romDe[mejor] > 0) {
       const q = romDe[mejor] - 1;
       const acu = b.romAcu!, hp = b.romHp!;
-      acu[q] += b.fz[u];
+      acu[q] += Math.floor((b.fz[u] * eraDe(b, b.lado[u]).asedio) / 100);
       b.rU = tick;
       while (acu[q] >= R.muroDiv && hp[q] > 0) (acu[q] -= R.muroDiv), hp[q]--;
       if (hp[q] <= 0) {
@@ -713,7 +726,7 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
         const conRuta = (b.lado[u] === 0 || !!b.p3) && b.eRi[e] < b.eRuta[e].length && hacia[e] !== null;
         // Los honderos tiran desde donde están si tienen a alguien a tiro (y se apartan si hostigan y se les vienen).
         if (b.ePa[e] === Papel.Honderos && md !== Modo.Empujar && !conRuta) {
-          const r = aTiro(b, m, u, R.hondaAlcance);
+          const r = aTiro(b, m, u, eraDe(b, b.lado[u]).tiro.alcance);
           if (r >= 0) {
             if (md === Modo.Hostigar && r <= R.hostigaDist) {
               const k = vecinos(b, m, l, vs);
@@ -743,9 +756,10 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
           if (b.ePa[e] === Papel.Cuidadores) va = dl <= 1; // los cuidadores no salen a pelear: se defienden si llegan
           else if (!va) {
             // Aguantar: van si alguien está cerca, si su escuadra pelea o si una escuadra vecina pelea (no se salta).
-            const alcance = quieto + (b.ePa[e] === Papel.Honderos ? R.hondaAlcance : 0);
+            const ge = eraDe(b, b.lado[u]);
+            const alcance = quieto + (b.ePa[e] === Papel.Honderos ? ge.tiro.alcance : 0);
             va = dl <= alcance || traba[e] === 1;
-            if (!va && dl <= R.ayudaDist + alcance) for (let f = 0; f < E && !va; f++) if (traba[f] && b.eLado[f] === b.lado[u] && !b.eEsp[f]) va = true;
+            if (!va && dl <= ge.ayuda + alcance) for (let f = 0; f < E && !va; f++) if (traba[f] && b.eLado[f] === b.lado[u] && !b.eEsp[f]) va = true;
           }
           if (va && dl > 1 && dl !== LEJOS) d = dE;
           else if ((b.lado[u] === 0 || b.p3) && hacia[e] && !(va && dl <= 1)) {
@@ -845,7 +859,7 @@ function aTiro(b: Batalla, m: GameMap, u: number, r: number): number {
 /** Los blancos de la honda de `u`: los vivos del otro lado más cercanos a tiro (todos a la misma distancia). */
 function blancosHonda(b: Batalla, m: GameMap, u: number, out: number[]): number {
   const p = b.pos[u], x = m.xOf(p), y = m.yOf(p), z = m.zOf(p);
-  let best = R.hondaAlcance + 1, k = 0;
+  let best = eraDe(b, b.lado[u]).tiro.alcance + 1, k = 0;
   for (let v = 0; v < b.lado.length; v++) {
     if (b.lado[v] === b.lado[u] || !vivo(b.st[v])) continue;
     const q = b.pos[v];
@@ -997,7 +1011,10 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
     res.golpes.push({ u, v, grado: h.grado, avisoHoras: h.avisoHoras, enElActo: h.enElActo, secuela: h.secuela });
     if (h.grado !== "leve") cae[v] = 1;
   };
-  const tira = Math.floor((tick - b.t0) / R.pulso) % R.hondaCada === 0;
+  // Parte 8: cada lado tira con el arma de su era (honda, ballesta, arcabuz, fusil), cada tantos pulsos.
+  const ge0 = eraDe(b, 0), ge1 = eraDe(b, 1);
+  const kp = Math.floor((tick - b.t0) / R.pulso);
+  const tiraL = [kp % ge0.tiro.cada === 0, kp % ge1.tiro.cada === 0];
   // Organizar en paz: mientras alguno de ellos huye, la escuadra que persigue se desarma (pierde la defensa de la fila).
   let persiguen = false;
   if (b.ePe && b.ePe.some((x) => x === 1)) for (let u = 0; u < N && !persiguen; u++) if (b.lado[u] === 1 && b.st[u] === Est.Huye) persiguen = true;
@@ -1009,39 +1026,49 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
     if (b.hel[u]) continue;
     // Parte 2: sin nadie al lado, la lanza pincha desde la segunda fila y la honda tira de lejos.
     let v = -1, tipo = 100, lejos = false;
+    const geU = b.lado[u] ? ge1 : ge0;
     if (k) v = cand[k > 1 ? rng.int(k) : 0];
     else if (b.ti[u] === Tiro.Lanza) {
       const kk = lanzaBlancos(b, m, u, cand);
       if (kk) {
         v = cand[kk > 1 ? rng.int(kk) : 0];
-        tipo = R.lanzaPct;
+        tipo = geU.lanza;
       }
-    } else if (b.ti[u] === Tiro.Honda && tira) {
+    } else if (b.ti[u] === Tiro.Honda && tiraL[b.lado[u]]) {
       const kk = blancosHonda(b, m, u, cand);
       if (kk) {
         v = cand[kk > 1 ? rng.int(kk) : 0];
-        tipo = R.hondaPct + MILICIA.tirarPct * gradoDe4(b, b.es[u], 1);
+        tipo = geU.tiro.pct + MILICIA.tirarPct * gradoDe4(b, b.es[u], 1);
         lejos = true;
       }
     }
     if (v < 0) continue;
     if (!lejos) trabado[v] = 1;
     let pm = Math.floor((b.fz[u] * 1000) / R.golpeDiv);
-    const piso = 60 + MILICIA.relevoPct * gradoDe4(b, b.es[u], 2); // relevarse: se cansan menos
+    const piso = geU.piso + MILICIA.relevoPct * gradoDe4(b, b.es[u], 2); // relevarse: se cansan menos (parte 8: el relevo de filas del Hierro)
     pm = Math.floor((pm * (piso + Math.floor(((100 - piso) * b.ali[u]) / 100))) / 100);
     if (tipo !== 100) pm = Math.floor((pm * tipo) / 100);
+    // Parte 8: el metal de su era contra la armadura de la del otro (con las mismas eras se compensa casi entero).
+    if (b.er) {
+      const geW = b.lado[v] ? ge1 : ge0;
+      pm = Math.floor((pm * (100 + R.eraMetalPct * geU.arma)) / (100 + R.eraMetalPct * geW.armadura));
+    }
     if (b.ePa[b.es[u]] === Papel.Golpe) pm = Math.floor((pm * R.golpePct) / 100);
     if (b.lado[u] === 1 && debil) pm = Math.floor((pm * (1000 - debil)) / 1000);
-    if (b.lado[u] === 0 && b.plan !== Plan.Campo) pm = Math.floor((pm * b.muroPct) / 100);
+    if (b.lado[u] === 0 && b.plan !== Plan.Campo) pm = Math.floor((pm * muroContra(b.muroPct, ge1)) / 100);
     if (b.st[v] === Est.Huye) pm = Math.floor((pm * R.huyePct) / 100);
     else {
       if (!lejos && ataques(v) >= 3) pm = Math.floor((pm * R.flancoPct) / 100);
       // La defensa de la fila: solo la cerrada (escudos y lanzas); contra las piedras, los escudos juntos las paran.
+      const geV = b.lado[v] ? ge1 : ge0;
       if (b.eFo[b.es[v]] === 1 && !(persiguen && b.ePe![b.es[v]] === 1)) {
-        const am = Math.min(R.vecinosMax, amigosAlLado(b, m, v));
-        pm = Math.floor((pm * (100 - (R.vecinoPct + MILICIA.cerrarPct * gradoDe4(b, b.es[v], 0)) * am)) / 100);
-        if (lejos) pm = Math.floor((pm * 100) / R.piedrasFilaPct);
+        // Parte 8: el muro de escudos (desde el Asentamiento) cuenta un compañero más; contra la pólvora, el escudo no para el tiro.
+        const am = Math.min(geV.fila, amigosAlLado(b, m, v));
+        pm = Math.floor((pm * Math.max(0, 100 - (R.vecinoPct + MILICIA.cerrarPct * gradoDe4(b, b.es[v], 0)) * am)) / 100);
+        if (lejos && !geU.perfora) pm = Math.floor((pm * 100) / R.piedrasFilaPct);
       }
+      // Parte 8: la trinchera (desde el Vapor) tapa del tiro a la escuadra que aguanta en su puesto.
+      if (lejos && geV.trinchera < 100 && b.eModo[b.es[v]] === Modo.Aguantar) pm = Math.floor((pm * geV.trinchera) / 100);
     }
     golpe(u, v, pm);
   }
@@ -1054,7 +1081,7 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
       if (b.lado[u] !== 1 || b.st[u] !== Est.Pelea || dist(m, b.pos[u], b.puerta) > 2 || m.zOf(b.pos[u]) !== m.zOf(b.puerta)) continue;
       junto.push(u);
       if (cuantos < 3 && !b.hel[u]) {
-        suma += Math.floor((b.fz[u] * (1000 - debil)) / 1000);
+        suma += Math.floor((Math.floor((b.fz[u] * ge1.asedio) / 100) * (1000 - debil)) / 1000);
         cuantos++;
       }
     }
@@ -1159,7 +1186,7 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
         if (f === e || b.eRota[f] || b.eLado[f] !== b.eLado[e]) continue;
         let ve = false;
         for (let u = 0; u < N && !ve; u++) if (b.es[u] === f && b.st[u] === Est.Pelea && dist(m, b.pos[u], ancla) <= R.vecinoRompeDist) ve = true;
-        if (ve) b.eMo[f] = Math.max(0, b.eMo[f] - R.vecinoRompe);
+        if (ve) b.eMo[f] = Math.max(0, b.eMo[f] - Math.floor((R.vecinoRompe * eraDe(b, b.eLado[f]).contagio) / 100));
       }
   }
   // ¿Queda alguien peleando (o llegando) de cada lado?
@@ -1168,6 +1195,11 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
   if (b.reserva > 0) hay[1] = true;
   res.cede = !hay[0] && !hay[1] ? 2 : !hay[0] ? 0 : !hay[1] ? 1 : -1;
   return res;
+}
+
+/** Parte 8: lo que vale el muro de los nuestros contra ellos (el cañón baja la parte sobre 100). */
+function muroContra(muroPct: number, ellos: GuerraEra): number {
+  return muroPct <= 100 ? muroPct : 100 + Math.floor(((muroPct - 100) * ellos.muroContra) / 100);
 }
 
 /** Ánimo de un lado para la vista y el aguante de siempre (promedio de sus escuadras, pesado por cabezas). */

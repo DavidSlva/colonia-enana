@@ -95,7 +95,9 @@ import {
 import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador, herida, gradoDe, FORMULA } from "../guerra/formula";
 import { DEFENSA_DIF, DEF, MIEDO, MIEDO_DIF, MIEDO_TX, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
 import { DIFICULTAD_POR_DEFECTO, dificultadDe, type DificultadId } from "../../content/dificultad";
-import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, esperar, lugarDe, ENEMIGO, type Espera } from "./choque";
+import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, enemigoDeEra, esperar, lugarDe, ENEMIGO, type Espera } from "./choque";
+import { conEra, erasDeHueste, retrasoOrden, causasEras, lineaEras, tiradoresDe } from "../batalla/eras";
+import { GUERRA_ERAS_TX } from "../../content/guerra-eras";
 import { claseDeOrigen } from "../enfermeria/clases";
 import { decidirMiedo } from "./miedo";
 import { Rng } from "../rng";
@@ -116,6 +118,8 @@ const FORMAT = 1;
 const FORMAT_P4 = 2;
 /** "Organizar en paz": con la milicia organizada (campo `mil`; lleva también lo de la parte 4). */
 const FORMAT_MIL = 3;
+/** La guerra, parte 8: con eras en alguna hueste o en la batalla (`Hostil.er`, `Batalla.er`/`oq`); sin ellas, el de antes. */
+const FORMAT_ERAS = 8;
 const DAY = TICKS_PER_DAY;
 const HORA = TICKS_POR_HORA;
 /** Desfases de los sistemas (no chocan con los de exterior y obras). La vista de las peleas lee el de la hora. */
@@ -330,6 +334,8 @@ export class Defensa {
   private marchas = new Map<number, Marcha>();
   /** La guerra, parte 3: lo que cada pueblo recuerda de una guerra a otra (bloque "guerra-memoria", perezoso). */
   readonly mem: MemoriaGuerra;
+  /** La guerra, parte 8, solo demos y mediciones: las eras [nuestra, de ellos] de las huestes que lleguen (no se guarda). */
+  erasForzadas: number[] | null = null;
   /** "Organizar en paz": la milicia (campo `mil` del bloque, solo desde la primera orden de milicia). */
   readonly mil: Milicia;
   /** El último grito de ellos en la batalla (solo vista, no se guarda). */
@@ -797,7 +803,9 @@ export class Defensa {
     const sim = this.sim;
     this.activar();
     const m = sim.map;
-    const g = typeof grupo === "number" ? grupoEnemigo(grupo, o.jefe ?? "su jefe") : grupo;
+    // La guerra, parte 8: la era con que pelean (la de su ciudad, con el tope del modo) y la nuestra al llegar.
+    const ers = bando.k === "bestia" ? null : (this.erasForzadas?.slice() ?? erasDeHueste(sim, bando, this.dif));
+    const g = typeof grupo === "number" ? grupoEnemigo(grupo, o.jefe ?? "su jefe", ers ? ers[1] : -1) : grupo;
     const boca = this.bocaPrincipal();
     const anc = obrasOf(sim)?.ancla().pos ?? m.idx(m.w >> 1, m.h >> 1, 0);
     const destino = boca >= 0 ? boca : anc % (m.w * m.h);
@@ -811,12 +819,14 @@ export class Defensa {
       borde, boca: destino, camp: campDe(mar), frente: frenteDe(mar), card: -1, postura: "", diaChoque: -1, choques: 0, dias: 0, bajas: 0, llevan: { comida: 0, piedra: 0, mineral: 0 },
       bestia: bando.k === "bestia",
     };
+    if (ers) h.er = ers;
     if (!h.bestia) this.empezarAPensar(h, destino);
     this.hostiles.push(h);
     this.version++;
     const vigia = this.obras.some((x) => x.k === "vigia" && x.e === ObraDefEstado.Hecha);
     sim.say(vigia ? DEF.aLaVistaVigia(o.nombre, g.n, bando.k === "bestia") : DEF.aLaVista(o.nombre, g.n, bando.k === "bestia"));
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:llegan", x: DEF.aLaVista(o.nombre, g.n, bando.k === "bestia") });
+    if (ers && ers[1] > 0) sim.say(GUERRA_ERAS_TX.vienenCon(ers[1]));
     return id;
   }
 
@@ -842,6 +852,8 @@ export class Defensa {
     let nos = nuestros(this.sim, g, this.guardia, drafted, (p) => this.herido(p), donde !== "campo", this.armar);
     // Organizar en paz: los que se quedan en casa no salen al campo.
     if (donde === "campo" && this.mil.activa) nos = nos.filter((l) => !this.mil.seQueda(l.persona));
+    // La guerra, parte 8: lo que nuestra era suma a cada uno (metal y armadura).
+    if (h.er && h.er[0] > 0) nos = nos.map((l) => conEra(l, h.er![0]));
     const ancho = donde === "campo" ? 0 : 1;
     const noche = this.sim.tick % DAY >= (DAY * 19) / 24 || this.sim.tick % DAY < (DAY * 5) / 24;
     return {
@@ -1787,6 +1799,16 @@ export class Defensa {
     const mar = this.marcha(h);
     const n = Math.max(0, h.grupo.n);
     const activos = Math.min(BATALLA.maxLado, n);
+    // La guerra, parte 8: las eras de cada lado van con la batalla (el motor las lee por lado).
+    const enE1 = enemigoDeEra(h.er ? h.er[1] : -1);
+    const tirE = h.er ? Math.min(Math.max(0, activos - 1), tiradoresDe(h.er[1], activos)) : 0;
+    if (h.er) {
+      asegurar(b).er = h.er.slice();
+      for (const c of causasEras(h.er)) cv.causas.push(c);
+      if (tirE) cv.causas.push(GUERRA_ERAS_TX.causaTiro(tirE, h.er[1]));
+      const l = lineaEras(h.er, h.nombre);
+      if (l) sim.say(l);
+    }
     const libres = sim.freeSpotsNear(m.xOf(h.camp), m.yOf(h.camp), m.zOf(h.camp), Math.min(activos + 8, 160));
     const usados = new Set<number>();
     for (let u = 0; u < b.lado.length; u++) if (b.st[u] === Est.Pelea || b.st[u] === Est.Llega) usados.add(b.pos[u]);
@@ -1799,7 +1821,9 @@ export class Defensa {
       const nom = h.grupo.nombrados[k];
       const f = nom ? fuerzaLuchador(nom) : Math.max(1, Math.floor(h.grupo.fuerza / Math.max(1, n)));
       if (enE >= BATALLA.escuadraMax) e = -1, enE = 0;
-      const u = agregar(b, { lado: 1, pos, ag: -1, la: nom ? nom.agente : -1, lp: -1, fz: fz(f, 1), arma: nom ? nom.arma : ENEMIGO.arma, arm: nom ? nom.armadura : ENEMIGO.armadura, st: Est.Pelea }, e, mo1);
+      // Parte 8: los de su era (el arma de tiro la llevan los últimos: el jefe va primero, a mano).
+      const ti = k >= activos - tirE ? Tiro.Honda : Tiro.Mano;
+      const u = agregar(b, { lado: 1, pos, ag: -1, la: nom ? nom.agente : -1, lp: -1, fz: fz(f, 1), arma: nom ? nom.arma : enE1.arma, arm: nom ? nom.armadura : enE1.armadura, st: Est.Pelea, ti }, e, mo1);
       e = b.es[u];
       enE++;
       if (k === 0 && h.jf && !h.jf.cae) asegurar(b).jU = u; // parte 7: el primero es su jefe
@@ -1971,6 +1995,15 @@ export class Defensa {
     const ag = sim.agents;
     const ex = this.st.extra;
     const tick = sim.tick;
+    // Parte 8: las órdenes que iban de boca en boca y ya llegaron (en el orden en que se dieron).
+    if (b.oq?.length && b.oq[0].t <= tick) {
+      while (b.oq.length && b.oq[0].t <= tick) {
+        const r = ordenar(b, m, b.oq.shift()!.o as unknown as OrdenBatalla);
+        if (r) sim.say(r);
+      }
+      if (!b.oq.length) delete b.oq;
+      this.version++;
+    }
     // Los nuestros: el mapa manda (caminan con el camino de siempre hasta su puesto).
     for (let u = 0; u < b.lado.length; u++) {
       const a = b.ag[u];
@@ -2127,6 +2160,23 @@ export class Defensa {
   ordenBatalla(o: OrdenBatalla): string | null {
     const b = this.choqueVivo?.bat;
     if (!b) return BATALLA_TX.noBatalla;
+    // La guerra, parte 8: antes de la radio la orden tarda un poco en llegar (voz, cuerno). Se prueba ya en una copia
+    // (lo que no se puede se dice enseguida) y se aplica de verdad al llegar.
+    const tarda = retrasoOrden(b);
+    if (tarda > 0) {
+      const r0 = ordenar(structuredClone(b), this.sim.map, o);
+      if (r0) {
+        this.sim.say(r0);
+        return r0;
+      }
+      (b.oq ??= []).push({ t: this.sim.tick + tarda, o: o as unknown as Record<string, unknown> });
+      if (!b.oqD) {
+        b.oqD = 1;
+        this.sim.say(GUERRA_ERAS_TX.ordenTarda(b.er ? b.er[0] : 0));
+      }
+      this.version++;
+      return null;
+    }
     const r = ordenar(b, this.sim.map, o);
     if (r) this.sim.say(r);
     this.version++;
@@ -2840,6 +2890,13 @@ export class Defensa {
       d.rotos = this.rotos;
       d.mil = mil;
     }
+    // La guerra, parte 8: con eras (los campos van en las huestes y en la batalla), FORMAT 8; sin ellas, el de antes.
+    if (this.hostiles.some((h) => h.er) || !!this.choqueVivo?.bat?.er) {
+      d.f = FORMAT_ERAS;
+      d.mh = this.mh;
+      d.rotos = this.rotos;
+      if (mil) d.mil = mil;
+    }
     return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
   }
 
@@ -2862,7 +2919,7 @@ export class Defensa {
 export function parseDefensaBlob(buf: ArrayBuffer): any | null {
   try {
     const d = JSON.parse(new TextDecoder().decode(buf));
-    return d && (d.f === FORMAT || d.f === FORMAT_P4 || d.f === FORMAT_MIL) ? d : null;
+    return d && (d.f === FORMAT || d.f === FORMAT_P4 || d.f === FORMAT_MIL || d.f === FORMAT_ERAS) ? d : null;
   } catch {
     return null;
   }
