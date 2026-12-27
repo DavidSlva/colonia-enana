@@ -13,12 +13,15 @@ import type { Objetivo } from "../core/guerra/api";
 export const CAMPANA = {
   /** Era desde la que se puede marchar (1 = el Asentamiento, regla 11). */
   eraMin: 1,
-  /** Los que marchan: como mucho, como poco, y adultos que tienen que quedar en casa. */
-  marchanMax: 12,
+  /**
+   * Los que marchan: como mucho, como poco, y adultos que tienen que quedar en casa. La guerra, parte 5 (decisión de
+   * David, 2026-12-26): hasta 24 (antes 12), sin pasar de un tercio de los adultos (antes un cuarto).
+   */
+  marchanMax: 24,
   marchanMin: 3,
   quedanMin: 5,
-  /** Un cuarto de los adultos, como mucho, sale a marchar. */
-  marchanDiv: 4,
+  /** Un tercio de los adultos, como mucho, sale a marchar (guerra parte 5; antes un cuarto). */
+  marchanDiv: 3,
   edadMax: 60,
   /** Hijo de esta edad o menos: el padre o la madre sin pareja viva no marcha. */
   ninoChico: 8,
