@@ -107,6 +107,9 @@ export const APRENDER = {
   // Los nuestros allá.
   prenda: (nombre: string, desde: number, hasta: number) =>
     `${nombre}, de los nuestros: vive aquí en prenda de paz desde el año ${desde}; vuelve el año ${hasta}.`,
+  /** Asalto a cabos: el que quedó atrás, herido, cuando perdimos el asalto (vuelve al plazo, o antes si lo liberan). */
+  cautivo: (nombre: string, desde: number, hasta: number) =>
+    `${nombre}, de los nuestros: quedó atrás, herido, en el asalto del año ${desde}; lo tienen vigilado hasta el año ${hasta}.`,
   sequia: (nombre: string, anio: number) => `${nombre}, de los nuestros: llegó con la sequía del año ${anio} y espera la lluvia.`,
   sequiaSeQuedo: (nombre: string, anio: number) => `${nombre}, de los nuestros: llegó con la sequía del año ${anio} y se quedó.`,
   casado: (con: string) => ` Se casó con ${con}, de aquí.`,

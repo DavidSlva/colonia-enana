@@ -24,8 +24,41 @@ export const ASALTO = {
   sinContactoTicks: 600,
   /** Ticks que espera la carta de la llegada antes de que sigan solos (la batalla ya corre: solo se deja de preguntar). */
   cartaTicks: 600,
+  /**
+   * Asalto a cabos (2026-12-27, "menos parejo"): mientras pisamos su plaza, cada escuadra de ellos pierde tanto ánimo
+   * por pulso; y desde `cansaDesde` ticks de llegar, las nuestras pierden `cansancio` cada `cansaCada` pulsos. [M]
+   */
+  presionCorazon: 2,
+  presionCalles: 1,
+  callesDist: 12,
+  cansaDesde: 450,
+  cansancio: 1,
+  cansaCada: 2,
   /** De los que pelean de ellos, cuántos esperan abajo, en su sala honda (%), para subir si llegamos a la plaza. [M] */
   hondaPct: 25,
+} as const;
+
+/**
+ * Asalto a cabos (2026-12-27): lo que se trae y quién queda con quién al terminar el asalto (decisión "Botín y cautivos
+ * del asalto" en docs/decisiones.md). Nada se quema y a nadie se mata: el botín sale de su despensa y su taller (la
+ * sala honda de `levantarCiudad`, que ya depende de su gente y su era) y lo cargan los que vuelven. [M]
+ */
+export const ASALTO_BOTIN = {
+  /** % de su despensa y su taller que se llevan: sosteniendo la plaza, o si se rinden antes (rendirse a tiempo da mejores términos). */
+  tomadaPct: 40,
+  rindenPct: 25,
+  /** Por objetivo (%): escarmentar se lleva más; liberar va por la gente, no por las cosas. */
+  objetivoPct: { cobrar: 100, escarmentar: 150, liberar: 50, socorrer: 0 } as Record<string, number>,
+  /** Lo que carga cada uno de los que vuelven (comida, piedra y mineral juntos). */
+  carga: 12,
+  /** Sus caídos que no pueden irse quedan como cautivos (comen y vuelven con la paz): sosteniendo la plaza, si se rinden. */
+  cautivosTomada: 6,
+  cautivosRinden: 3,
+  /** Sosteniendo la plaza, además, un joven suyo viene en prenda por tantos años (con la guerra de 9a). */
+  prendaAnios: 3,
+  /** Si perdimos, los nuestros caídos que quedan atrás (por modo; Calmo, ninguno) y los años que los tienen. */
+  quedanAtras: { calmo: 0, clasico: 2, caotico: 4 } as Record<string, number>,
+  quedanAnios: 1,
 } as const;
 
 export const ASALTO_TX = {
@@ -58,6 +91,15 @@ export const ASALTO_TX = {
   refugio: (n: number) => (n ? `En el refugio de la sala honda esperan ${n} que no pelean.` : "El refugio de la sala honda está vacío."),
   nuestro: (nombre: string) => `${nombre}, de los nuestros.`,
   deEllos: (ciudad: string) => `Uno de ${ciudad}.`,
+  /** Asalto a cabos: lo que se dice del botín, los cautivos, la prenda y los que quedan atrás. */
+  botin: (comida: number, piedra: number, mineral: number) =>
+    [comida ? `${comida} de comida` : "", piedra ? `${piedra} de piedra` : "", mineral ? `${mineral} de mineral` : ""].filter(Boolean).join(", "),
+  despensa: (ciudad: string, que: string) => `Los nuestros cargan lo que sacan de la despensa y el taller de ${ciudad}: ${que}. Nada se quema.`,
+  cautivos: (n: number, ciudad: string) => `${n === 1 ? "Uno de" : `${n} de`} ${ciudad} ${n === 1 ? "viene" : "vienen"} con nosotros como ${n === 1 ? "cautivo" : "cautivos"}, hasta la paz.`,
+  cautivosVuelta: (n: number) => (n === 1 ? "un cautivo de ellos" : `${n} cautivos de ellos`),
+  prenda: "un joven suyo en prenda",
+  quedanAtras: (nombres: string, ciudad: string) => `${nombres} ${nombres.includes(" y ") ? "quedaron" : "quedó"} atrás, ${nombres.includes(" y ") ? "heridos" : "herido"}: los tienen en ${ciudad}`,
+  quedanCronica: (nombres: string, ciudad: string) => `${nombres}, heridos en el asalto, quedan cautivos en ${ciudad}.`,
   /** Ciudades tomadas desde el Vapor: se entran a mirar como las demás, con la guarnición allá. */
   tomadaMirar: "Nuestra guarnición está allá: se puede entrar a mirar.",
 } as const;

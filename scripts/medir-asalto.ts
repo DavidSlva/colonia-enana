@@ -13,6 +13,7 @@ import { generateWorld, suggestSites, siteAt, worldOf } from "../src/core/world"
 import { erasOf } from "../src/core/eras";
 import { campanaOf, type MarchaP } from "../src/core/campana";
 import { vecinosOf } from "../src/core/vecinos";
+import { guerraOf } from "../src/core/guerra";
 import type { People } from "../src/core/people";
 import type { BandoId } from "../src/core/guerra/api";
 import type { DificultadId } from "../src/content/dificultad";
@@ -21,7 +22,7 @@ const args = process.argv.slice(2).filter((a) => a !== "--");
 const semillas = Number(args[0] ?? 12);
 const MODOS: DificultadId[] = ["calmo", "clasico", "caotico"];
 
-interface Fila { seed: number; modo: DificultadId; muralla: boolean; fin: string; ticks: number; nos: number; ellos: number; rot: number; muertosEllos: number; gravesEllos: number; muertosNos: number; tRot: number; msAntes: number; msAsalto: number; msMax: number }
+interface Fila { seed: number; modo: DificultadId; muralla: boolean; fin: string; ticks: number; botin: number; cautivos: number; quedan: number; nos: number; ellos: number; rot: number; muertosEllos: number; gravesEllos: number; muertosNos: number; tRot: number; msAntes: number; msAsalto: number; msMax: number }
 const filas: Fila[] = [];
 
 for (const muralla of [false, true])
@@ -49,7 +50,7 @@ for (const muralla of [false, true])
       const m: MarchaP | undefined = ca.marchas[0];
       if (!m) continue;
       const gente = m.gente.slice();
-      let fin = "sin asalto", rot = 0, muertosEllos = 0, gravesEllos = 0, ellos = 0;
+      let fin = "sin asalto", rot = 0, muertosEllos = 0, gravesEllos = 0, ellos = 0, botin = 0, cautivos = 0, quedan = 0;
       const anyCa = ca as unknown as { terminarAsalto: (m: MarchaP, f: string) => void };
       const orig = anyCa.terminarAsalto.bind(ca);
       anyCa.terminarAsalto = (mm, f) => {
@@ -58,7 +59,12 @@ for (const muralla of [false, true])
         rot = a.rot.length;
         muertosEllos = a.golpes.filter((g) => g.bando === 1 && g.grado === "muerte").length;
         gravesEllos = a.golpes.filter((g) => g.bando === 1 && g.grado === "grave").length;
+        const antes = guerraOf(sim)?.prendas.filter((p) => p.k).length ?? 0;
         orig(mm, f);
+        // Asalto a cabos: lo que se trae, los cautivos de ellos y los nuestros que quedan atrás.
+        botin = mm.botin.piedra + mm.botin.mineral + (mm.botin.comida ?? 0);
+        cautivos = mm.cv ?? 0;
+        quedan = (guerraOf(sim)?.prendas.filter((p) => p.k).length ?? 0) - antes;
       };
       // El día antes de llegar: el paso de la colonia sola.
       const llegaT = sim.tick + Math.max(0, m.dias - 1) * TICKS_PER_DAY;
@@ -85,12 +91,12 @@ for (const muralla of [false, true])
       for (let i = 0; i < 2 * TICKS_PER_DAY; i++) sim.step();
       const pe = sim.people as People;
       const muertosNos = gente.filter((q) => pe.dead[q]).length;
-      const f: Fila = { seed, modo, muralla, fin, ticks, nos: gente.length, ellos, rot, muertosEllos, gravesEllos, muertosNos, tRot, msAntes: +msAntes.toFixed(3), msAsalto: +(n ? total / n : 0).toFixed(3), msMax: +max.toFixed(2) };
+      const f: Fila = { seed, modo, muralla, fin, ticks, botin, cautivos, quedan, nos: gente.length, ellos, rot, muertosEllos, gravesEllos, muertosNos, tRot, msAntes: +msAntes.toFixed(3), msAsalto: +(n ? total / n : 0).toFixed(3), msMax: +max.toFixed(2) };
       filas.push(f);
       console.log(JSON.stringify(f));
     }
 
-console.log("\nresumen (muralla · modo: fines | ticks medios | roto | muertos ellos | muertos nuestros | ms/tick antes → asalto, máx)");
+console.log("\nresumen (muralla · modo: fines | ticks medios | roto | muertos ellos | muertos nuestros | botín | cautivos | quedan atrás | ms/tick antes → asalto, máx)");
 for (const muralla of [false, true])
   for (const modo of MODOS) {
     const fs = filas.filter((f) => f.muralla === muralla && f.modo === modo);
@@ -98,5 +104,5 @@ for (const muralla of [false, true])
     const cuenta: Record<string, number> = {};
     for (const f of fs) cuenta[f.fin] = (cuenta[f.fin] ?? 0) + 1;
     const media = (k: keyof Fila) => (fs.reduce((s, f) => s + (f[k] as number), 0) / fs.length).toFixed(2);
-    console.log(`${muralla ? "muralla" : "abierta"} · ${modo}: ${JSON.stringify(cuenta)} | ${media("ticks")} | ${media("rot")} | ${media("muertosEllos")} | ${media("muertosNos")} | ${media("msAntes")} → ${media("msAsalto")}, máx ${Math.max(...fs.map((f) => f.msMax)).toFixed(1)}`);
+    console.log(`${muralla ? "muralla" : "abierta"} · ${modo}: ${JSON.stringify(cuenta)} | ${media("ticks")} | ${media("rot")} | ${media("muertosEllos")} | ${media("muertosNos")} | ${media("botin")} | ${media("cautivos")} | ${media("quedan")} | ${media("msAntes")} → ${media("msAsalto")}, máx ${Math.max(...fs.map((f) => f.msMax)).toFixed(1)}`);
   }

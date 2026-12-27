@@ -204,6 +204,8 @@ interface Cautivo {
   bando: BandoId;
   nombre: string;
   desde: number;
+  /** Asalto a cabos: vino del asalto a su ciudad (su clan los perdió de su gente: vuelven a él con la paz). */
+  as?: 1;
 }
 interface Cerrada {
   pos: number;
@@ -2975,12 +2977,32 @@ export class Defensa {
     this.version++;
   }
 
+  /** Asalto a cabos: los cautivos que trae la marcha que asaltó su ciudad (ver `DefensaHook.cautivos`). */
+  recibirCautivos(bando: BandoId, n: number, nombreBando: string): number {
+    const sim = this.sim;
+    const k = Math.max(0, Math.min(12, n | 0));
+    if (!k) return 0;
+    this.activar();
+    const cultura = bando.k === "clan" ? bando.clan + 1 : 0;
+    for (let i = 0; i < k; i++) {
+      const id = this.sig++;
+      const nombre = sim.lengua?.name(cultura, "persona", (sim.seed ^ (id * 2654435761)) >>> 0).word ?? `Cautivo ${id}`;
+      this.cautivos.push({ id, bando, nombre, desde: sim.tick, as: 1 });
+    }
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:cautivos", x: `${k} de ${nombreBando} quedan con nosotros, vigilados, hasta la paz.` });
+    this.version++;
+    return k;
+  }
+
   /** Los cautivos de un bando vuelven con la paz (lo llama 9a al firmar los términos). Devuelve cuántos. */
   liberarCautivos(bando: BandoId): number {
     const k = claveBando(bando);
     const van = this.cautivos.filter((c) => claveBando(c.bando) === k);
     if (!van.length) return 0;
     this.cautivos = this.cautivos.filter((c) => claveBando(c.bando) !== k);
+    // Asalto a cabos: los que vinieron del asalto a su ciudad vuelven a su gente (el asalto se los quitó).
+    const delAsalto = van.filter((c) => c.as).length;
+    if (delAsalto && bando.k === "clan") worldOf(this.sim)?.darGente(bando.clan, [0, delAsalto, 0]);
     const nombre = this.hostiles.find((h) => claveBando(h.bando) === k)?.nombre ?? "su clan";
     this.sim.say(DEF.cautivosVuelven(van.length, nombre));
     this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:cautivos:vuelven", x: DEF.cautivosVuelven(van.length, nombre) });
@@ -3300,7 +3322,7 @@ export function installDefensa(sim: Sim, st: SystemsState): Defensa {
     ar.prefiere = (a) => d.mil.prefiere(a);
   }
   // Lo que da a la 9a (guerra/api.ts, `DefensaHook`).
-  registrarDefensa(sim, { fuerzaVista: () => d.fuerzaVistaUna(), hueste: (q) => d.hueste(q), vista: () => d.vistaGuerra() });
+  registrarDefensa(sim, { fuerzaVista: () => d.fuerzaVistaUna(), hueste: (q) => d.hueste(q), vista: () => d.vistaGuerra(), cautivos: (b, n, nombre) => d.recibirCautivos(b, n, nombre) });
   st.jobs.custom[JOB_DEFENSA] = {
     ticks: 300,
     time: (t) => OBRA_DEF[d.obras.find((o) => o.pos === t)?.k ?? "patio"].trabajo,

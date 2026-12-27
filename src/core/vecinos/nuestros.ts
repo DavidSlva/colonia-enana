@@ -4,6 +4,7 @@
  *
  *  - En prenda de paz (`guerra/index.ts`, `Relaciones.prendas` con `nuestra`): la campaña los llama cautivos para
  *    "liberar"; viven allá hasta su plazo.
+ *  - Los que quedaron atrás, heridos, en un asalto que perdimos (asalto a cabos: `Prenda.k`): cautivos hasta su plazo.
  *  - Los que se fueron con la sequía (`sequia/irse.ts`, `Irse.idas`): afuera hasta la lluvia o quedados allá.
  *  - Casados: quien vive allá un año o más puede haberse casado con alguien de la ciudad. Sale puro de la persona y el
  *    clan (no es un hecho de la partida: es lo que se ve al tocar); el nombre del otro lo da la ciudad.
@@ -21,6 +22,8 @@ export const enum NuestroK {
   Prenda = 0,
   Sequia = 1,
   SequiaQuedo = 2,
+  /** Asalto a cabos: quedó atrás, herido, en un asalto que perdimos (`Prenda.k`). */
+  Cautivo = 3,
 }
 
 export interface Nuestro {
@@ -62,7 +65,7 @@ export function nuestrosEn(sim: Sim, c: number, mundo: number): Nuestro[] {
     out.push(n);
   };
   for (const pr of guerraOf(sim)?.prendas ?? [])
-    if (pr.nuestra && pr.c === c) add({ p: pr.persona, nombre: nombre(pr.persona), k: NuestroK.Prenda, desde: anio(pr.desde), hasta: anio(pr.hasta) }, pr.desde);
+    if (pr.nuestra && pr.c === c) add({ p: pr.persona, nombre: nombre(pr.persona), k: pr.k ? NuestroK.Cautivo : NuestroK.Prenda, desde: anio(pr.desde), hasta: anio(pr.hasta) }, pr.desde);
   for (const i of sequiaOf(sim)?.irse.idas ?? [])
     if (i.c === c && i.e !== 1)
       for (const p of i.p) add({ p, nombre: nombre(p), k: i.e === 2 ? NuestroK.SequiaQuedo : NuestroK.Sequia, desde: anio(i.t) }, i.t);

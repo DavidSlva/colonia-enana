@@ -1152,6 +1152,8 @@ export type FromSim =
   | PersonMsg
   | { type: "saved"; data: ArrayBuffer; tag?: string }
   | { type: "loaded"; tag?: string }
+  /** Asalto a cabos: una demo armó su partida nueva (la era que fija no es un cambio de era: sin cartel). */
+  | { type: "demo_nueva" }
   | { type: "graves"; list: GraveSummary[] }
   | GraveMsg
   | { type: "hitos"; list: GoalView[] }

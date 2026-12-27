@@ -300,7 +300,7 @@ export class VisitaCiudad implements Escena {
     const vida = this.vida;
     if (k >= this.base) {
       const q = vida.nuestros[k - this.base];
-      const t = q.k === NuestroK.Prenda ? APRENDER.prenda(nom, q.desde, q.hasta ?? q.desde) : q.k === NuestroK.Sequia ? APRENDER.sequia(nom, q.desde) : APRENDER.sequiaSeQuedo(nom, q.desde);
+      const t = q.k === NuestroK.Prenda ? APRENDER.prenda(nom, q.desde, q.hasta ?? q.desde) : q.k === NuestroK.Cautivo ? APRENDER.cautivo(nom, q.desde, q.hasta ?? q.desde) : q.k === NuestroK.Sequia ? APRENDER.sequia(nom, q.desde) : APRENDER.sequiaSeQuedo(nom, q.desde);
       return q.casado !== undefined ? t + APRENDER.casado(this.nombrar(1000 + q.casado)) : t;
     }
     const f = this.gente.flags[k];

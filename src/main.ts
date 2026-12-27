@@ -235,6 +235,9 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     puebloView = m.view;
     tierraView = m.tierra;
     if (dlgPueblo.open && paneles.m) drawPueblo();
+  } else if (m.type === "demo_nueva") {
+    // La demo armó su partida (con la era que fija): se empieza a mirar el saber y la era de cero, sin carteles.
+    resetSaberEra();
   } else if (m.type === "loaded" && m.tag === "ciudad") {
     // Fase 7b: otra ciudad (otro mapa y otra gente). Como al importar, pero sin "Mientras no estabas": la carta del
     // despertar ya cuenta lo que hizo dormida.

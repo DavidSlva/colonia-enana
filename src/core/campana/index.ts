@@ -63,6 +63,7 @@ import {
   FLUJO_CAMPANA,
   TICKS_POR_HORA,
   ganchosDe,
+  defensaDe,
   type BandoId,
   type Bienes,
   type CampanaHook,
@@ -91,11 +92,11 @@ import { guerraOf, type Relaciones } from "../guerra";
 import { entradaDe } from "../vecinos/visita";
 import { aplicarHuella, type HuellaDeGuerra } from "../vecinos/huella";
 import { Tile } from "../map";
-import { animoLado } from "../batalla/motor";
+import { animoLado, Est } from "../batalla/motor";
 import type { BatallaVista } from "../protocol";
 import { iniciarAsalto, mapaAsalto, pasoAsalto, muertosDeEllos, type Asalto, type MapaAsalto, type FinAsalto } from "../batalla/afuera";
 import { ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla } from "../batalla/escuadras";
-import { ASALTO_TX } from "../../content/asalto";
+import { ASALTO_TX, ASALTO_BOTIN } from "../../content/asalto";
 import {
   CAMPANA,
   campanaDif,
@@ -172,8 +173,12 @@ export interface MarchaP {
   percances: string[];
   /** El choque: quién cedió (0 nadie, 1 ellos, 2 nosotros), lances y la causa. */
   ch: [number, number, string] | null;
-  botin: { piedra: number; mineral: number };
+  /** Asalto a cabos: `comida` solo si el asalto sacó de su despensa (sin ella, el botín de siempre). */
+  botin: { piedra: number; mineral: number; comida?: number };
   liberados: number[];
+  /** Asalto a cabos: cautivos de ellos que vienen con la marcha (llegan a la defensa al volver) y la prenda suya (1). */
+  cv?: number;
+  pr?: 1;
   /** Socorrer: el aliado y la hueste del mundo que esperan. */
   aliado: number;
   host: number;
@@ -881,15 +886,107 @@ export class Campana {
     };
     let heridos = 0;
     for (const g of a.golpes) if (g.bando === 1 && g.grado === "grave") heridos++;
+    // Asalto a cabos: si ceden, lo que se trae (su despensa y su taller) y sus caídos que no pueden irse (cautivos).
+    const gana = cede === "ellos";
+    const muertos = muertosDeEllos(a);
+    let cautivos = 0;
+    let bot: { piedra: number; mineral: number; comida: number } | null = null;
+    if (gana && m.objetivo !== "socorrer") {
+      bot = this.botinAsalto(m, this.mapaAs(m)!, fin);
+      let caidos = 0;
+      for (let u = 0; u < a.b.lado.length; u++) if (a.b.lado[u] === 1 && a.b.st[u] === Est.Caido) caidos++;
+      if (defensaDe(sim)?.cautivos) cautivos = Math.max(0, Math.min(fin === "tomada" ? ASALTO_BOTIN.cautivosTomada : ASALTO_BOTIN.cautivosRinden, caidos - muertos));
+      if (bot.comida) res.botin.bienes.comida = bot.comida;
+      if (bot.piedra) res.botin.bienes.piedra = bot.piedra;
+      if (bot.mineral) res.botin.bienes.mineral = bot.mineral;
+    }
     const huella: HuellaDeGuerra = {
       ciudad: m.c, dia: Math.floor(sim.tick / TICKS_PER_DAY), roto: a.rot.map((pos) => ({ pos, era: Tile.Rock })), quemado: [],
-      muertos: muertosDeEllos(a), heridos, huyeron: 0, cautivos: 0, botin: {}, tomada: fin === "tomada",
+      muertos, heridos, huyeron: 0, cautivos, botin: { ...res.botin.bienes }, tomada: fin === "tomada",
     };
     delete m.as;
     this.mapasAs.delete(m.id);
     sim.say(fin === "tomada" ? ASALTO_TX.tomada(nombre) : fin === "rinden" ? ASALTO_TX.rinden(nombre) : fin === "perdimos" ? ASALTO_TX.vuelven(nombre) : ASALTO_TX.parejo(nombre));
     this.trasChoque(m, res, null, { k: "clan", clan: m.c }, false, () => aplicarHuella(sim, huella));
+    if (gana) {
+      // Lo de la despensa reemplaza el botín de la cuenta resumida; los nuestros que tenían allá vuelven con la marcha.
+      if (bot) {
+        m.botin = bot;
+        const que = ASALTO_TX.botin(bot.comida, bot.piedra, bot.mineral);
+        if (que) sim.say(ASALTO_TX.despensa(nombre, que));
+      }
+      if (cautivos) {
+        m.cv = cautivos;
+        sim.say(ASALTO_TX.cautivos(cautivos, nombre));
+      }
+      if (fin === "tomada" && guerraOf(sim)) m.pr = 1;
+      const nuestros = this.enlace?.cautivos?.(m.guerra) ?? [];
+      if (nuestros.length) m.liberados = [...new Set([...m.liberados, ...nuestros])];
+    } else if (fin === "perdimos") this.quedanAtras(m, a);
     this.empezarVuelta(m);
+  }
+
+  /**
+   * Asalto a cabos: lo que se llevan de su despensa y su taller (la sala honda de su ciudad: comida y piedra; mineral
+   * desde el Bronce, por su era), según cómo terminó y el objetivo, hasta lo que cargan los que vuelven por su pie.
+   * "Cobrar" pide al menos lo que se debe (los términos), si lo tienen.
+   */
+  private botinAsalto(m: MarchaP, ma: MapaAsalto, fin: FinAsalto): { piedra: number; mineral: number; comida: number } {
+    const pct = (fin === "tomada" ? ASALTO_BOTIN.tomadaPct : ASALTO_BOTIN.rindenPct) * (ASALTO_BOTIN.objetivoPct[m.objetivo] ?? 100);
+    const hay = { comida: 0, piedra: 0, mineral: 0 };
+    for (const q of ma.plano.honda.botin) if (q.k !== "obra") hay[q.k] += Math.max(0, q.n | 0);
+    const parte = (k: "comida" | "piedra" | "mineral") => Math.min(hay[k], idiv(hay[k] * pct, 10_000));
+    const out = { comida: parte("comida"), piedra: parte("piedra"), mineral: parte("mineral") };
+    const pide = m.objetivo === "cobrar" ? this.enlace?.cobro?.(m.guerra) : null;
+    if (pide) {
+      out.piedra = Math.max(out.piedra, Math.min(hay.piedra, pide.piedra ?? 0));
+      out.mineral = Math.max(out.mineral, Math.min(hay.mineral, pide.mineral ?? 0));
+    }
+    const graves = new Set(m.graves.map((q) => q[0]));
+    const cargan = this.vivos(m).filter((p) => !graves.has(p)).length;
+    const tope = cargan * ASALTO_BOTIN.carga;
+    const total = out.comida + out.piedra + out.mineral;
+    if (total > tope) {
+      // Se carga primero lo que vale más por peso: el mineral, la piedra y lo que quede de comida.
+      out.mineral = Math.min(out.mineral, tope);
+      out.piedra = Math.min(out.piedra, tope - out.mineral);
+      out.comida = Math.min(out.comida, tope - out.mineral - out.piedra);
+    }
+    return out;
+  }
+
+  /**
+   * Asalto a cabos: perdimos y nos retiramos; los nuestros que cayeron heridos (no los de herida de muerte) y no pudimos
+   * cargar quedan atrás, cautivos en su ciudad, hasta el plazo o hasta que una marcha los libere (`Relaciones.quedaCautivo`:
+   * los ve `nuestrosEn`). En Calmo, ninguno: los traen a todos.
+   */
+  private quedanAtras(m: MarchaP, a: Asalto): void {
+    const sim = this.sim;
+    const g = guerraOf(sim);
+    const cupo = ASALTO_BOTIN.quedanAtras[this.difId] ?? 0;
+    if (!g || cupo <= 0) return;
+    const fuera = new Set([...m.muertos.map((q) => q[0]), ...m.graves.map((q) => q[0])]);
+    const quedan: number[] = [];
+    for (let u = 0; u < a.b.lado.length && quedan.length < cupo; u++) {
+      const p = a.b.lp[u];
+      if (a.b.lado[u] !== 0 || a.b.st[u] !== Est.Caido || p < 0 || fuera.has(p) || !m.gente.includes(p) || quedan.includes(p)) continue;
+      quedan.push(p);
+    }
+    if (!quedan.length) return;
+    const ciudad = this.clanNombre(m.c);
+    const nombres = quedan.map((p) => this.nombre(p));
+    for (const p of quedan) {
+      const i = m.gente.indexOf(p);
+      m.gente.splice(i, 1);
+      if (i < m.nombres.length) m.nombres.splice(i, 1);
+      m.lu = m.lu.filter((l) => l.persona !== p);
+      m.heridos = m.heridos.filter((q) => q[0] !== p);
+      g.quedaCautivo(p, m.c, ASALTO_BOTIN.quedanAnios);
+    }
+    const lista = listaCampana(nombres, 3);
+    m.percances.push(ASALTO_TX.quedanAtras(lista, ciudad));
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: quedan[0], s: "campana:quedan", x: ASALTO_TX.quedanCronica(lista, ciudad) });
+    this.version++;
   }
 
   /** El asalto que corre en la ciudad del clan `c` (para la pantalla: el mapa y la batalla), o null. */
@@ -996,11 +1093,19 @@ export class Campana {
     // Lo que traen: el botín (con gente que lo cargue) y los liberados.
     const vivos = this.vivos(m).length;
     const trae: string[] = [];
-    if (vivos > 0 && (m.botin.piedra || m.botin.mineral)) {
+    const comida = m.botin.comida ?? 0;
+    if (vivos > 0 && (m.botin.piedra || m.botin.mineral || comida)) {
       sim.stock.stone += m.botin.piedra;
       sim.stock.ore += m.botin.mineral;
-      trae.push(`${m.botin.piedra} de piedra y ${m.botin.mineral} de mineral`);
+      sim.stock.food += comida;
+      trae.push(comida ? ASALTO_TX.botin(comida, m.botin.piedra, m.botin.mineral) : `${m.botin.piedra} de piedra y ${m.botin.mineral} de mineral`);
     }
+    // Asalto a cabos: los cautivos de ellos (a la defensa: comen y vuelven con la paz) y el joven suyo en prenda.
+    if (vivos > 0 && m.cv && m.ck === "clan") {
+      const n = defensaDe(sim)?.cautivos?.({ k: "clan", clan: m.c }, m.cv, contraNombre) ?? 0;
+      if (n) trae.push(ASALTO_TX.cautivosVuelta(n));
+    }
+    if (vivos > 0 && m.pr && m.ck === "clan" && this.vivo(m.c) && guerraOf(sim)?.recibirPrenda(m.c, ASALTO_BOTIN.prendaAnios)) trae.push(ASALTO_TX.prenda);
     if (m.liberados.length) {
       this.enlace?.liberados?.(m.guerra, m.liberados);
       trae.push(MARCHA.liberados(m.liberados.length));

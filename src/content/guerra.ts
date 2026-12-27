@@ -204,6 +204,8 @@ export const PRENDA = {
   seVa: (n: string, c: string) => `${n} vuelve con los ${c}: se cumplió el plazo de la prenda.`,
   enPeligro: (n: string, c: string) => `${n} vive con los ${c}, que están en guerra con nosotros.`,
   sinJoven: "No hay un joven que pueda ir como prenda.",
+  /** Asalto a cabos: el nuestro que quedó atrás herido vuelve al cumplirse el plazo. */
+  vuelveCautivo: (n: string, c: string) => `${n} volvió: los ${c} lo tuvieron desde el asalto y ya está sano.`,
   cronica: (n: string, c: string) => `${n} fue como prenda de paz con los ${c}.`,
 } as const;
 
