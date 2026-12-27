@@ -19,6 +19,9 @@
  * La guerra, parte 8 (la guerra de cada era): `[eras=]` (9.º argumento), pares `nuestra:suya` separados por comas
  * (p. ej. `3:3,3:4,4:3`): cada semilla se corre con esas eras forzadas (`Defensa.erasForzadas`, sin el tope del modo) y
  * el resumen va por modo/postura/eras. Vacío: sin eras, como antes.
+ * Cabo suelto de la parte 7 (cabos que no siguen la huida fingida): `[vet=0]` (10.º argumento): 1 = veteranos que nunca
+ * vieron el ardid (Combate 12 para todos), 2 = esos veteranos ya lo vieron (todos en la memoria de la colonia), 3 = sin
+ * oficio pero ya lo vieron. Cuenta `frenan` (un cabo frenó a los suyos) y `cuidado` (lo siguieron sin romper la fila).
  */
 import { Sim } from "../src/core/sim";
 import { Tile } from "../src/core/map";
@@ -30,12 +33,15 @@ import { construirOf } from "../src/core/systems/construir";
 import type { DificultadId } from "../src/content/dificultad";
 import { PENSAR_DIF, PlanE, Papel } from "../src/content/batalla";
 import { CampoMil } from "../src/content/milicia";
+import { SKILL_COMBATE } from "../src/core/systems/worktypes";
+import { NUM_SKILLS } from "../src/core/people/people";
 
 const args = process.argv.slice(2).filter((a) => a !== "--");
 const semillas = Number(args[0] ?? 12), n = Number(args[1] ?? 14), dias = Number(args[2] ?? 6), obras = Number(args[3] ?? 0) === 1;
 const jefes = Number(args[4] ?? 0) === 1, sabe = Number(args[5] ?? 0) === 1, fingeClasico = Number(args[6] ?? 0) === 1, org = Number(args[7] ?? 0) === 1;
 if (fingeClasico) (PENSAR_DIF.clasico.planes as number[]).push(PlanE.Fingir);
 const CARS = jefes ? [0, 1, 2] : [-1];
+const vet = Number(args[9] ?? 0);
 const ERAS: (number[] | null)[] = args[8] ? args[8].split(",").map((p) => p.split(":").map(Number)) : [null];
 const MUROS = [[6, 19], [7, 20], [6, 21], [5, 20]] as const;
 const DAY = TICKS_PER_DAY;
@@ -65,7 +71,7 @@ function valle(seed: number, dif: DificultadId): Sim {
   return sim;
 }
 
-type Fila = { eras: string; org: number; escuadras: number; modo: DificultadId; seed: number; postura: string; car: number; fingio: number; vuelta: number; jefeCae: number; choques: number; ganamos: number; perdimos: number; parejos: number; leves: number; graves: number; muerte: number; enElActo: number; bajasEllos: number; muertos: number; lances: number; ms: number; muros: number; tuneles: number; huerto: number; oyen: number; contra: number; fuego: number; fuegoCae: number; relevo: number };
+type Fila = { eras: string; org: number; escuadras: number; modo: DificultadId; seed: number; postura: string; car: number; fingio: number; vuelta: number; jefeCae: number; choques: number; ganamos: number; perdimos: number; parejos: number; leves: number; graves: number; muerte: number; enElActo: number; bajasEllos: number; muertos: number; lances: number; ms: number; muros: number; tuneles: number; huerto: number; oyen: number; contra: number; fuego: number; fuegoCae: number; relevo: number; frenan: number; cuidado: number };
 const filas: Fila[] = [];
 for (const modo of ["calmo", "clasico", "caotico"] as const)
   for (const postura of ["salir", "cerrar"] as const)
@@ -90,13 +96,24 @@ for (const modo of ["calmo", "clasico", "caotico"] as const)
         mil(0, CampoMil.Ninos, 1);
         for (const e of d.mil.esc) if (e.pr >= 0) e.d[e.pr] = 16;
       }
-      const f: Fila = { eras: er ? er.join(":") : "", org: org ? 1 : 0, escuadras: d.mil.escuadras().length, modo, seed, postura, car: -1, fingio: 0, vuelta: 0, jefeCae: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0, oyen: 0, contra: 0, fuego: 0, fuegoCae: 0, relevo: 0 };
+      const f: Fila = { eras: er ? er.join(":") : "", org: org ? 1 : 0, escuadras: d.mil.escuadras().length, modo, seed, postura, car: -1, fingio: 0, vuelta: 0, jefeCae: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0, oyen: 0, contra: 0, fuego: 0, fuegoCae: 0, relevo: 0, frenan: 0, cuidado: 0 };
+      if (vet === 1 || vet === 2) {
+        const pp = sim.people as unknown as { skill: Uint8Array; count: number };
+        const NS = NUM_SKILLS;
+        for (let p = 0; p < pp.count; p++) pp.skill[p * NS + SKILL_COMBATE] = 12;
+      }
+      if (vet >= 2) {
+        d.fv = [];
+        for (let a = 0; a < sim.agents.count; a++) if (sim.agents.nameId[a] >= 0) d.fv.push(sim.agents.nameId[a]);
+        d.fc = 1;
+      }
       const say = sim.say.bind(sim);
       sim.say = (t: string) => (
         /rompieron el muro/.test(t) ? f.muros++ : /abrieron un túnel/.test(t) ? f.tuneles++ : 0,
         /oyó picar/.test(t) && f.oyen++, /hundieron el techo/.test(t) && f.contra++, /prendieron fuego a la puerta/.test(t) && f.fuego++,
         /ardió y cedió/.test(t) && f.fuegoCae++, /se releva en el pasillo/.test(t) && f.relevo++,
         /«¡Atrás, atrás!»/.test(t) && f.fingio++, /se dan vuelta/.test(t) && f.vuelta++, /cayó en la batalla/.test(t) && f.jefeCae++,
+        /^No los siguieron/.test(t) && f.frenan++, /sin romper la fila:/.test(t) && f.cuidado++,
         say(t)
       );
       d.alChoque.push((res) => {
@@ -140,8 +157,8 @@ for (const modo of ["calmo", "clasico", "caotico"] as const)
 const res: Record<string, Record<string, number>> = {};
 for (const f of filas) {
   const k = `${f.modo}/${f.postura}${jefes ? `/${["arrojado", "paciente", "astuto"][f.car] ?? "sin"}` : ""}${f.eras ? `/${f.eras}` : ""}`;
-  const r = (res[k] ??= { fingio: 0, vuelta: 0, jefeCae: 0, partidas: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0, oyen: 0, contra: 0, fuego: 0, fuegoCae: 0, relevo: 0 });
+  const r = (res[k] ??= { fingio: 0, vuelta: 0, jefeCae: 0, partidas: 0, choques: 0, ganamos: 0, perdimos: 0, parejos: 0, leves: 0, graves: 0, muerte: 0, enElActo: 0, bajasEllos: 0, muertos: 0, lances: 0, ms: 0, muros: 0, tuneles: 0, huerto: 0, oyen: 0, contra: 0, fuego: 0, fuegoCae: 0, relevo: 0, frenan: 0, cuidado: 0 });
   r.partidas++;
-  for (const c of ["fingio", "vuelta", "jefeCae", "choques", "ganamos", "perdimos", "parejos", "leves", "graves", "muerte", "enElActo", "bajasEllos", "muertos", "lances", "ms", "muros", "tuneles", "huerto", "oyen", "contra", "fuego", "fuegoCae", "relevo"] as const) r[c] += f[c];
+  for (const c of ["fingio", "vuelta", "jefeCae", "choques", "ganamos", "perdimos", "parejos", "leves", "graves", "muerte", "enElActo", "bajasEllos", "muertos", "lances", "ms", "muros", "tuneles", "huerto", "oyen", "contra", "fuego", "fuegoCae", "relevo", "frenan", "cuidado"] as const) r[c] += f[c];
 }
 console.log("RESUMEN " + JSON.stringify(res));

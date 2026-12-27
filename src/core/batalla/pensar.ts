@@ -628,6 +628,8 @@ export function fingir(b0: Batalla, m: GameMap, tick: number, jefe: string): str
   for (let u = 0; u < b.lado.length; u++) {
     if (b.lado[u] !== 0 || b.st[u] !== Est.Pelea) continue;
     pie++;
+    // Cabo suelto de la parte 7: la escuadra que frenó se quedó en su sitio (el de adelante no salió tras ellos).
+    if (b.fgC && b.fgC[b.es[u]] === 2) continue;
     if (fg.c >= 0 && cheb(m, b.pos[u], fg.c) >= JEFES.fingeSacar && cheb(m, b.pos[u], fg.p) < d0) k++;
   }
   const sale = k > 0 && k * 4 >= pie;
@@ -647,5 +649,7 @@ export function fingir(b0: Batalla, m: GameMap, tick: number, jefe: string): str
     b.eEsp[fg.e] = 0;
     b.eModo[fg.e] = b.eModoC[fg.e] = Modo.Empujar;
   }
+  // Cabo suelto de la parte 7: si alguno de nuestros cabos frenó a los suyos, el jefe ve que lo conocen.
+  if (!sale && b.fgC && b.fgC.some((x) => x === 2)) return JEFES_TX.fingeConocen(jefe);
   return sale ? JEFES_TX.fingeVuelta(jefe) : JEFES_TX.fingeNadie(jefe);
 }

@@ -104,8 +104,8 @@ import { Rng } from "../rng";
 import { pathfinderOf } from "../systems/index";
 import { Est, Plan, nuevaBatalla, agregar, tamEscuadra, pasos, pulso, esPulso, animoLado, local, asegurar, type Batalla } from "../batalla/motor";
 import { Milicia, type MiliciaBlob, type MiliciaVista } from "../milicia";
-import { planCabos, aplicarMilicia, ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla, type EscuadraVista, type EscuadraEllos } from "../batalla/escuadras";
-import { BATALLA, BATALLA_DIF, BATALLA_TX, JEFES, JEFES_TX, Modo, PENSAR, PENSAR_DIF, PENSAR_TX, PlanE, Tiro } from "../../content/batalla";
+import { planCabos, aplicarMilicia, cabosAnteFingir, DecCabo, type CaboAnte, ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla, type EscuadraVista, type EscuadraEllos } from "../batalla/escuadras";
+import { BATALLA, BATALLA_DIF, BATALLA_TX, CABOS_FINGE, CABOS_FINGE_TX, JEFES, JEFES_TX, Modo, PENSAR, PENSAR_DIF, PENSAR_TX, PlanE, Tiro } from "../../content/batalla";
 import { creenciaNueva, contar, decidir, explicar, jefeDe, lado as ladoDe, planCampo, escuadrasEllos, puntoExplorador, razonTx, ver, verdad, type Decision, type Mundo, type Propias } from "../batalla/pensar";
 import { MemoriaGuerra, MEMORIA_BLOB } from "../batalla/memoria";
 import { aprender, nacerJefe, nombreRespaldo, semillaNombre, type JefeH } from "../batalla/jefes";
@@ -324,6 +324,13 @@ export class Defensa {
    */
   mh: number[] = [];
   rotos: number[] = [];
+  /**
+   * Cabo suelto de la parte 7: lo que la colonia recuerda de la huida fingida. `fv`: las personas que la vieron (las
+   * más nuevas, hasta `CABOS_FINGE.testigos`); `fc`: cuántas batallas con el ardid vio la colonia. Campos opcionales
+   * del bloque (sin ardid visto no se escriben).
+   */
+  fv: number[] = [];
+  fc = 0;
   sig = 1;
   version = 0;
   /** Gancho de 9a: el tramo de ganas más alto de los clanes ("afilan"/"puerta" = amenaza) con su nombre. */
@@ -1859,6 +1866,7 @@ export class Defensa {
     if (jf?.fi === 1) mas.push(JEFES_TX.bienFinge(jf.s ?? 1));
     else if (jf?.fi === 2) mas.push(JEFES_TX.errorFingeNadie);
     else if (jf?.fi === 3) mas.push(JEFES_TX.errorFingeQuiebra);
+    else if (jf?.fi === 4) mas.push(JEFES_TX.errorFingeFrenan);
     const quienes = jf ? JEFES_TX.quien(jf.n, jf.car, h.nombre) : h.nombre;
     const tx = explicar(sim.map, quienes, h.dec ?? [], cr, this.bocas(), h.ts ?? [], mas);
     if (tx) {
@@ -1877,7 +1885,7 @@ export class Defensa {
         sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "defensa:jefe", x: tj });
       }
       const fingeMal = jf.fi === undefined ? null : jf.fi !== 1;
-      const f = aprender(jf.f, (h.dec ?? []).map((d) => d.plan), derrota, fingeMal, PlanE.Fingir);
+      const f = aprender(jf.f, (h.dec ?? []).map((d) => d.plan), derrota, fingeMal, PlanE.Fingir, jf.fi === 4 ? 2 : 1);
       // Si no vuelve nadie, nadie cuenta nada (como la memoria de la parte 3): solo queda que el que recordaban no volvió.
       if (h.grupo.n > 0 || this.mem.j[clave]) this.mem.contarJefe(clave, jf, this.dif, vuelve, derrota, f);
     }
@@ -2278,6 +2286,8 @@ export class Defensa {
         }
         if (b.eVuelveE && h.pl) h.pl.g = 1;
       }
+      // Cabo suelto de la parte 7: al empezar a retroceder, cada cabo nuestro decide si los sigue.
+      if (b.fg && b.fg.h === 0 && b.fg.t === tick && !b.fgC) this.cabosFingir(b);
     }
     const rlv0 = b.rlv ? b.rlv.slice() : null;
     const movio = pasos(b, m, tick);
@@ -2386,6 +2396,42 @@ export class Defensa {
     }
   }
 
+  /**
+   * Cabo suelto de la parte 7: lo que sabe el cabo de cada escuadra nuestra (si él o uno de los suyos vio el ardid, si
+   * se contaba en la colonia, su oficio y la orden de perseguir de su escuadra de la milicia), la decisión pura y lo
+   * que se dice en la barra, en pasado y con su causa.
+   */
+  private cabosFingir(b: Batalla): void {
+    const sim = this.sim;
+    const vistos = new Set(this.fv);
+    const esc = this.mil.grupos();
+    const info: (CaboAnte | null)[] = b.eLado.map((l, e) => {
+      if (l !== 0) return null;
+      let cu = b.eCabo[e];
+      if (cu < 0 || (b.st[cu] !== Est.Pelea && b.st[cu] !== Est.Llega)) {
+        cu = -1;
+        for (let w = 0; w < b.lado.length && cu < 0; w++) if (b.es[w] === e && (b.st[w] === Est.Pelea || b.st[w] === Est.Llega)) cu = w;
+      }
+      if (cu < 0) return null;
+      const pc = b.lp[cu];
+      let suyo = false;
+      for (let w = 0; w < b.lado.length && !suyo; w++) if (w !== cu && b.es[w] === e && b.st[w] === Est.Pelea && b.lp[w] >= 0 && vistos.has(b.lp[w])) suyo = true;
+      // La escuadra de la milicia: la del cabo (la batalla arma una escuadra por cada una de la milicia).
+      let per = -1;
+      if (esc && pc >= 0) {
+        const k = esc.findIndex((g) => g.includes(pc));
+        if (k >= 0) per = this.mil.ajuste(k).si;
+      }
+      return { vio: pc >= 0 && vistos.has(pc), suyo, oyo: this.fc > 0, oficio: pc >= 0 ? (sim.people?.skillLevel(pc, SKILL_COMBATE) ?? 0) : 0, per };
+    });
+    for (const r of cabosAnteFingir(b, info, sim.seed)) {
+      const c = this.caboDe(b, r.e);
+      const causa = CABOS_FINGE_TX.causa[r.c](c);
+      sim.say(r.d === DecCabo.Frena ? CABOS_FINGE_TX.frena(causa) : CABOS_FINGE_TX.cuidado(c, causa));
+    }
+    this.version++;
+  }
+
   /** Nombre (de pila) del cabo de la escuadra `e` (o del primero en pie). */
   private caboDe(b: Batalla, e: number): string {
     let u = b.eCabo[e];
@@ -2490,15 +2536,39 @@ export class Defensa {
     const fg = cv.bat?.fg;
     const h = fg && fg.h >= 1 ? this.hostiles.find((x) => x.id === cv.h) : undefined;
     if (h?.jf && fg) {
-      h.jf.fi = fg.h === 2 ? 3 : fg.s > 0 ? 1 : 2;
+      // Cabo suelto de la parte 7: nadie salió porque algún cabo nuestro frenó (el jefe lo anota con más fuerza).
+      h.jf.fi = fg.h === 2 ? 3 : fg.s > 0 ? 1 : cv.bat?.fgC?.some((x) => x === DecCabo.Frena) ? 4 : 2;
       if (fg.s > 0) h.jf.s = fg.s;
     }
+    // Cabo suelto de la parte 7: los nuestros que vieron el ardid (empezaron a retroceder delante de ellos) lo recuerdan.
+    if (cv.bat && fg && fg.h >= 0) this.vieronFingir(cv.bat, h ?? this.hostiles.find((x) => x.id === cv.h));
     const ex = this.st.extra;
     for (const a of cv.dr ?? []) if (a < this.sim.agents.count) {
       ex.drafted[a] = 0;
       if (this.sim.agents.activity[a] !== Activity.Dead) ex.clearPath(a);
     }
     cv.dr = [];
+  }
+
+  /** Cabo suelto de la parte 7: los que estaban en la batalla cuando fingieron huir (y siguen vivos) lo recuerdan. */
+  private vieronFingir(b: Batalla, h: Hostil | undefined): void {
+    const sim = this.sim;
+    let n = 0;
+    for (let u = 0; u < b.lado.length; u++) {
+      const p = b.lp[u];
+      if (b.lado[u] !== 0 || p < 0 || b.st[u] === Est.Llega) continue;
+      const a = b.ag[u];
+      if (a >= 0 && (a >= sim.agents.count || sim.agents.activity[a] === Activity.Dead)) continue;
+      const i = this.fv.indexOf(p);
+      if (i >= 0) this.fv.splice(i, 1);
+      this.fv.push(p);
+      n++;
+    }
+    if (this.fv.length > CABOS_FINGE.testigos) this.fv.splice(0, this.fv.length - CABOS_FINGE.testigos);
+    if (!n) return;
+    this.fc++;
+    const tx = CABOS_FINGE_TX.visto(h?.nombre ?? "Los de afuera", n);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "defensa:finge:visto", x: tx });
   }
 
   /** Las trampas que saltan en este lance (la primera vez de cada una en el choque). */
@@ -3181,6 +3251,11 @@ export class Defensa {
       d.rotos = this.rotos;
       if (mil) d.mil = mil;
     }
+    // Cabo suelto de la parte 7: lo que la colonia recuerda del ardid (campos opcionales: sin él, el bloque de antes).
+    if (this.fc > 0) {
+      d.fv = this.fv;
+      d.fc = this.fc;
+    }
     return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
   }
 
@@ -3192,7 +3267,7 @@ export class Defensa {
       dif: d.dif ?? this.dif, nivel: d.nivel, _armar: d.armar, guardia: d.guardia, fuera: d.fuera, dentro: d.dentro, obras: d.obras, vistas: d.vistas,
       hostiles: d.hostiles, choqueVivo: d.choque, muertes: d.muertes, cautivos: d.cautivos, secuelas: d.secuelas, cerradas: d.cerradas, caidos: d.caidos,
       uso: d.uso, usoDesde: d.usoDesde, vetos: d.vetos, victoria: d.victoria, muertos: d.muertos, vega: d.vega, sig: d.sig, hechas: d.hechas ?? 0,
-      mh: d.mh ?? [], rotos: d.rotos ?? [],
+      mh: d.mh ?? [], rotos: d.rotos ?? [], fv: Array.isArray(d.fv) ? d.fv : [], fc: typeof d.fc === "number" ? d.fc : 0,
     });
     this.mil.restore(d.mil as MiliciaBlob | undefined);
   }

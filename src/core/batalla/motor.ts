@@ -144,6 +144,12 @@ export interface Batalla {
    * (casi siempre) el motor anda como en la parte 4.
    */
   fg?: { p: number; t: number; h: number; s: number; e: number; c: number; v: number };
+  /**
+   * Cabo suelto de la parte 7: lo que decidió cada escuadra nuestra cuando ellos empezaron a fingir (`DecCabo` de
+   * `escuadras.ts`: 0 los sigue, 1 los sigue sin romper la fila, 2 frena). Mientras retroceden, la que frena aguanta en
+   * vez de empujar; en la vuelta, las que los reconocieron no se dejan sorprender. Sin esto, todas los siguen.
+   */
+  fgC?: number[];
   /** Parte 7: la unidad del jefe de ellos (para saber si cae). */
   jU?: number;
   /**
@@ -772,8 +778,10 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
           aPunto = true;
         } else {
           if (b.eEsp[e]) continue; // espera la señal: no se mueve ni va a ayudar
-          let va = md === Modo.Empujar;
-          if (b.ePa[e] === Papel.Cuidadores) va = dl <= 1; // los cuidadores no salen a pelear: se defienden si llegan
+          // Cabo suelto de la parte 7: la escuadra cuyo cabo frenó no sigue a los que fingen huir (se queda donde está).
+          const frena = fingeE && b.lado[u] === 0 && !!b.fgC && b.fgC[e] === 2;
+          let va = md === Modo.Empujar && !frena;
+          if (b.ePa[e] === Papel.Cuidadores || frena) va = dl <= 1; // los cuidadores (y la que frenó) no salen: se defienden si llegan
           else if (!va) {
             // Aguantar: van si alguien está cerca, si su escuadra pelea o si una escuadra vecina pelea (no se salta).
             const ge = eraDe(b, b.lado[u]);
@@ -1063,7 +1071,8 @@ export function pulso(b0: Batalla, m: GameMap, tick: number, seed: number, dif: 
     const eu = b.es[u], ev = b.es[v];
     if (b.eOc[eu]) {
       b.eOc[eu] = 0;
-      if (!b.eRota[ev]) b.eMo[ev] = Math.max(0, b.eMo[ev] - R.sorpresa - MILICIA.calladosPct * gradoDe4(b, eu, 3));
+      // Cabo suelto de la parte 7: la escuadra que reconoció la huida fingida esperaba la vuelta (no la sorprende).
+      if (!b.eRota[ev] && !(b.fgC && b.fgC[ev] > 0 && b.fg && b.fg.h === 1)) b.eMo[ev] = Math.max(0, b.eMo[ev] - R.sorpresa - MILICIA.calladosPct * gradoDe4(b, eu, 3));
       res.sorpresas.push(eu);
     }
     if (b.eOc[ev]) vistos.push(ev); // la vieron: se sabe al final del pulso (los golpes de un pulso son a la vez)
