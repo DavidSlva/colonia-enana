@@ -376,6 +376,47 @@ export const JEFES = {
   caeAnimo: 15,
 } as const;
 
+/**
+ * Cabos que no siguen la huida fingida (cabo suelto de la parte 7). Cuando los de ellos empiezan a retroceder, cada
+ * escuadra nuestra que empuja hace una tirada: la reconoce si sale menos que la suma de lo que sabe su cabo (lo vio él,
+ * lo vio uno de los suyos, se contaba en la colonia), su oficio (nivel de Combate), lo que practicó con la milicia y la
+ * orden de perseguir (sí resta, no suma), con tope. La que la reconoce frena (o, con orden de perseguir, la sigue sin
+ * romper la fila y no se deja sorprender por la vuelta). Sin memoria ni práctica la tirada casi nunca sale: la primera
+ * vez el astuto sigue siendo un peligro. [M]
+ */
+export const CABOS_FINGE = {
+  vio: 60,
+  suyo: 35,
+  oyo: 15,
+  /** Por nivel de Combate del cabo (0..20). */
+  oficio: 1.5,
+  /** Por grado de práctica de la escuadra (suma de las cuatro, 0..12), con tope. */
+  practica: 3,
+  practicaTope: 24,
+  ordenNo: 25,
+  ordenSi: -30,
+  tope: 85,
+  /** Cuántas personas recuerda la colonia que vieron el ardid (las más nuevas). */
+  testigos: 64,
+} as const;
+
+/** Lo que se dice en la barra (en pasado y con su causa). `c`: el cabo. */
+export const CABOS_FINGE_TX = {
+  /** Causas, en el orden de `CausaCabo`: vio, suyo, orden, practica, oficio, oyo. */
+  causa: [
+    (c: string) => `${c} ya había visto ese ardid`,
+    (c: string) => `uno de la escuadra de ${c} ya había visto ese ardid`,
+    (c: string) => `${c} tenía orden de no perseguir`,
+    (c: string) => `la escuadra de ${c} había practicado no romper la fila`,
+    (c: string) => `${c} tiene oficio y no se fió de los que retrocedían con las armas en la mano`,
+    (c: string) => `${c} había oído contar ese ardid en la colonia`,
+  ] as readonly ((c: string) => string)[],
+  frena: (causa: string) => `No los siguieron: ${causa}.`,
+  cuidado: (c: string, causa: string) => `${c} y los suyos los siguieron como mandaba la orden, pero sin romper la fila: ${causa}.`,
+  /** En la crónica, al terminar la batalla. */
+  visto: (quienes: string, n: number) => `${quienes} fingieron huir delante de los nuestros: ${n === 1 ? "uno lo vio" : `${n} lo vieron`} y lo contarán.`,
+} as const;
+
 /** Lo que se dice del jefe (en pasado y con su causa). */
 export const JEFES_TX = {
   caracter: ["arrojado", "paciente", "astuto"] as readonly string[],
@@ -400,11 +441,14 @@ export const JEFES_TX = {
   fingeVuelta: (jefe: string) => `${jefe} grita: «¡Ahora! ¡Media vuelta!» Los que parecían huir se dan vuelta contra los que los seguían.`,
   fingeNadie: (jefe: string) => `${jefe} grita: «¡No muerden! ¡Adelante, todos!» Nadie salió tras ellos.`,
   fingeQuiebra: (jefe: string) => `El ardid de ${jefe} se deshizo: los suyos ya no fingen, huyen de verdad.`,
+  /** Cabos que no siguen la huida fingida: el jefe ve que lo conocen (y lo anota). */
+  fingeConocen: (jefe: string) => `${jefe} grita: «¡Nos conocen! ¡Adelante, todos!» Nadie salió tras ellos.`,
   /** Lo que se lee después (razones y errores nuevos). */
   razonCaracter: (car: number) => `su jefe es ${JEFES_TX.caracter[car]}`,
   razonFallo: (plan: string) => `ya les había fallado ${plan} contra nosotros`,
   errorFingeNadie: "Fingieron huir, pero nadie salió tras ellos.",
   errorFingeQuiebra: "Fingieron huir y terminaron huyendo de verdad.",
+  errorFingeFrenan: "Fingieron huir, pero nuestros cabos ya conocían el ardid y no los siguieron.",
   bienFinge: (n: number) => `Fingieron huir: ${n === 1 ? "uno de los nuestros salió" : `${n} de los nuestros salieron`} tras ellos y se les dieron vuelta encima.`,
   /** El encabezado de lo que se lee después, con el jefe. */
   quien: (jefe: string, car: number, quienes: string) => `${quienes} (su jefe, ${jefe}, el ${JEFES_TX.caracter[car]})`,

@@ -6,10 +6,11 @@
  * escuadras. Todo queda en la `Batalla` (se guarda con ella): guardar y seguir es igual a no guardar.
  */
 import type { GameMap } from "../map";
-import { BATALLA, BATALLA_DIF, BATALLA_TX, Modo, Papel, Tiro } from "../../content/batalla";
+import { BATALLA, BATALLA_DIF, BATALLA_TX, CABOS_FINGE, Modo, Papel, Tiro } from "../../content/batalla";
 import { MILICIA } from "../../content/milicia";
 import type { DificultadId } from "../../content/dificultad";
-import { asegurar, local, puestosDe, Est, Plan, type Batalla, type BatallaP2 } from "./motor";
+import { asegurar, gradoDe4, local, puestosDe, Est, Plan, type Batalla, type BatallaP2 } from "./motor";
+import { Rng } from "../rng";
 import { vistaLibreMapa } from "./pensar";
 
 const R = BATALLA;
@@ -171,6 +172,79 @@ export function aplicarMilicia(b0: Batalla, aj: readonly (AjusteMil | null)[], l
     if (b.ePa[e] === Papel.Cuidadores) b.eModo[e] = b.eModoC[e] = Modo.Aguantar;
     if (a.vu >= 10 && a.vu <= 100) b.eVu[e] = a.vu;
   }
+}
+
+/** Lo que sabe el cabo de una escuadra nuestra cuando los de ellos fingen huir (lo arma quien usa el motor). */
+export interface CaboAnte {
+  /** Él mismo vio el ardid en otra batalla. */
+  vio: boolean;
+  /** Lo vio uno de su escuadra. */
+  suyo: boolean;
+  /** Se contaba en la colonia (alguien lo vio alguna vez). */
+  oyo: boolean;
+  /** Nivel de Combate del cabo (0..20). */
+  oficio: number;
+  /** La orden de perseguir de la milicia: 1 sí, 0 no, −1 lo del cabo (o sin milicia). */
+  per: number;
+}
+
+/** Lo que hace cada escuadra nuestra ante la huida fingida (`Batalla.fgC`). */
+export const enum DecCabo {
+  Sigue = 0,
+  Cuidado = 1,
+  Frena = 2,
+}
+
+/** La causa que se dice (índice de `CABOS_FINGE_TX.causa`). */
+export const enum CausaCabo {
+  Vio = 0,
+  Suyo = 1,
+  Orden = 2,
+  Practica = 3,
+  Oficio = 4,
+  Oyo = 5,
+}
+
+/**
+ * Cabo suelto de la parte 7: cuando los de ellos empiezan a retroceder fingiendo, cada escuadra nuestra que empuja
+ * decide (una vez) si los sigue. Suma lo que sabe su cabo, su oficio, lo que practicó y la orden de perseguir
+ * (`CABOS_FINGE`); una tirada propia por escuadra (`Rng(seed, "cabos-finge:batalla:tick:e")`, sin tocar otro flujo)
+ * por debajo de esa suma la reconoce: frena, o con orden de perseguir la sigue sin romper la fila. Deja la decisión en
+ * `b.fgC` y devuelve las que no siguieron sin más, con su causa (la que más pesó). Puro.
+ */
+export function cabosAnteFingir(b0: Batalla, info: readonly (CaboAnte | null)[], seed: number): { e: number; d: DecCabo; c: CausaCabo }[] {
+  const b = asegurar(b0);
+  const C = CABOS_FINGE;
+  const E = b.eLado.length;
+  const out: { e: number; d: DecCabo; c: CausaCabo }[] = [];
+  b.fgC = new Array<number>(E).fill(DecCabo.Sigue);
+  for (let e = 0; e < E; e++) {
+    const a = info[e];
+    if (!a || b.eLado[e] !== 0 || b.eRota[e] || b.eModo[e] !== Modo.Empujar) continue;
+    let gr = 0;
+    for (let k = 0; k < 4; k++) gr += gradoDe4(b, e, k);
+    // Lo que suma cada causa (en el orden de `CausaCabo`); lo que sabe no se suma dos veces.
+    const pesa = [
+      a.vio ? C.vio : 0,
+      !a.vio && a.suyo ? C.suyo : 0,
+      a.per === 0 ? C.ordenNo : 0,
+      Math.min(C.practicaTope, gr * C.practica),
+      Math.floor(Math.max(0, Math.min(20, a.oficio)) * C.oficio),
+      !a.vio && !a.suyo && a.oyo ? C.oyo : 0,
+    ];
+    let suma = a.per === 1 ? C.ordenSi : 0;
+    let c = -1;
+    for (let k = 0; k < pesa.length; k++) {
+      suma += pesa[k];
+      if (pesa[k] > 0 && (c < 0 || pesa[k] > pesa[c])) c = k;
+    }
+    suma = Math.max(0, Math.min(C.tope, suma));
+    if (c < 0 || new Rng(seed, `cabos-finge:${b.id}:${b.fg ? b.fg.t : 0}:${e}`).int(100) >= suma) continue;
+    const d = a.per === 1 ? DecCabo.Cuidado : DecCabo.Frena;
+    b.fgC[e] = d;
+    out.push({ e, d, c: c as CausaCabo });
+  }
+  return out;
 }
 
 /** La casilla caminable de la caja más cercana a x, y, z (hasta 2 casillas), o −1. */

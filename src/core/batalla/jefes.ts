@@ -30,7 +30,7 @@ export interface JefeH {
   de: number;
   /** Lecciones: cuántas veces le falló cada plan (orden de `PlanE`); solo si alguna. */
   f?: number[];
-  /** En esta guerra: cayó (herida de muerte), ganó (le pagaron o entró), y cómo le salió fingir (1 salieron tras ellos, 2 nadie, 3 se volvió huida). */
+  /** En esta guerra: cayó (herida de muerte), ganó (le pagaron o entró), y cómo le salió fingir (1 salieron tras ellos, 2 nadie, 3 se volvió huida, 4 nadie porque nuestros cabos los frenaron). */
   cae?: 1;
   gano?: 1;
   fi?: number;
@@ -99,9 +99,10 @@ export function pesoPlan(car: number | undefined, f: readonly number[] | undefin
 
 /**
  * Lo que aprendió de esta guerra (pura): con derrota, cada plan que usó (menos mirar e irse) le falló una vez más; con
- * victoria, una menos. Fingir cuenta aparte: le falla si nadie salió tras ellos o si se volvió huida (`fingeMal`).
+ * victoria, una menos. Fingir cuenta aparte: le falla si nadie salió tras ellos o si se volvió huida (`fingeMal`);
+ * `veces` lecciones de una (2 cuando vio que nuestros cabos conocían el ardid).
  */
-export function aprender(f: readonly number[] | undefined, planes: readonly number[], derrota: boolean, fingeMal: boolean | null, fingir: number): number[] | undefined {
+export function aprender(f: readonly number[] | undefined, planes: readonly number[], derrota: boolean, fingeMal: boolean | null, fingir: number, veces = 1): number[] | undefined {
   const out = f ? f.slice() : [];
   const sube = (p: number, d: number) => {
     while (out.length <= p) out.push(0);
@@ -111,6 +112,6 @@ export function aprender(f: readonly number[] | undefined, planes: readonly numb
     if (p === 0 || p === 5 || p < 0 || p === fingir) continue;
     sube(p, derrota ? 1 : -1);
   }
-  if (fingeMal !== null) sube(fingir, fingeMal ? 1 : -1);
+  if (fingeMal !== null) sube(fingir, fingeMal ? veces : -1);
   return out.some((x) => x > 0) ? out : undefined;
 }
