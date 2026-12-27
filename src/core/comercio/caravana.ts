@@ -122,6 +122,8 @@ export interface Viaje {
   devuelto: Linea[];
   /** Ciudades vecinas, parte 2: fueron solo a mirar (no había nada que llevar). Se escribe solo si es 1. */
   mi?: 1;
+  /** Ciudades vecinas, parte 4: los saberes que vieron allá y nosotros no (se traen al volver). Se escribe solo si hay. */
+  vi?: string[];
   /** Ciudades vecinas, parte 2: días de más que se quedan allá ("Que se queden un día más", hasta `QUEDAR_MAX`). */
   q?: number;
 }

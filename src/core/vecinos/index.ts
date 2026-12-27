@@ -55,6 +55,11 @@ import { VISITA } from "../../content/visita";
 import { gentePorCasa, semillaCiudad, h as hashCiudad, CASAS_TOPE } from "./levantar";
 import { Roto, sumarRoto, repararRoto, cuentaRoto, type EntradaRota } from "./roto";
 import { DESCUBRIMIENTOS } from "../../content/saber";
+import { saberOf } from "../saber";
+import { HechoTipo } from "../cronica/api";
+import type { Viaje } from "../comercio/caravana";
+import { saberesDeCiudad, elegirMirar, copiaDeTratos, COPIA_MIRAR, COPIA_CAUSA, MIRAR_CIUDADES, MIRAR_PCT, MIRAR_PCT_OTRA, type Mirado } from "./aprender";
+import { APRENDER } from "../../content/visita";
 import { Clase, Portador } from "../../content/exterior";
 import type { DificultadId } from "../../content/dificultad";
 import {
@@ -70,8 +75,13 @@ import {
 
 export const VECINOS_BLOB = "vecinos";
 export const VECINOS_STREAM = "vecinos";
-/** 2: parte 3, lo roto (`r`) y lo roto que vimos (`vr`). El 1 carga (sin nada roto). */
-const FORMAT = 2;
+/**
+ * 2: parte 3, lo roto (`r`) y lo roto que vimos (`vr`). El 1 carga (sin nada roto).
+ * 3: parte 4, lo que miramos en cada ciudad (`ap`), lo que nos copiaron (`cn`) y los tratos que faltan contar (`tr`).
+ * Se escribe el 3 solo si hay alguno de esos; si no, el 2 de siempre (mismo bloque que antes). El 1 y el 2 cargan.
+ */
+const FORMAT = 3;
+const FORMAT_SIN_PARTE4 = 2;
 const PERIOD = TICKS_PER_DAY;
 /** Corre al empezar la estación, después del exterior (607), las caravanas (611) y el mundo (613). */
 const OFFSET = TICKS_PER_DAY - 617;
@@ -175,6 +185,10 @@ export interface FichaCiudad {
   r?: EntradaRota[];
   /** Ciudades 3: lo roto que vimos la última vez que la caravana llegó. */
   vr?: EntradaRota[];
+  /** Ciudades 4: lo que una caravana nuestra miró aquí y trajo (saber, tick): una vez por saber (aprender.ts). */
+  ap?: Mirado[];
+  /** Ciudades 4: avance que nos copiaron desde su último paso de era (para decir por qué subieron). */
+  cn?: number;
 }
 
 /** Lo que la ficha del clan muestra de su ciudad (va en `ClanView.ciudad`). */
@@ -214,6 +228,11 @@ export class Vecinos {
   version = 0;
   /** Solo vista (la demo por enlace): la ficha muestra los hitos sin esperar a que llegue la noticia. No se guarda. */
   verTodo = false;
+  /**
+   * Parte 4: los tratos de cada clan (`WorldModule.trades`) ya contados para lo que nos copian. Se guarda solo si
+   * difiere de los tratos de hoy (un trato después del comienzo de la estación); si no, al cargar vale lo de hoy.
+   */
+  tr: number[] = [];
 
   constructor(
     readonly sim: Sim,
@@ -267,6 +286,7 @@ export class Vecinos {
       this.fichas.push(f);
     }
     this.tv = erasOf(this.sim)?.st.vecinos ?? 0;
+    this.tr = Array.from(this.w.trades);
     this.version++;
   }
 
@@ -438,6 +458,12 @@ export class Vecinos {
         f.m = [now, Math.min(CASAS_MAX, idiv(w.total(id), GENTE_POR_CASA))];
         this.hito(id, Hito.Muralla);
       }
+      // Parte 4: lo que nos copiaron en los tratos de esta estación (si vamos más adelantados).
+      const copia = copiaDeTratos(w.trades[id] - (this.tr[id] ?? 0), f.e, col);
+      if (copia > 0) {
+        f.a = Math.min(100, f.a + copia);
+        f.cn = (f.cn ?? 0) + copia;
+      }
       // 5. Avance.
       if (!anioMalo(id)) {
         let v = AVANCE_BASE + (w.pop[id * 3 + 1] >= AVANCE_ADULTOS ? 1 : 0);
@@ -458,11 +484,15 @@ export class Vecinos {
           f.a = 0;
           f.e++;
           this.hito(id, Hito.SubeEra);
+          const nuestro = (f.cn ?? 0) >= COPIA_CAUSA;
           this.contar(
             id,
             RUMOR_CIUDAD.era(cl.name, eraCiudad(f.e)),
-            m > 0 ? CAUSA_CIUDAD.eraContacto : CAUSA_CIUDAD.eraSola,
+            nuestro ? CAUSA_CIUDAD.eraNosotros : m > 0 ? CAUSA_CIUDAD.eraContacto : CAUSA_CIUDAD.eraSola,
           );
+          // Parte 4: si mucho lo aprendieron de nosotros, lo sabemos (tratamos con ellos) y queda en la crónica.
+          if (nuestro) sim.cronica?.record({ t: now, k: HechoTipo.Otro, i: 1, s: "vecinos:copian", s2: cl.name, x: APRENDER.cronicaCopian(cl.name, eraCiudad(f.e)) });
+          delete f.cn;
         }
         f.a = Math.min(100, f.a);
       }
@@ -497,6 +527,86 @@ export class Vecinos {
         this.hija(id);
     }
     this.golpes = this.golpes.filter((g) => now - g[1] < 2 * TICKS_PER_SEASON);
+    this.tr = Array.from(w.trades);
+    this.version++;
+  }
+
+  // ------------------------------------------------------------------ parte 4: aprender mirando
+
+  /** Lo que sabe hoy la ciudad del clan `c` (ids; aprender.ts). */
+  saberesDe(c: number): string[] {
+    const f = this.fichas[c];
+    if (!f || this.w.gone[c]) return [];
+    const h = historiaOf(this.sim)?.h;
+    const p = h ? puebloDeClan(h, c) : undefined;
+    return saberesDeCiudad(this.w.world.seed, c, f.e, f.a, p?.saber ?? []);
+  }
+
+  /** Lo que una caravana vería hoy en la ciudad `c` y podría traer (con los topes de aprender.ts). */
+  queMirar(c: number): { id: string; pct: number }[] {
+    const sa = saberOf(this.sim);
+    if (!sa || !this.fichas[c] || this.w.gone[c]) return [];
+    const idx = new Map(DESCUBRIMIENTOS.map((d, i) => [d.id, i]));
+    return elegirMirar(
+      this.w.world.seed,
+      c,
+      this.saberesDe(c),
+      this.fichas.map((f) => f.ap),
+      this.sim.tick,
+      (id) => sa.has(id),
+      (id) => sa.available(idx.get(id) ?? -1),
+    );
+  }
+
+  /**
+   * La caravana llegó a la ciudad del clan: la ficha anota lo que vieron (parte 2), si iban solo a mirar ellos también
+   * nos miran (parte 4, `COPIA_MIRAR`), y se eligen los saberes que nuestros ven allá (`Viaje.vi`, se cuentan al volver).
+   */
+  llega(v: Viaje, nombre: (p: number) => string): void {
+    const c = v.d;
+    this.vimos(c);
+    const f = this.fichas[c];
+    if (!f || this.w.gone[c]) return;
+    if (v.mi && this.eraColonia() > f.e) {
+      f.a = Math.min(100, f.a + COPIA_MIRAR);
+      f.cn = (f.cn ?? 0) + COPIA_MIRAR;
+    }
+    const ver = this.queMirar(c);
+    if (!ver.length) return;
+    v.vi = ver.map((x) => x.id);
+    const cl = this.w.world.clans[c];
+    for (const x of ver) v.cuentan.push(APRENDER.cuentan(nombre(v.guia), cl.name, saberNombre(x.id)));
+    this.version++;
+  }
+
+  /**
+   * Volvieron (alguien vivo): lo que vieron adelanta su línea de indagación (`saber.exponer`), con la ciudad como su
+   * ¿Por qué? y una línea en la crónica. Si todavía no se puede (no hay lugar para otra línea), queda para otra visita.
+   */
+  vuelven(v: Viaje, vivos: readonly number[], nombre: (p: number) => string): void {
+    const ids = v.vi;
+    if (!ids?.length || !vivos.length || v.k !== 0) return;
+    const sa = saberOf(this.sim);
+    const f = this.fichas[v.d];
+    const cl = this.w.world.clans[v.d];
+    if (!sa || !f || !cl) return;
+    const quien = vivos.includes(v.guia) ? v.guia : vivos[0];
+    const n = nombre(quien);
+    // El % se decide al volver (otra ciudad pudo adelantar el mismo saber mientras tanto).
+    const otras = (id: string) => this.fichas.filter((g, k) => k !== v.d && g.ap?.some((x) => x[0] === id)).length;
+    for (const id of ids) {
+      if (f.ap?.some((x) => x[0] === id)) continue;
+      const o = otras(id);
+      if (o >= MIRAR_CIUDADES) continue;
+      const r = sa.exponer(id, o === 0 ? MIRAR_PCT : MIRAR_PCT_OTRA, APRENDER.porque(n, cl.name).slice(0, 120));
+      if (r === "sabido") continue;
+      if (r === "espera") {
+        this.sim.say(APRENDER.espera(n, saberNombre(id)));
+        continue;
+      }
+      (f.ap ??= []).push([id, this.sim.tick]);
+      this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 1, a: quien, s: "vecinos:mirar", s2: id, x: APRENDER.cronica(n, cl.name, saberNombre(id)) });
+    }
     this.version++;
   }
 
@@ -825,8 +935,12 @@ export class Vecinos {
   // ------------------------------------------------------------------ guardado
 
   serialize(): ArrayBuffer {
+    // Parte 4: los tratos sin contar, solo si difieren de los de hoy (si no, al cargar se toman los de hoy).
+    const w = this.w;
+    const trDifiere = w.trades.some((t, c) => (this.tr[c] ?? 0) !== t);
+    const parte4 = trDifiere || this.fichas.some((f) => f.ap?.length || f.cn !== undefined);
     const d: VecinosBlob = {
-      f: FORMAT,
+      f: parte4 ? FORMAT : FORMAT_SIN_PARTE4,
       tv: this.tv,
       g: this.golpes.map((g) => [g[0], g[1]]),
       // En un orden fijo de campos (no el de cuándo se agregó cada uno): guardar y cargar da el mismo bloque.
@@ -835,6 +949,7 @@ export class Vecinos {
         for (const k of CAMPOS_FICHA) if (f[k] !== undefined) o[k] = f[k];
         return o as unknown as FichaCiudad;
       }),
+      ...(trDifiere ? { tr: Array.from(w.trades, (_t, c) => this.tr[c] ?? 0) } : {}),
     };
     return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
   }
@@ -856,13 +971,19 @@ export class Vecinos {
       if (Array.isArray(f.v)) o.v = [f.v[0], f.v[1], f.v[2]];
       if (Array.isArray(f.r) && f.r.length) o.r = f.r.map((x) => [x[0], x[1], x[2]]);
       if (Array.isArray(f.vr) && f.vr.length) o.vr = f.vr.map((x) => [x[0], x[1], x[2]]);
+      if (Array.isArray(f.ap) && f.ap.length) o.ap = f.ap.map((x) => [x[0], x[1]]);
+      if (Number.isInteger(f.cn)) o.cn = f.cn;
       return o;
     });
+    this.tr = Array.isArray(d.tr) ? d.tr.slice() : Array.from(this.w.trades);
   }
 }
 
 /** Los campos que existen a veces, en el orden en que se guardan. */
-const CAMPOS_FICHA = ["m", "q", "o", "nace", "de", "cae", "ru", "v", "r", "vr"] as const;
+const CAMPOS_FICHA = ["m", "q", "o", "nace", "de", "cae", "ru", "v", "r", "vr", "ap", "cn"] as const;
+
+/** El nombre de un saber por su id. */
+const saberNombre = (id: string) => DESCUBRIMIENTOS.find((d) => d.id === id)?.name ?? id;
 
 const corto = (s: string, max: number) =>
   s.length <= max ? s : `${s.slice(0, max - 1)}…`;
@@ -872,6 +993,8 @@ interface VecinosBlob {
   tv: number;
   g: number[][];
   c: FichaCiudad[];
+  /** Parte 4 (FORMAT 3): tratos ya contados por clan, solo si difieren de los de hoy. */
+  tr?: number[];
 }
 
 /** Lee y valida un bloque "vecinos" (lanza Error si está dañado; null si es de otro formato: empieza de cero). */
@@ -879,7 +1002,7 @@ export function parseVecinosBlob(buf: ArrayBuffer): VecinosBlob | null {
   const d = JSON.parse(
     new TextDecoder().decode(new Uint8Array(buf)),
   ) as VecinosBlob;
-  if (d.f !== FORMAT && d.f !== 1) return null;
+  if (d.f !== FORMAT && d.f !== FORMAT_SIN_PARTE4 && d.f !== 1) return null;
   const int = (v: unknown) => typeof v === "number" && Number.isInteger(v);
   if (!int(d.tv) || !Array.isArray(d.g) || !Array.isArray(d.c))
     throw new Error("vecinos: bloque dañado");
@@ -891,9 +1014,12 @@ export function parseVecinosBlob(buf: ArrayBuffer): VecinosBlob | null {
       f.e > ERA_MAX ||
       !Array.isArray(f.h) ||
       f.h.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int)) ||
-      [f.r, f.vr].some((r) => r !== undefined && (!Array.isArray(r) || r.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int))))
+      [f.r, f.vr].some((r) => r !== undefined && (!Array.isArray(r) || r.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int)))) ||
+      (f.ap !== undefined && (!Array.isArray(f.ap) || f.ap.some((x) => !Array.isArray(x) || x.length !== 2 || typeof x[0] !== "string" || !int(x[1])))) ||
+      (f.cn !== undefined && !int(f.cn))
     )
       throw new Error("vecinos: ficha dañada");
+  if (d.tr !== undefined && (!Array.isArray(d.tr) || !d.tr.every(int))) throw new Error("vecinos: bloque dañado");
   return d;
 }
 
@@ -934,7 +1060,13 @@ export function installVecinos(sim: Sim): Vecinos | null {
   const car = caravanasOf(sim);
   if (car) {
     car.mirarHook = (c) => !!v.fichas[c] && !w.gone[c];
-    car.llegaHook = (viaje) => v.vimos(viaje.d);
+    car.llegaHook = (viaje) => v.llega(viaje, (p) => car.nombre(p));
+    // Parte 4: lo que vieron se trae al volver (encadenado: la enfermería E4 se engancha después).
+    const prev = car.vueltaHook;
+    car.vueltaHook = (viaje, vivos) => {
+      prev?.(viaje, vivos);
+      v.vuelven(viaje, vivos, (p) => car.nombre(p));
+    };
   }
   sim.addSystem({
     name: "vecinos",
