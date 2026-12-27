@@ -146,6 +146,11 @@ export interface Batalla {
   /** Parte 7: la unidad del jefe de ellos (para saber si cae). */
   jU?: number;
   /**
+   * Parte 5 (batalla en su tierra): qué lado rompe los muros de `rom` (sin esto, ellos, como en la parte 4). Con 0 rompen
+   * los nuestros que empujan sin ruta y sin camino, por el muro que más los acerca a ellos (o a `meta`).
+   */
+  romL?: 0 | 1;
+  /**
    * "Organizar en paz" (solo si la batalla se armó con la milicia organizada; sin esto, nada cambia): el grado de lo
    * que practicó cada escuadra (de a cuatro: cerrar la fila, tirar juntos, relevarse, andar callados; 0..3), si
    * persigue al que huye, y los lazos entre unidades de la misma escuadra (de a dos: u, v) que duelen cuando cae uno.
@@ -567,7 +572,8 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
       if (l >= 0) romDe[l] = k + 1;
     }
     const pl = local(b, m, b.puerta);
-    campoMuros(b, conPuerta ? (pl >= 0 ? [pl] : []) : f0.length ? f0 : metaL >= 0 ? [metaL] : [], dMuro);
+    const fu = b.romL === 0 ? f1 : f0;
+    campoMuros(b, conPuerta ? (pl >= 0 ? [pl] : []) : fu.length ? fu : metaL >= 0 ? [metaL] : [], dMuro);
     return (dW = dMuro);
   };
   const romper = (u: number, l: number): boolean => {
@@ -718,7 +724,9 @@ export function pasos(b0: Batalla, m: GameMap, tick: number): boolean {
         d = dv;
         aPunto = true;
       } else {
-        if (b.lado[u] === 1 && dl === LEJOS && conMuros && !b.eEsp[e]) {
+        // Parte 5: en su tierra rompen los nuestros (los que empujan, sin ruta pendiente).
+        const rompe = b.romL === 0 ? b.lado[u] === 0 && md === Modo.Empujar && b.eRi[e] >= b.eRuta[e].length : b.lado[u] === 1;
+        if (rompe && dl === LEJOS && conMuros && !b.eEsp[e]) {
           if (romper(u, l)) movio = true;
           continue;
         }

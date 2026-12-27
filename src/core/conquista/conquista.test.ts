@@ -4,6 +4,7 @@
  * murmura con aviso y se alza; con guarnición y bodas pasa a tomada a los 5 años; nadie muere fuera del choque y nadie
  * es expulsado. Más: perezosa (sin el tramo, ni bloque ni flujo), guardar y seguir igual a no guardar, y su costo.
  */
+import { TOMADA_BASE, tomadaVisitable } from "../vecinos/tomada";
 import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
 import { registerSystems } from "../systems";
@@ -154,6 +155,9 @@ describe("11f · la conquista", () => {
     const t = m.tomadaDe(c);
     expect(t?.como).toBe("asalto");
     expect(guerraOf(sim)!.guerraCon(c)).toBeNull();
+    // Guerra parte 5: la tomada desde el Vapor se visita (sin caravana).
+    expect(TOMADA_BASE).toBe(CIUDAD_TOMADA_BASE);
+    expect(tomadaVisitable(sim, c)).toBe(true);
   }, 120_000);
 
   it("sin guarnición murmura con aviso (los días de la dificultad) y se alza: vuelve a su clan sin sangre", () => {

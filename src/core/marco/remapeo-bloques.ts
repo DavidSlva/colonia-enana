@@ -23,6 +23,8 @@ type O = Record<string, unknown>;
 export const SIN_CASILLAS: readonly string[] = [
   "cronica", "eventos", "idioma", "saber", "sitio", "tradicion", "personas", "sistemas", "ciudades",
   // El mundo y lo de fuera: celdas del mundo, clanes y años, nunca casillas del mapa local.
+  // La guerra, parte 5: el asalto de "campana" (`MarchaP.as`: posiciones, lo roto) va en casillas del mapa de 128 × 128
+  // de la ciudad del vecino (`levantarCiudad`), nunca del mapa local: tomar tierra no las mueve.
   "mundo", "historia", "historia-sabe", "exterior", "guerra", "campana", "comercio-rutas",
   // Las eras: entre ciudades, clanes, personas, saberes y años (leídos en su serialize: ninguno guarda casillas).
   "mercado", "liga", "tren", "escrito", "conquista", "independencia", "caidas", "maldiciones", "criaturas-oficios",

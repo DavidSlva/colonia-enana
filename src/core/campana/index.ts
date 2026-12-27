@@ -87,6 +87,14 @@ import {
   luchadorDe,
 } from "./resumido";
 import { guerraOf, type Relaciones } from "../guerra";
+import { entradaDe } from "../vecinos/visita";
+import { aplicarHuella, type HuellaDeGuerra } from "../vecinos/huella";
+import { Tile } from "../map";
+import { animoLado } from "../batalla/motor";
+import type { BatallaVista } from "../protocol";
+import { iniciarAsalto, mapaAsalto, pasoAsalto, muertosDeEllos, type Asalto, type MapaAsalto, type FinAsalto } from "../batalla/afuera";
+import { ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla } from "../batalla/escuadras";
+import { ASALTO_TX } from "../../content/asalto";
 import {
   CAMPANA,
   campanaDif,
@@ -105,6 +113,9 @@ const FORMAT = 1;
 const PERIOD = TICKS_PER_DAY;
 /** Corre después de las caravanas (611) y del exterior (607): ve las guerras del día. */
 const OFFSET = TICKS_PER_DAY - 601;
+/** Parte 5: el id de la batalla de un asalto (lejos de los de la defensa en casa, h·4096 + n) y cuánto ven los nuestros. */
+const ASALTO_ID = 1 << 24;
+const ASALTO_VISTA = 16;
 const TEXTO_MAX = 230;
 const CAUSA_MAX = 120;
 
@@ -165,6 +176,13 @@ export interface MarchaP {
   /** Socorrer: el aliado y la hueste del mundo que esperan. */
   aliado: number;
   host: number;
+  /**
+   * La guerra, parte 5: el asalto a su ciudad, mientras dura (ver batalla/afuera.ts). Sin él (casi siempre, y en toda
+   * partida de antes) la marcha choca resumida como siempre; el bloque sigue en FORMAT 1.
+   */
+  as?: Asalto;
+  /** Parte 5: llegaron y el asalto empieza en el tick siguiente (levantar su ciudad no va en el paso del día). */
+  ap?: 1;
 }
 
 /** Una hueste de una guerra entre clanes (regla 13). e: 0 se junta, 1 marcha, 2 vuelve, 3 terminó. */
@@ -243,6 +261,8 @@ export class Campana {
   enlace: GuerraEnlace | null = null;
   /** Cartas de la campaña mostradas (pruebas: poco toque). */
   cartas = 0;
+  /** Parte 5: el mapa de cada asalto, por marcha (sin guardar: sale de la entrada guardada y de lo roto). */
+  private mapasAs = new Map<number, MapaAsalto>();
 
   constructor(
     readonly sim: Sim,
@@ -423,7 +443,8 @@ export class Campana {
     if (dias > CAMPANA.diasMax) return no(MARCHA.lejos(dias));
     const { aptos, adultos, noVan, portadores } = this.aptos();
     const quiere = Math.max(CAMPANA.marchanMin, Math.min(CAMPANA.marchanMax, idiv(adultos, CAMPANA.marchanDiv)));
-    const cabe = Math.min(quiere, adultos - CAMPANA.quedanMin);
+    // Guerra parte 5 (David, 2026-12-26): hasta 24, nunca más de un tercio de los adultos.
+    const cabe = Math.min(quiere, adultos - CAMPANA.quedanMin, idiv(adultos, CAMPANA.marchanDiv));
     // Dos que saben lo mismo no van juntos: en casa tiene que quedar alguien que sepa cada cosa.
     const sab = saberOf(sim);
     const D = portadores.length;
@@ -635,6 +656,12 @@ export class Campana {
       return;
     }
     const ellos = this.ellosDe(m.ck, m.c, null, this.vivos(m).length);
+    // Parte 5: contra la ciudad de un clan (con ciudades vecinas), la batalla de verdad en su tierra (empieza en el tick
+    // siguiente, en el sistema "asalto": levantar la ciudad cuesta lo que la visita al entrar, y no va en el paso del día).
+    if (m.ck === "clan" && this.puedeAsaltar(m)) {
+      m.ap = 1;
+      return;
+    }
     const lugar = m.ck === "hija" ? lugarDormida() : lugarAbierto();
     this.choqueMarcha(m, ellos, lugar, null, this.bando(m.ck, m.c));
     this.empezarVuelta(m);
@@ -645,7 +672,6 @@ export class Campana {
    * ellos, el botín y los rencores según el objetivo.
    */
   private choqueMarcha(m: MarchaP, ellos: GrupoResumido, lugar: ReturnType<typeof lugarAbierto>, aliados: GrupoResumido | null, contra: BandoId): ChoqueResultado {
-    const sim = this.sim;
     const vivos = new Set(this.vivos(m));
     const lu = m.lu.filter((l) => vivos.has(l.persona));
     const de: BandoId = { k: "colonia", ciudad: m.o };
@@ -657,6 +683,19 @@ export class Campana {
       this.difId,
       this.dif.lancesMax,
     );
+    return this.trasChoque(m, res, aliados, contra);
+  }
+
+  /**
+   * Lo que sigue a un choque de los que marchan (el resumido o el asalto de la parte 5): los nuestros por nombre, las
+   * bajas sin nombre de ellos (`bajas`: no en el asalto, que las da la huella), el botín, los rencores y el registro en
+   * la guerra (`antes`: lo que va justo antes del registro, la huella del asalto).
+   */
+  private trasChoque(m: MarchaP, res: ChoqueResultado, aliados: GrupoResumido | null, contra: BandoId, bajas = true, antes?: () => void): ChoqueResultado {
+    const sim = this.sim;
+    const vivos = new Set(this.vivos(m));
+    const de: BandoId = { k: "colonia", ciudad: m.o };
+    const socorro = m.objetivo === "socorrer";
     const contraNombre = contra.k === "clan" ? this.clanNombre(contra.clan) : (this.destino("hija", contra.k === "hija" ? contra.ciudad : -1)?.nombre ?? "?");
     // Los nuestros, por nombre.
     const deMuerte: string[] = [];
@@ -675,7 +714,8 @@ export class Campana {
           } else this.herido(m, p, d.secuela);
           continue;
         }
-        m.graves.push([p, sim.tick + Math.max(6, g.avisoHoras) * TICKS_POR_HORA, sim.tick, g.de]);
+        const tg = g.t ?? sim.tick;
+        m.graves.push([p, tg + Math.max(6, g.avisoHoras) * TICKS_POR_HORA, tg, g.de]);
         deMuerte.push(this.nombre(p));
         ultimoDe = g.de;
         continue;
@@ -703,7 +743,7 @@ export class Campana {
     }
     // Ellos: bajas en sus cohortes (o en el resumen de la hija).
     const cu = contar(res, 1);
-    if (contra.k === "clan") this.bajas(contra.clan, cu.muerteSinNombre);
+    if (contra.k === "clan" && bajas) this.bajas(contra.clan, cu.muerteSinNombre);
     else if (contra.k === "hija") {
       const e = ciudadesOf(sim)?.entry(contra.ciudad);
       if (e?.res) e.res.pop = Math.max(1, e.res.pop - cu.muerteSinNombre);
@@ -738,11 +778,145 @@ export class Campana {
       }
     }
     m.ch = [gana, res.lances, res.causas.slice(0, 2).join("; ")];
+    antes?.();
     this.enlace?.registrarChoque?.(m.guerra, res, de, contra);
     const como = gana === 1 ? MARCHA.ganamos(contraNombre) : gana === 2 ? MARCHA.perdimos(contraNombre) : MARCHA.parejo;
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: m.gente[0], s: "campana:choque", x: `${listaNombres(m.nombres, 4)}: ${como}` });
     this.version++;
     return res;
+  }
+
+  // ------------------------------------------------------------------ parte 5: el asalto en su tierra
+
+  /** El mapa del asalto de la marcha `m` (se rearma al cargar o la primera vez que se pide: no se guarda). */
+  mapaAs(m: MarchaP): MapaAsalto | null {
+    if (!m.as) return null;
+    let ma = this.mapasAs.get(m.id);
+    if (!ma) {
+      ma = mapaAsalto(m.as.ent, m.as.rot);
+      this.mapasAs.set(m.id, ma);
+    }
+    return ma;
+  }
+
+  /** El borde de su ciudad que mira hacia nosotros (el de `plazaDeGuerra`). */
+  private borde(c: number): number {
+    const cl = this.w.world.clans[c];
+    if (!cl) return 0;
+    const dx = this.w.x - cl.x, dy = this.w.y - cl.y;
+    return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : dy < 0 ? 0 : 1;
+  }
+
+  /** ¿Hay una ciudad que asaltar? (con ciudades vecinas, el clan en pie y alguien nuestro que pelee). */
+  private puedeAsaltar(m: MarchaP): boolean {
+    if (m.objetivo === "socorrer") return false;
+    const ent = entradaDe(this.sim, m.c);
+    return !!ent && !ent.ruina && this.vivos(m).length > 0;
+  }
+
+  /** Llegaron a la ciudad de un clan: empieza el asalto (false: no hay ciudad que asaltar y chocan resumido). */
+  private empezarAsalto(m: MarchaP): boolean {
+    if (m.objetivo === "socorrer") return false;
+    const sim = this.sim;
+    const ent = entradaDe(sim, m.c);
+    if (!ent || ent.ruina) return false;
+    const vivos = new Set(this.vivos(m));
+    const lu = m.lu.filter((l) => vivos.has(l.persona));
+    if (!lu.length) return false;
+    const ellos = this.ellosDe("clan", m.c, null, lu.length);
+    const ma = mapaAsalto(ent, []);
+    const era = Math.max(0, ent.era);
+    m.as = iniciarAsalto(
+      { id: ASALTO_ID + m.id, t0: sim.tick, ent, borde: this.borde(m.c), nos: lu, ellos, arma: CAMPANA.clanArma + CAMPANA.clanArmaPorEra * era, armadura: CAMPANA.clanArmadura, dif: this.difId },
+      ma,
+    );
+    this.mapasAs.set(m.id, ma);
+    sim.say(ASALTO_TX.empieza(this.clanNombre(m.c)));
+    this.version++;
+    return true;
+  }
+
+  /** La causa del golpe de la unidad nuestra `u` (su arma, como en el choque resumido). */
+  private causaUnidad(m: MarchaP, u: number): string {
+    const p = m.as!.b.lp[u];
+    return m.lu.find((l) => l.persona === p)?.causa ?? this.nombre(p);
+  }
+
+  /** Cada tick: los asaltos que corren (nada sin asalto). */
+  asaltos(): void {
+    if (!this.marchas.some((m) => m.as || m.ap)) return;
+    const sim = this.sim;
+    for (const m of this.marchas.slice()) {
+      if (m.ap) {
+        delete m.ap;
+        if (!this.empezarAsalto(m)) {
+          // Ya no hay ciudad (cayó entre el día y el tick): chocan resumido, como antes.
+          this.choqueMarcha(m, this.ellosDe(m.ck, m.c, null, this.vivos(m).length), lugarAbierto(), null, this.bando(m.ck, m.c));
+          this.empezarVuelta(m);
+        }
+        continue;
+      }
+      if (!m.as) continue;
+      const ma = this.mapaAs(m)!;
+      const r = pasoAsalto(m.as, ma, sim.tick, sim.seed, this.difId, this.clanNombre(m.c), (u) => this.causaUnidad(m, u));
+      for (const d of r.dice) sim.say(d);
+      if (r.golpes.length || r.cayeron.length || r.dice.length) this.version++;
+      if (r.fin) this.terminarAsalto(m, r.fin);
+    }
+  }
+
+  /** Termina el asalto: el resultado como un choque (heridos, botín, rencores), la huella en su ciudad y la vuelta. */
+  private terminarAsalto(m: MarchaP, fin: FinAsalto): void {
+    const sim = this.sim;
+    const a = m.as!;
+    const nombre = this.clanNombre(m.c);
+    const cede = fin === "tomada" || fin === "rinden" ? "ellos" : fin === "perdimos" ? "nosotros" : null;
+    const res: ChoqueResultado = {
+      golpes: a.golpes, cede, lances: Math.max(1, Math.ceil((sim.tick - a.t0) / TICKS_POR_HORA)), botin: { bienes: {}, cautivos: [] },
+      aguante: [animoLado(a.b, 0), animoLado(a.b, 1)], puerta: 0, causas: a.causas.slice(),
+    };
+    let heridos = 0;
+    for (const g of a.golpes) if (g.bando === 1 && g.grado === "grave") heridos++;
+    const huella: HuellaDeGuerra = {
+      ciudad: m.c, dia: Math.floor(sim.tick / TICKS_PER_DAY), roto: a.rot.map((pos) => ({ pos, era: Tile.Rock })), quemado: [],
+      muertos: muertosDeEllos(a), heridos, huyeron: 0, cautivos: 0, botin: {}, tomada: fin === "tomada",
+    };
+    delete m.as;
+    this.mapasAs.delete(m.id);
+    sim.say(fin === "tomada" ? ASALTO_TX.tomada(nombre) : fin === "rinden" ? ASALTO_TX.rinden(nombre) : fin === "perdimos" ? ASALTO_TX.vuelven(nombre) : ASALTO_TX.parejo(nombre));
+    this.trasChoque(m, res, null, { k: "clan", clan: m.c }, false, () => aplicarHuella(sim, huella));
+    this.empezarVuelta(m);
+  }
+
+  /** El asalto que corre en la ciudad del clan `c` (para la pantalla: el mapa y la batalla), o null. */
+  asaltoEn(c: number): { m: MarchaP; a: Asalto; ma: MapaAsalto } | null {
+    const m = this.marchas.find((q) => q.as && q.c === c);
+    return m ? { m, a: m.as!, ma: this.mapaAs(m)! } : null;
+  }
+
+  /** El primer asalto que corre (la pantalla ofrece mirarlo), o null. */
+  asaltoActivo(): { m: MarchaP; a: Asalto; ma: MapaAsalto } | null {
+    const m = this.marchas.find((q) => q.as);
+    return m ? this.asaltoEn(m.c) : null;
+  }
+
+  /** La batalla del asalto del clan `c` para la pantalla (como `Defensa.vistaBatalla`). */
+  vistaAsalto(c: number): BatallaVista | null {
+    const r = this.asaltoEn(c);
+    if (!r) return null;
+    const b = r.a.b;
+    const esc = vistaEscuadras(b, r.ma.map, (u) => this.nombre(b.lp[u]));
+    return { id: b.id, plan: b.plan, esperan: esc.some((q) => q.esp && !q.rota), escuadras: esc, ellos: vistaEllos(b, r.ma.map, ASALTO_VISTA) };
+  }
+
+  /** Una orden a las escuadras del asalto (la de `o.b`); null si no es de ningún asalto. */
+  ordenAsalto(o: OrdenBatalla): string | null {
+    const m = this.marchas.find((q) => q.as && q.as.b.id === o.b);
+    if (!m) return null;
+    const r = ordenar(m.as!.b, this.mapaAs(m)!.map, o);
+    if (r) this.sim.say(r);
+    this.version++;
+    return r;
   }
 
   /** Bajas sin nombre de un clan (adultos). */
@@ -1350,6 +1524,11 @@ export function installCampana(sim: Sim, st: SystemsState): Campana | null {
     if (c.type === "choose") mod.choose(c.card, c.option);
   });
   sim.addSystem({ name: "campana", period: PERIOD, offset: OFFSET, run: () => mod.run() });
+  // Parte 5: el asalto en su tierra corre cada tick (sin asalto no hace nada) y oye las órdenes a sus escuadras.
+  sim.addSystem({ name: "asalto", period: 1, offset: 0, run: () => mod.asaltos() });
+  sim.onCommand("batalla", (_s, c: Command) => {
+    if (c.type === "batalla") mod.ordenAsalto(c.o);
+  });
   sim.saveHooks.set(CAMPANA_BLOB, () => mod.serialize());
   return mod;
 }
