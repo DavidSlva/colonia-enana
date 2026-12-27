@@ -24,11 +24,14 @@ import { generateMap } from "../worldgen";
 import { Mat } from "../materials";
 import type { SiteParams } from "../world/site";
 import { TICKS_PER_SEASON, TICKS_PER_YEAR } from "../calendar";
+import { Roto, ROTO_ESPERA } from "./roto";
 
 /** Lado del mapa de toda ciudad (un solo tamaño: la planta es la misma de la aldea a la ciudad). */
 export const LADO = 128;
-/** Niveles: la superficie y un macizo debajo (la sala honda es la parte 5). */
+/** Niveles: la superficie y el nivel de la sala honda (parte 3); desde el Hierro, uno más abajo (`profDe`). */
 export const PROF = 2;
+/** Niveles del mapa de una ciudad de la era `era`: la sala honda baja dos niveles desde el Hierro. */
+export const profDe = (era: number): number => (era >= 3 ? PROF + 1 : PROF);
 const C = LADO >> 1;
 export const PARCELAS_MAX = 110;
 /** Distancia máxima del centro de una parcela a la plaza (deja un cinturón abierto de 20 casillas o más). */
@@ -267,6 +270,8 @@ export interface EntradaCiudad {
   quiebra?: number;
   subeEra?: number;
   ruina: boolean;
+  /** Ciudades vecinas, parte 3: lo roto de la ficha (`FichaCiudad.r`, ver roto.ts). */
+  roto?: readonly (readonly number[])[];
   belicoso: boolean;
   /** Valores de su cultura que dan señas (−50..50). */
   fe: number;
@@ -278,6 +283,8 @@ export const enum EstadoCasa {
   Viva = 0,
   Vacia = 1,
   Caida = 2,
+  /** Parte 3: quemada hace menos de una estación (ceniza adentro); después es caída hasta que la reparan. */
+  Quemada = 3,
 }
 
 export interface CasaCiudad {
@@ -296,8 +303,38 @@ export interface CasaCiudad {
 export interface Entrada {
   pos: number;
   ancho: number;
-  k: "puerta" | "boca";
+  /** Parte 3: "brecha" (la muralla rota) y "secreta" (la salida de la sala honda, en el nivel 0). */
+  k: "puerta" | "boca" | "brecha" | "secreta";
+  /** La calle por donde entra (−1 en brechas y en la secreta). */
   calle: number;
+  /** Parte 3: la puerta está rota (sin puerta y con las jambas caídas). */
+  rota?: boolean;
+}
+
+/**
+ * Parte 3: la SALA HONDA bajo la plaza (en el contrato con la guerra era la parte 5; vino con la parte 3 porque el
+ * macizo ya estaba vacío): una escalera desde la plaza baja a la sala, con la despensa a un lado y el refugio al otro,
+ * y un túnel que sale lejos, afuera de la muralla, a una escalera escondida (la entrada `secreta` de la guerra). Desde
+ * el Hierro, otro nivel más abajo: el refugio hondo. Índices del mapa ENTERO (z·L·L + y·L + x) salvo donde se dice.
+ */
+export interface SalaHonda {
+  /** Niveles bajo la plaza: 1, o 2 desde el Hierro. */
+  niveles: number;
+  /** Casilla de la escalera en la plaza (nivel 0; debajo sigue en el nivel 1). */
+  escalera: number;
+  sala: number[];
+  despensa: number[];
+  refugio: number[];
+  /** El refugio hondo del nivel 2 (vacío antes del Hierro). */
+  hondo: number[];
+  /** El túnel de la sala a la salida (nivel 1). */
+  tunel: number[];
+  /** La salida secreta: casilla del nivel 0 (una escalera entre los árboles, afuera de la muralla). */
+  secreta: number;
+  /** Respiraderos: casillas del nivel 0 sobre la sala (para la sed y el humo de la guerra). */
+  respiraderos: number[];
+  /** Lo que guardan de verdad: dónde y cuánto (sale de su gente y su era; nada en una ruina). */
+  botin: { pos: number; k: "comida" | "piedra" | "mineral" | "obra"; n: number }[];
 }
 
 /** La ciudad levantada: lo que la visita dibuja y lo que la guerra recibirá en `plazaDeGuerra`. */
@@ -323,6 +360,8 @@ export interface PlanoCiudad {
   /** Lo de la ficha con que se levantó. */
   era: number;
   vivas: number;
+  /** Parte 3: la sala honda y las calles cuya puerta está rota. */
+  honda: SalaHonda;
 }
 
 /** Era con que se dibuja la casa k: las del centro se renuevan primero desde que la ciudad subió de era. */
@@ -357,9 +396,10 @@ export function levantarCiudad(e: EntradaCiudad): PlanoCiudad {
   const vacias = !e.ruina && e.quiebra !== undefined && e.tick - e.quiebra < VACIA_ANIOS * TICKS_PER_YEAR;
 
   // 6. El lugar: el mapa local de su celda, con la ciudad allanada.
-  const map = generateMap(L, L, PROF, e.mundo ^ sem, e.sitio);
+  const prof = profDe(e.era);
+  const map = generateMap(L, L, prof, e.mundo ^ sem, e.sitio);
   const plano = L * L;
-  for (let i = plano; i < 2 * plano; i++) if (map.tiles[i] === Tile.Water || map.tiles[i] === Tile.Open) map.tiles[i] = Tile.Rock;
+  for (let i = plano; i < prof * plano; i++) if (map.tiles[i] === Tile.Water || map.tiles[i] === Tile.Open) map.tiles[i] = Tile.Rock;
   const usadas = par.slice(0, Math.max(pico, 1) + Math.ceil(pico / 3) + 2);
   let rc = 9;
   for (const p of usadas) rc = Math.max(rc, Math.ceil(dist(p.x + 2, p.y + 2, C, C)) + 6);
@@ -387,10 +427,26 @@ export function levantarCiudad(e: EntradaCiudad): PlanoCiudad {
 
   // 2 y 3. Las casas.
   const casas: CasaCiudad[] = [];
-  const habitantes = (k: number) => (k < vivas ? Math.max(1, Math.round(total / Math.max(1, vivas))) : 0);
+  // Parte 3: lo roto (casas quemadas o caídas por una guerra o una crisis, muralla, puertas, túneles, ceniza).
+  const rotaCasa = new Map<number, number>();
+  const rotoMuro = new Set<number>();
+  const rotaPuerta = new Set<number>();
+  const rotoSuelto: [number, number][] = [];
+  for (const r of e.roto ?? []) {
+    if (r[0] === Roto.Casa) rotaCasa.set(r[1], r[2]);
+    else if (r[0] === Roto.Muro) rotoMuro.add(r[1]);
+    else if (r[0] === Roto.Puerta) rotaPuerta.add(r[1]);
+    else rotoSuelto.push([r[0], r[1]]);
+  }
+  let rotasVivas = 0;
+  for (const [k] of rotaCasa) if (k < vivas) rotasVivas++;
+  const enCasa = Math.max(1, vivas - rotasVivas);
+  const habitantes = (k: number) => (k < vivas ? Math.max(1, Math.round(total / enCasa)) : 0);
   for (let k = 0; k < Math.min(pico, par.length); k++) {
     const p = par[k];
-    const estado = k < vivas ? EstadoCasa.Viva : vacias ? EstadoCasa.Vacia : EstadoCasa.Caida;
+    let estado = k < vivas ? EstadoCasa.Viva : vacias ? EstadoCasa.Vacia : EstadoCasa.Caida;
+    const quemo = rotaCasa.get(k);
+    if (quemo !== undefined) estado = e.tick - quemo < ROTO_ESPERA ? EstadoCasa.Quemada : EstadoCasa.Caida;
     const era = eraDeCasa(e, k);
     const puerta = (p.y + PUERTA_DY[p.lado]) * L + p.x + PUERTA_DX[p.lado];
     for (let j = 0; j < 5; j++)
@@ -400,11 +456,13 @@ export function levantarCiudad(e: EntradaCiudad): PlanoCiudad {
         map.mats[c] = cover;
         const borde = i === 0 || j === 0 || i === 4 || j === 4;
         if (!borde || c === puerta) continue;
-        // La caída pierde muros (un tercio, fijo por casilla) y con eso su puerta y su techo.
-        if (estado === EstadoCasa.Caida && h(sem, c, 9) % 3 === 0) continue;
+        // La caída (y la quemada) pierde muros (un tercio, fijo por casilla) y con eso su puerta y su techo.
+        if (estado >= EstadoCasa.Caida && h(sem, c, 9) % 3 === 0) continue;
         muro(c, era);
       }
-    if (estado === EstadoCasa.Caida) {
+    if (estado === EstadoCasa.Quemada)
+      for (let j = 1; j < 4; j++) for (let i = 1; i < 4; i++) map.mats[(p.y + j) * L + p.x + i] = Mat.Ceniza;
+    if (estado >= EstadoCasa.Caida) {
       // Siempre falta al menos uno junto a la puerta: no vuelve a verse entera.
       const lado = (p.lado + 2) % 4;
       const c = (p.y + PUERTA_DY[lado]) * L + p.x + PUERTA_DX[lado];
@@ -412,7 +470,7 @@ export function levantarCiudad(e: EntradaCiudad): PlanoCiudad {
       map.mats[c] = Mat.Grava;
       muros[c] = 0;
     }
-    casas.push({ k, x: p.x, y: p.y, lado: p.lado, puerta, era, estado, viven: habitantes(k) });
+    casas.push({ k, x: p.x, y: p.y, lado: p.lado, puerta, era, estado, viven: estado === EstadoCasa.Viva ? habitantes(k) : 0 });
   }
 
   // 4. La muralla y sus pasos (una entrada por calle que la cruza; si no, la boca de la calle).
@@ -422,22 +480,50 @@ export function levantarCiudad(e: EntradaCiudad): PlanoCiudad {
   if (mur) {
     murallaAnio = Math.floor(e.muralla![0] / TICKS_PER_YEAR) + 1;
     const eraMur = e.subeEra !== undefined && e.subeEra > e.muralla![0] ? Math.max(0, e.era - 1) : e.era;
-    for (const i of mur.muros) {
+    const rotos = new Set<number>();
+    for (const j of rotoMuro) rotos.add(j % mur.muros.length);
+    let antes = -9;
+    mur.muros.forEach((i, j) => {
+      if (rotos.has(j)) {
+        // Parte 3: la brecha (piedras sueltas en el suelo); un tramo seguido es una sola entrada.
+        map.tiles[i] = Tile.Open;
+        map.mats[i] = Mat.Grava;
+        if (j !== antes + 1) entradas.push({ pos: i, ancho: 1, k: "brecha", calle: -1 });
+        else {
+          const b = entradas[entradas.length - 1];
+          b.ancho = Math.min(3, b.ancho + 1);
+        }
+        antes = j;
+        return;
+      }
       // En ruinas se cae a trozos.
-      if (e.ruina && h(sem, i, 11) % 10 < 3) continue;
+      if (e.ruina && h(sem, i, 11) % 10 < 3) return;
       muro(i, eraMur);
       murallaCas.push(i);
-    }
+    });
     for (const p of mur.pasos) {
       map.tiles[p.pos] = Tile.Open;
       map.mats[p.pos] = Mat.Grava;
     }
     for (let c = 0; c < t.calles.length; c++) {
       const ps = mur.pasos.filter((p) => p.calle === c).map((p) => p.pos);
-      if (ps.length) entradas.push({ pos: ps[ps.length >> 1], ancho: Math.min(3, ps.length), k: "puerta", calle: c });
+      if (!ps.length) continue;
+      const rota = rotaPuerta.has(c);
+      entradas.push({ pos: ps[ps.length >> 1], ancho: Math.min(3, ps.length), k: "puerta", calle: c, ...(rota ? { rota } : {}) });
+      // Parte 3: la puerta rota se lleva sus jambas (el muro de al lado del paso).
+      if (rota)
+        for (const q of ps)
+          for (const n of [q - 1, q + 1, q - L, q + L])
+            if (muros[n] && mur.muros.includes(n)) {
+              map.tiles[n] = Tile.Open;
+              map.mats[n] = Mat.Grava;
+              muros[n] = 0;
+              const k = murallaCas.indexOf(n);
+              if (k >= 0) murallaCas.splice(k, 1);
+            }
     }
   }
-  if (!entradas.length)
+  if (!entradas.some((x) => x.k === "puerta"))
     t.calles.forEach((T, c) => {
       // La boca: la casilla de la calle más lejos de la plaza que quede dentro de lo allanado.
       let best = -1;
@@ -509,5 +595,81 @@ export function levantarCiudad(e: EntradaCiudad): PlanoCiudad {
       map.tiles[taller] = Tile.Hearth;
     }
   }
-  return { map, muros, trazado: t, casas, muralla: murallaCas, murallaAnio, entradas, plaza, pozo, huertos, torres, rito, taller, era: e.era, vivas };
+  // La sala honda (parte 3), y lo roto suelto: túneles y ceniza.
+  const honda = salaHonda(map, e, t, mur, rc, total, prof, piedra);
+  entradas.push({ pos: honda.secreta, ancho: 1, k: "secreta", calle: -1 });
+  for (const [k, i] of rotoSuelto) {
+    if (i < 0 || i >= map.tiles.length) continue;
+    if (k === Roto.Tunel) {
+      map.tiles[i] = Tile.Open;
+      if (i < plano) {
+        muros[i] = 0;
+        map.mats[i] = Mat.Grava;
+      }
+    } else if (k === Roto.Ceniza && i < plano && map.tiles[i] === Tile.Open) map.mats[i] = Mat.Ceniza;
+  }
+  const habitadas = casas.reduce((n, c) => n + (c.estado === EstadoCasa.Viva ? 1 : 0), 0);
+  return { map, muros, trazado: t, casas, muralla: murallaCas, murallaAnio, entradas, plaza, pozo, huertos, torres, rito, taller, era: e.era, vivas: habitadas, honda };
+}
+
+/** Parte 3: cava la sala honda bajo la plaza (ver `SalaHonda`). Pura: solo de la planta y de la ficha. */
+function salaHonda(map: GameMap, e: EntradaCiudad, t: Trazado, mur: Muralla | null, rc: number, total: number, prof: number, piedra: number): SalaHonda {
+  const L = LADO;
+  const plano = L * L;
+  const at = (x: number, y: number, z: number) => z * plano + y * L + x;
+  const cavar = (x: number, y: number, z: number, out?: number[]) => {
+    const i = at(x, y, z);
+    map.tiles[i] = Tile.Open;
+    map.mats[i] = piedra; // el suelo de lo cavado, de su piedra (no las vetas sueltas del macizo)
+    out?.push(i);
+  };
+  const cuarto = (x0: number, y0: number, x1: number, y1: number, z: number) => {
+    const out: number[] = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cavar(x, y, z, out);
+    return out;
+  };
+  const sala = cuarto(C - 5, C - 3, C + 5, C + 3, 1);
+  cavar(C + 6, C, 1);
+  const despensa = cuarto(C + 7, C - 2, C + 10, C + 2, 1);
+  cavar(C - 6, C, 1);
+  const refugio = cuarto(C - 11, C - 3, C - 7, C + 3, 1);
+  // La escalera de la plaza (al lado del fuego, lejos del pozo y de la piedra del rito).
+  const escalera = at(C - 2, C + 1, 0);
+  map.tiles[escalera] = Tile.Stair;
+  map.tiles[at(C - 2, C + 1, 1)] = Tile.Stair;
+  // El túnel: entre la primera y la segunda calle, desde la sala hasta pasar la muralla (o lo construido).
+  let lejos = rc + 4;
+  if (mur) for (const i of mur.muros) lejos = Math.max(lejos, Math.ceil(dist(i % L, Math.floor(i / L), C, C)) + 4);
+  lejos = Math.min(lejos, C - 4);
+  const a = (h(t.semilla, 2) % ANG) + Math.floor(ANG / (2 * t.calles.length));
+  const tunel: number[] = [];
+  let px = C, py = C + 3;
+  for (let r = 4; r <= lejos; r++) {
+    const X = Math.max(2, Math.min(L - 3, rnd(C * FP + cosA(a) * r))), Y = Math.max(2, Math.min(L - 3, rnd(C * FP + sinA(a) * r)));
+    while (px !== X || py !== Y) {
+      if (px !== X) px += Math.sign(X - px);
+      else py += Math.sign(Y - py);
+      if (Math.abs(px - C) > 5 || Math.abs(py - C) > 3) cavar(px, py, 1, tunel);
+    }
+  }
+  map.tiles[at(px, py, 1)] = Tile.Stair;
+  const secreta = at(px, py, 0);
+  map.tiles[secreta] = Tile.Stair;
+  map.mats[secreta] = map.cover || Mat.Hierba;
+  // Desde el Hierro, el refugio hondo un nivel más abajo.
+  let hondo: number[] = [];
+  if (prof > PROF) {
+    hondo = cuarto(C - 3, C - 2, C + 3, C + 2, 2);
+    map.tiles[at(C + 3, C - 2, 1)] = Tile.Stair;
+    map.tiles[at(C + 3, C - 2, 2)] = Tile.Stair;
+  }
+  const respiraderos = [at(C - 5, C - 3, 0), at(C + 5, C - 3, 0), at(C - 5, C + 3, 0), at(C + 5, C + 3, 0)];
+  const vivo = e.ruina ? 0 : 1;
+  const botin: SalaHonda["botin"] = [
+    { pos: at(C + 9, C, 1), k: "comida", n: vivo * total * 3 },
+    { pos: at(C + 8, C, 1), k: "piedra", n: vivo * total },
+  ];
+  if (e.era >= 2) botin.push({ pos: at(C + 8, C - 2, 1), k: "mineral", n: vivo * Math.floor(total / 4) });
+  if (e.artesania >= 25) botin.push({ pos: at(C, C, 1), k: "obra", n: vivo });
+  return { niveles: prof - 1, escalera, sala, despensa, refugio, hondo, tunel, secreta, respiraderos, botin };
 }

@@ -7,6 +7,8 @@
  *    (`body.mirando`): en otra ciudad no se dan órdenes;
  *  - tocar una casa o a alguien da una línea (`VisitaView.toque` de la foto) en una cajita que se va sola.
  * La cámara no se mueve sola: solo cambia de mapa al entrar o al volver (src/tres/motor.ts, `cambiarMapa`).
+ * Parte 3: la barra de niveles (#zbar) queda a la vista mirando: baja a la sala honda de la ciudad (el worker atiende
+ * `view` para la escena, no para la colonia). Ningún botón nuevo.
  */
 import type { Snapshot, ToSim, VisitaView } from "../core/protocol";
 import { VISITA } from "../content/visita";
@@ -39,7 +41,7 @@ function crear(): void {
 #visita button.v-si{background:#7a5a2a}
 #visita button.v-aviso{background:#a8322b;border-color:#e07a6a}
 #visita .v-caja{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);padding:10px 14px;max-width:92vw}
-body.mirando #tools,body.mirando #build-menu,body.mirando #zbar,body.mirando #sidebar,body.mirando #pending,body.mirando #goals,body.mirando #hint,body.mirando #tip,body.mirando #seguir-pelea,body.mirando #heridos{display:none!important}`;
+body.mirando #tools,body.mirando #build-menu,body.mirando #sidebar,body.mirando #pending,body.mirando #goals,body.mirando #hint,body.mirando #tip,body.mirando #seguir-pelea,body.mirando #heridos{display:none!important}`;
   document.head.appendChild(st);
   raiz = document.createElement("div");
   raiz.id = "visita";

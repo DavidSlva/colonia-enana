@@ -818,7 +818,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
   const msg = e.data;
   // Ciudades vecinas, parte 2: mirando otra ciudad, lo que señala casillas no va a la colonia (son de otro mapa).
   if (mirada) {
-    if (msg.type === "query" && msg.what === "tile") return tocarVisita(msg.x, msg.y);
+    if (msg.type === "query" && msg.what === "tile") return tocarVisita(msg.x, msg.y, msg.z);
+    // Parte 3: la barra de niveles baja a la sala honda de la ciudad mirada (no a la colonia).
+    if (msg.type === "view") {
+      mirada.z = Math.max(0, Math.min(mirada.escena.mapa.d - 1, msg.z | 0));
+      return snapshotSoon();
+    }
     if (SIN_MIRAR.has(msg.type)) return;
   }
   switch (msg.type) {
@@ -842,9 +847,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
       sinAutoguardar = true;
       if (sim) {
-        const r = demoCiudad(sim, msg.era, msg.estado);
+        const r = demoCiudad(sim, msg.era, msg.estado, msg.honda);
         sim.say(r.texto);
-        if (r.clan >= 0) entrarVisita(r.clan, true);
+        if (r.clan >= 0) entrarVisita(r.clan, true, msg.honda ? 1 : 0);
       }
       dirty = true;
       break;
@@ -2679,7 +2684,7 @@ import { demoCiudad } from "./ciudad-demo";
 const SIN_MIRAR = new Set<string>(["designate", "dig", "farm", "view", "order", "move", "construir", "construir_previa", "cava_previa", "zona", "hearth", "fish", "water_path", "canal", "obra", "bancal", "agua", "aire", "plano", "inspect", "brasa"]);
 
 /** Entra a mirar la ciudad del clan `c` (con nuestra caravana allá; `demo`: sin ella). */
-function entrarVisita(c: number, demo: boolean): void {
+function entrarVisita(c: number, demo: boolean, z = 0): void {
   if (!sim) return;
   if (!demo && !caravanasOf(sim)?.enCiudad(c)) return sim.say(VISITA.noHay);
   const t0 = performance.now();
@@ -2688,7 +2693,7 @@ function entrarVisita(c: number, demo: boolean): void {
   // La demo por enlace la muestra a media mañana (solo vista: la colonia sigue con su hora).
   if (demo) e.desfase = (((10 * TICKS_PER_DAY) / 24 - (sim.tick % TICKS_PER_DAY)) % TICKS_PER_DAY + TICKS_PER_DAY) % TICKS_PER_DAY;
   e.paso(sim.tick);
-  mirada = nuevaMirada(e, c, demo);
+  mirada = nuevaMirada(e, c, demo, z);
   diag.anotar("info", "vista", `Mirando la ciudad de los ${e.nombre}: armada en ${Math.round(performance.now() - t0)} ms, ${e.gente.n} personas a la vista`);
   snapshotSoon();
 }
@@ -2706,8 +2711,8 @@ function salirVisita(): void {
 
 /** El texto del último toque en la ciudad mirada: va en la próxima foto (`VisitaView.toque`), que sale ya. */
 let visitaToque: string | null = null;
-function tocarVisita(x: number, y: number): void {
-  visitaToque = mirada?.escena.tocar(Math.floor(x), Math.floor(y)) ?? null;
+function tocarVisita(x: number, y: number, z?: number): void {
+  visitaToque = mirada?.escena.tocar(Math.floor(x), Math.floor(y), Number.isInteger(z) ? z : mirada.z) ?? null;
   dirty = true;
 }
 
@@ -2743,7 +2748,7 @@ function snapshotEscena(): void {
   const now = performance.now();
   const withSummary = now - lastSummary >= SUMMARY_MS;
   if (withSummary) lastSummary = now;
-  const f = camposEscena(mi.escena);
+  const f = camposEscena(mi.escena, mi.z);
   const vacio16 = new Int16Array(0);
   const snap: Snapshot = {
     type: "snapshot",

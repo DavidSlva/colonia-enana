@@ -193,7 +193,7 @@ export type ToSim =
   | { type: "demo_sequia"; dias?: number; lluvia?: boolean; caso?: string }
   | { type: "demo_vecinos" }
   /** Ciudades vecinas, parte 2 (`?demo=ciudad`): la ciudad del clan más cercano, de la era y el estado pedidos. */
-  | { type: "demo_ciudad"; era?: number; estado?: string }
+  | { type: "demo_ciudad"; era?: number; estado?: string; honda?: boolean }
   | { type: "demo_batalla"; caso: string }
   /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
   | { type: "demo_enfermeria"; caso?: string }

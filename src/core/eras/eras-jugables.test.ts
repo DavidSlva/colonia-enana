@@ -340,10 +340,16 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // La guerra, parte 2 (2026-12-26, rama guerra-2, "Escuadras con el dedo"): en ese choque los cabos arman escuadras
     // con papel y plan, la lanza pega desde la segunda fila y nuestra fila cerrada anda más lento: la semilla 2026 cambia
     // a propósito (sin vecinos 3762792176 → 1995654351; con vecinos 3942807167 → 748974792); 7 y 31, sin choque, igual.
+    // Ciudades vecinas, parte 3 (2026-12-26, rama ciudades-3, "Las huellas"): el bloque "vecinos" pasa a FORMAT 2 (lo
+    // roto, `r`) y una guerra de fuera que ataca a un clan le deja casas quemadas y la muralla rota (por diseño: lo roto
+    // queda hasta que lo reparan). Con FORMAT 1 la semilla 2026 da lo de antes (748974792: solo cambia ese byte); las
+    // semillas 7 y 31 tienen una guerra de fuera en su primera estación y su ficha cambia a propósito (con FORMAT 1:
+    // 2220899269 y 1816989650). Sin vecinos, igual. Con vecinos: 748974792 → 4172634347, 3478264163 → 2914828710,
+    // 1391828348 → 1008519857.
     expect([2026, 7, 31].map((s) => hash(s, { vecinos: false }))).toEqual(HASHES_SIN_VECINOS);
     expect([2026, 7, 31].map((s) => hash(s))).toEqual(HASHES_DE_HOY);
   }, 600_000);
 });
 
 const HASHES_SIN_VECINOS = [1995654351, 2692421729, 596112395];
-const HASHES_DE_HOY = [748974792, 3478264163, 1391828348];
+const HASHES_DE_HOY = [4172634347, 2914828710, 1008519857];
