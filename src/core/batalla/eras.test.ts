@@ -17,6 +17,7 @@ import { BATALLA, Modo } from "../../content/batalla";
 import { GUERRA_ERAS } from "../../content/guerra-eras";
 import { Est, Plan, nuevaBatalla, agregar, pasos, pulso, esPulso, type Batalla } from "./motor";
 import { eraTope, conEra, fuerzaEra, causasEras, lineaEras } from "./eras";
+import { KIT_STRIDE } from "../protocol";
 import { enemigoDeEra } from "../defensa/choque";
 import { aguanteInicial } from "../guerra/formula";
 
@@ -155,6 +156,33 @@ describe("guerra, parte 8: la guerra de cada era", () => {
       return stateHash(sim);
     };
     expect(corre(true)).toBe(corre(false));
+  }, 60_000);
+
+  it("la vista: la foto de la batalla trae la era de cada lado y lo que pelea cada uno, sin cambiar la partida; sin eras, nada", () => {
+    const sim = valle(73, "clasico");
+    const d = aLaBatalla(sim, 14, [3, 5]);
+    const h0 = stateHash(sim);
+    const v = d.vistaBatalla()!;
+    expect(stateHash(sim)).toBe(h0);
+    expect(v.er).toEqual([3, 5]);
+    const k = v.kit!;
+    expect(k.length % KIT_STRIDE).toBe(0);
+    const nos: number[] = [], ellos: number[] = [];
+    for (let i = 0; i < k.length; i += KIT_STRIDE) (k[i + 1] === 0 ? nos : ellos).push(i);
+    expect(nos.length).toBeGreaterThan(4);
+    expect(ellos.length).toBeGreaterThan(4);
+    // Los nuestros por su agente (vivo, de la colonia); los de ellos por −1 − su ranura (la misma de la capa 3D).
+    for (const i of nos) expect(k[i] >= 0 && k[i] < sim.agents.count && sim.agents.activity[k[i]] !== Activity.Dead).toBe(true);
+    const b = d.choqueVivo!.bat!;
+    for (const i of ellos) expect(b.ix.some((ix, u) => b.lado[u] === 1 && -1 - (ix & 1023) === k[i])).toBe(true);
+    // Con la Pólvora un tercio de ellos tira (tiro 2); cada escuadra de los nuestros tiene un cabo (papel + 8).
+    expect(ellos.filter((i) => k[i + 3] === 2).length).toBeGreaterThan(0);
+    expect(nos.some((i) => k[i + 2] >= 8)).toBe(true);
+
+    const sin = valle(73, "clasico");
+    const v0 = aLaBatalla(sin, 14, null).vistaBatalla()!;
+    expect(v0.er).toBeUndefined();
+    expect(v0.kit).toBeUndefined();
   }, 60_000);
 
   it("Calmo: con pólvora de los dos lados nadie muere ni queda con herida de muerte", () => {

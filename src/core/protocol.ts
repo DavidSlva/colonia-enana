@@ -1478,4 +1478,16 @@ export interface BatallaVista {
   /** La guerra, parte 3: las escuadras de ellos que los nuestros ven (no se tocan) y el último grito de su jefe. */
   ellos?: import("./batalla/escuadras").EscuadraEllos[];
   grito?: string;
+  /**
+   * La guerra, parte 8, la vista (2026-12-27; solo lectura): la era de cada lado, [nuestra, de ellos] (−1: sin era, la
+   * de antes), para el estandarte y lo que lleva cada uno en 3D. Sin el módulo de las eras no viene.
+   */
+  er?: [number, number];
+  /**
+   * Lo que pelea cada uno, de a `KIT_STRIDE`: clave (el agente que dibuja la vista; los de ellos sin cuerpo de agente,
+   * −1 − su ranura), lado (0 nuestro, 1 de ellos), papel de su escuadra (+ 8 si es el cabo) y su tiro (`Tiro`). Solo
+   * con `er`; los caídos no van.
+   */
+  kit?: number[];
 }
+export const KIT_STRIDE = 4;

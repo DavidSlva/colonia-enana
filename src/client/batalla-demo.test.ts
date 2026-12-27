@@ -2,6 +2,7 @@
  * Las demos de la guerra, parte 4 (`?demo=batalla&caso=muro|tunel`), parte 6 (`caso=mina`) y parte 7 (`caso=jefe`): arrancan y pasa lo que
  * dicen, sin consola.
  */
+import { KArma, kitsDe } from "../tres/kit-era";
 import { describe, it, expect } from "vitest";
 import { Sim } from "../core/sim";
 import { Tile } from "../core/map";
@@ -100,6 +101,16 @@ describe("demo de la guerra de cada era (parte 8)", () => {
     expect(b.er).toEqual([5, 6]);
     expect(b.ti!.some((t, u) => b.lado[u] === 1 && t === 2)).toBe(true);
     expect(dichos.some((t) => /una era adelante/.test(t))).toBe(true);
+    // La vista (parte 8): cada lado con lo de su era en la foto; los nuestros en escuadras de escudos, lanzas y tiro.
+    const v = d.vistaBatalla()!;
+    expect(v.er).toEqual([5, 6]);
+    const kits = kitsDe(v);
+    const nos = [...kits.values()].filter((k) => k.lado === 0), ellos = [...kits.values()].filter((k) => k.lado === 1);
+    expect(nos.length).toBeGreaterThan(0);
+    expect(ellos.length).toBeGreaterThan(0);
+    expect(nos.every((k) => k.era === 5) && ellos.every((k) => k.era === 6)).toBe(true);
+    expect(ellos.some((k) => k.arma === KArma.Fusil)).toBe(true);
+    expect(nos.some((k) => k.arma === KArma.Arcabuz || k.arma === KArma.Pica)).toBe(true);
     for (let k = 0; k < 200 && d.choqueVivo; k++) sim.step();
   }, 60_000);
 });

@@ -21,7 +21,9 @@
  * "Organizar en paz": `paz` organiza la milicia antes de que
  * lleguen (todos armados en tres escuadras: escudos en fila cerrada que practicaron cerrarla, una de golpe que se releva
  * y persigue, y cuidadores atrás; los niños al fondo; la práctica dada para la demo) y salen al campo: el panel 🛡 muestra
- * las escuadras con lo que les pusiste.
+ * las escuadras con lo que les pusiste. La guerra, parte 8: `era` (`&era=N&ellos=M`) es el campo con las eras forzadas y
+ * tres escuadras (escudos, lanzas y tiro): en 3D cada lado lleva lo de su era (el arma por papel, escudo, casco, peto,
+ * la radio del cabo) y su estandarte tiene el estilo de la era.
  */
 import type { Sim } from "../core/sim";
 import { Tile } from "../core/map";
@@ -95,6 +97,8 @@ export function demoBatalla(sim: Sim, caso0: string): string {
   sim.apply({ type: "defensa", act: "armar", on: true });
   if (caso === "escuadras") darHondas(sim, 4);
   if (caso === "paz") organizar(sim);
+  // Parte 8, la vista: en la demo de las eras, tres escuadras (escudos, lanzas y tiro) para que se vea lo de cada papel.
+  if (eras && caso === "escuadras") organizar(sim, [Papel.Escudos, Papel.Lanzas, Papel.Honderos]);
   // Parte 7: el jefe de la demo, como si su pueblo ya lo recordara (vino una vez y perdió).
   const jefeCaso = caso === "jefe" ? Caracter.Astuto : caso === "jefe-arrojado" ? Caracter.Arrojado : caso === "jefe-paciente" ? Caracter.Paciente : -1;
   if (jefeCaso >= 0) {
@@ -167,7 +171,7 @@ export function demoBatalla(sim: Sim, caso0: string): string {
  * "Organizar en paz", solo la demo: las órdenes de milicia que daría un jugador (por `sim.apply`, como desde el panel),
  * en tres escuadras, y la práctica dada (lo que tardaría semanas).
  */
-function organizar(sim: Sim): void {
+function organizar(sim: Sim, papeles?: readonly Papel[]): void {
   const d = defensaOf(sim)!;
   const mil = (n: number, p: number, pos: number) => sim.apply({ type: "defensa", act: "mil", n, p, pos });
   mil(0, CampoMil.Ninos, 1); // la primera orden congela lo de los cabos
@@ -178,6 +182,12 @@ function organizar(sim: Sim): void {
     mil(Math.min(n, d.mil.esc.length), CampoMil.Pasa, p);
   });
   const E = d.mil.esc.length;
+  if (papeles) {
+    // Parte 8 (vista): solo los papeles, con la práctica dada (lo demás, lo del cabo).
+    papeles.forEach((p, n) => n < E && mil(n, CampoMil.Papel, p));
+    for (const e of d.mil.esc) if (e.pr >= 0) e.d[e.pr] = 32;
+    return;
+  }
   mil(0, CampoMil.Papel, Papel.Escudos);
   mil(0, CampoMil.Forma, 1);
   mil(0, CampoMil.Practica, 0);

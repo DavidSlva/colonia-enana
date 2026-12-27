@@ -677,3 +677,105 @@ describe("salas, parte 5: las piezas de sala en 3D", () => {
     }
   });
 });
+
+describe("guerra, parte 8 (vista): lo de cada era en la batalla", () => {
+  /** Una batalla de 16 nuestros (escudos, lanzas, tiro y el cabo) contra 14 de ellos (figuras, un tercio tira). */
+  function batalla(er: [number, number] | null): Escena {
+    const e = new Escena(40, 40);
+    const kit: number[] = [];
+    for (let i = 0; i < 16; i++) {
+      e.colono(4 + (i % 4), 4 + (i >> 2), { flags: 0x4000, gear: (35 | (2 << 10) | (2 << 12)), act: i % 2 });
+      const papel = i < 6 ? 0 : i < 11 ? 1 : 2;
+      kit.push(i, 0, papel + (i % 6 === 0 ? 8 : 0), papel === 1 ? 1 : papel === 2 ? 2 : 0);
+    }
+    for (let n = 0; n < 14; n++) {
+      e.push("defensa", 11, 20 + (n % 4), 4 + (n >> 2), 2, n === 0 ? 1 : 0, (n << 5) | (3 << 1));
+      kit.push(-1 - n, 1, 0, n % 3 === 2 ? 2 : 0);
+    }
+    if (er) e.bat = { er, kit };
+    return e;
+  }
+  function costo(er: [number, number] | null, d: Detalle): { llamadas: number; tris: number } {
+    const f = batalla(er).foto(1500, d);
+    let tris = 0;
+    const llamadas = new Set<string>();
+    for (const clave of ["colono", "defensa"]) {
+      const ps = partes(clave, d);
+      MODELOS.find((m) => m.clave === clave)!.instancias(f, (p) => {
+        tris += trisDe(ps[p].geometria);
+        llamadas.add(clave + p);
+      });
+    }
+    return { llamadas: llamadas.size, tris };
+  }
+
+  it("cada pieza de la era cabe en su tope de triángulos (alto y bajo) y el bajo pone menos", async () => {
+    const { PARTES_COLONO } = await import("./colono");
+    const { PARTES_DEFENSA } = await import("./defensa");
+    const nuevas: [string, string[]][] = [
+      ["colono", ["pica", "ballesta", "arcabuz", "fusil", "escudoGrande", "escudoLargo", "yelmoCresta", "celada", "morrion", "cascoPlato", "cascoAcero", "cascoCerrado", "peto", "radio"]],
+      ["defensa", ["fLanza", "fPica", "fHacha", "fEspada", "fBallesta", "fFuego", "escudoF", "escudoFL", "cascoF", "petoF"]],
+    ];
+    for (const [clave, nombres] of nuevas) {
+      const lista = clave === "colono" ? PARTES_COLONO : PARTES_DEFENSA;
+      let alto = 0, bajo = 0;
+      for (const n of nombres) {
+        const i = lista.indexOf(n);
+        expect(i, n).toBeGreaterThanOrEqual(0);
+        const a = trisDe(partes(clave, "alto")[i].geometria), b = trisDe(partes(clave, "bajo")[i].geometria);
+        expect(a, `${n} alto`).toBeLessThanOrEqual(clave === "colono" ? 120 : 60);
+        expect(b, `${n} bajo`).toBeLessThanOrEqual(clave === "colono" ? 80 : 40);
+        alto += a;
+        bajo += b;
+      }
+      console.log(`[3D] guerra-8 piezas de ${clave}: ${alto} triángulos en alto, ${bajo} en bajo`);
+      expect(bajo).toBeLessThan(alto);
+    }
+  });
+
+  it("cada lado se ve con su era: el Hierro con escudo largo y el de la Pólvora con arcabuz, pica, peto y morrión", async () => {
+    const { PARTES_COLONO } = await import("./colono");
+    const { PARTES_DEFENSA } = await import("./defensa");
+    const usadas = (er: [number, number], clave: string, lado: number) => {
+      const e = batalla(er);
+      // Solo un lado con era: el otro sin kit.
+      e.bat!.kit = e.bat!.kit.filter((_, i, a) => a[i - (i % 4) + 1] === lado);
+      const set = new Set<string>();
+      const lista = clave === "colono" ? PARTES_COLONO : PARTES_DEFENSA;
+      MODELOS.find((m) => m.clave === clave)!.instancias(e.foto(1500, "alto"), (p) => set.add(lista[p]));
+      return set;
+    };
+    const nos = usadas([3, 5], "colono", 0);
+    expect(nos.has("escudoLargo")).toBe(true);
+    expect(nos.has("pica")).toBe(false);
+    const nos5 = usadas([5, 3], "colono", 0);
+    for (const p of ["arcabuz", "pica", "peto", "morrion"]) expect(nos5.has(p), p).toBe(true);
+    const ellos = usadas([3, 5], "defensa", 1);
+    for (const p of ["fFuego", "petoF", "cascoF", "enemigoSin"]) expect(ellos.has(p), p).toBe(true);
+    expect(ellos.has("enemigo")).toBe(false);
+    // Sin era: la figura de siempre, con su lanza.
+    const antes = new Set<string>();
+    MODELOS.find((m) => m.clave === "defensa")!.instancias(batalla(null).foto(1500, "alto"), (p) => antes.add(PARTES_DEFENSA[p]));
+    expect(antes.has("enemigo")).toBe(true);
+  });
+
+  it("peor caso en el celular: una batalla de 2 eras distintas suma pocas llamadas y triángulos", () => {
+    for (const d of ["bajo", "alto"] as const) {
+      const sin = costo(null, d);
+      let peor = { llamadas: 0, tris: 0, er: [0, 0] as [number, number] };
+      for (let a = 1; a <= 8; a++)
+        for (let b = 1; b <= 8; b++) {
+          if (a === b) continue;
+          const c = costo([a, b], d);
+          if (c.llamadas - sin.llamadas > peor.llamadas || (c.llamadas - sin.llamadas === peor.llamadas && c.tris - sin.tris > peor.tris))
+            peor = { llamadas: c.llamadas - sin.llamadas, tris: c.tris - sin.tris, er: [a, b] };
+        }
+      const ej = costo([3, 5], d);
+      console.log(`[3D] guerra-8 batalla 16 contra 14 (${d}): sin eras ${sin.llamadas} llamadas y ${sin.tris} triángulos; Hierro contra Pólvora ${ej.llamadas} y ${ej.tris}; peor par ${peor.er.join("/")}: +${peor.llamadas} llamadas, +${peor.tris} triángulos`);
+      if (d === "bajo") {
+        expect(peor.llamadas).toBeLessThanOrEqual(10);
+        expect(peor.tris).toBeLessThan(5000);
+      }
+    }
+  });
+});

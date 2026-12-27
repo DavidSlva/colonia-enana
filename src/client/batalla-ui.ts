@@ -167,8 +167,9 @@ function posicionar(): void {
     if (el.dataset.t !== txt || el.dataset.c !== col) {
       el.dataset.t = txt;
       el.dataset.c = col;
-      el.innerHTML = `<span class="asta"></span><span class="tela" style="background:${col}">${txt}</span>`;
+      el.innerHTML = `<span class="asta"></span><span class="tela" style="background-color:${col}">${txt}</span>`;
     }
+    eraClase(el, ult.er?.[0]);
     el.classList.toggle("rota", q.rota);
     el.classList.toggle("mando", q.ma);
     const p = aPantalla(q.x, q.y, q.z, 1.8);
@@ -223,6 +224,7 @@ function ellos(): void {
       el.dataset.t = txt;
       el.innerHTML = `<span class="asta"></span><span class="tela">${txt}</span>`;
     }
+    eraClase(el, ult.er?.[1]);
     const p = aPantalla(q.x, q.y, q.z, 1.8);
     el.hidden = !p;
     if (p) el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
@@ -238,6 +240,21 @@ function ellos(): void {
     if (gritoEl.textContent !== g) gritoEl.textContent = g;
     gritoEl.hidden = !g;
   }
+}
+
+/**
+ * La guerra, parte 8 (vista): el estandarte con el estilo de la era de su lado (`BatallaVista.er`; sin era, el de
+ * siempre). Piedra Viva: la piel atada al palo; Asentamiento: la tela colgada del travesaño con flecos; Bronce: el disco
+ * de bronce en lo alto; Hierro: la tela cuadrada con remate dorado; Gremios: el gallardete de dos puntas; Pólvora: la
+ * bandera grande con el aspa; Vapor: la bandera con fleco dorado y moharra; Rayo: la bandera con su franja y el asta de
+ * metal; Estrellas Profundas: la tela que brilla.
+ */
+function eraClase(el: HTMLElement, era: number | undefined): void {
+  const k = era === undefined || era < 0 ? "" : `era-${Math.min(8, era)}`;
+  if (el.dataset.era === k) return;
+  if (el.dataset.era) el.classList.remove(el.dataset.era);
+  if (k) el.classList.add(k);
+  el.dataset.era = k;
 }
 
 // ------------------------------------------------------------------ el dedo en el estandarte
@@ -496,7 +513,28 @@ function estilo(): void {
 .estandarte.mando .tela { border-color: #fff; }
 .estandarte.rota { opacity: .45; }
 .estandarte.suyo .asta { background: #1a1010; }
-.estandarte.suyo .tela { background: #6b1e1e; color: #f3e6d0; font-size: 14px; border-color: #0006; }
+.estandarte.suyo .tela { background-color: #6b1e1e; color: #f3e6d0; font-size: 14px; border-color: #0006; }
+.estandarte .asta::before { content: none; position: absolute; }
+.estandarte.era-0 .tela { border-radius: 45% 60% 50% 40% / 55% 40% 60% 45%; border-style: dashed; filter: saturate(.7) sepia(.25); }
+.estandarte.era-0 .asta { background: #5a4026; width: 4px; }
+.estandarte.era-1 .tela { top: -36px; border-radius: 0 0 3px 3px; border-width: 3px 2px 4px; border-style: solid solid dotted; border-color: #3b2a1a #fff6 #f3e6d0aa; }
+.estandarte.era-1 .asta::before { content: ""; left: -1px; top: -1px; width: 38px; height: 3px; background: #3b2a1a; }
+.estandarte.era-2 .tela { top: -32px; border-radius: 10px; }
+.estandarte.era-2 .asta { top: -48px; height: 48px; }
+.estandarte.era-2 .asta::before { content: ""; left: -6px; top: -12px; width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6d98a, #a8742c 70%); border: 1px solid #5a3a10; }
+.estandarte.era-3 .tela { left: -15px; top: -36px; border-radius: 0; border-width: 3px 2px 2px; border-top-color: #c8a040; }
+.estandarte.era-3 .asta { top: -46px; height: 46px; }
+.estandarte.era-3 .asta::before { content: ""; left: -4px; top: -9px; width: 11px; height: 9px; border-radius: 50% 50% 2px 2px; background: #d8b048; }
+.estandarte.era-4 .tela { border-radius: 0; padding-right: 14px; clip-path: polygon(0 0, 100% 0, 80% 50%, 100% 100%, 0 100%); }
+.estandarte.era-5 .tela { min-width: 40px; height: 30px; top: -42px; line-height: 30px; border-radius: 0; background-image: linear-gradient(45deg, transparent 43%, #fff7 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, #fff7 43% 57%, transparent 57%); }
+.estandarte.era-5 .asta { top: -46px; height: 46px; }
+.estandarte.era-6 .tela { border-radius: 0; border-bottom: 4px double #d8b040; }
+.estandarte.era-6 .asta { top: -46px; height: 46px; }
+.estandarte.era-6 .asta::before { content: ""; left: -3px; top: -8px; border: 4px solid transparent; border-bottom: 8px solid #c8c8c0; border-top: 0; }
+.estandarte.era-7 .tela { border-radius: 1px; background-image: linear-gradient(transparent 68%, #0005 68% 84%, transparent 84%); }
+.estandarte.era-7 .asta { background: #8a9096; width: 2px; }
+.estandarte.era-8 .tela { border-radius: 4px; border-color: #bfeaff; box-shadow: 0 0 9px #8fd8ff, inset 0 0 6px #fff5; }
+.estandarte.era-8 .asta { background: linear-gradient(#cfe8f4, #6a7a88); }
 #batalla-grito { position: absolute; left: 50%; top: calc(var(--sat, 0px) + 56px); transform: translateX(-50%); max-width: min(92vw, 520px); padding: 6px 10px; border-radius: 8px; background: #2a1414e6; color: #f3e6d0; font-size: 14px; text-align: center; }
 #batalla-menu { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 5; }
 #batalla-menu button { position: absolute; width: 56px; height: 52px; margin: -26px 0 0 -28px; border-radius: 12px; background: #1d1813ee; color: #f3e6d0; border: 2px solid #8a6a3a; font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; }

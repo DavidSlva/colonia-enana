@@ -44,7 +44,7 @@ import { eventsOf } from "../events";
 import { injure } from "../events/effects";
 import { erasOf } from "../eras";
 import { eraDeClan } from "../vecinos";
-import { eraNuestra, eraTope } from "../batalla/eras";
+import { eraNuestra, eraTope, kitsBatalla } from "../batalla/eras";
 import { saberOf } from "../saber";
 import { sociedadOf } from "../sociedad";
 import { People } from "../people";
@@ -910,7 +910,9 @@ export class Campana {
     if (!r) return null;
     const b = r.a.b;
     const esc = vistaEscuadras(b, r.ma.map, (u) => this.nombre(b.lp[u]));
-    return { id: b.id, plan: b.plan, esperan: esc.some((q) => q.esp && !q.rota), escuadras: esc, ellos: vistaEllos(b, r.ma.map, ASALTO_VISTA) };
+    // La guerra, parte 8 (vista): en la escena del asalto cada unidad es un agente con su índice (afuera-escena.ts).
+    const er: Pick<BatallaVista, "er" | "kit"> = b.er ? { er: [b.er[0] ?? -1, b.er[1] ?? -1], kit: kitsBatalla(b, (u) => u) } : {};
+    return { id: b.id, plan: b.plan, esperan: esc.some((q) => q.esp && !q.rota), escuadras: esc, ellos: vistaEllos(b, r.ma.map, ASALTO_VISTA), ...er };
   }
 
   /** Una orden a las escuadras del asalto (la de `o.b`); null si no es de ningún asalto. */

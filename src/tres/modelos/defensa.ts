@@ -22,6 +22,7 @@ import { mezcla } from "./geo";
 import { peleaDe, type PeleaFrame } from "./pelea";
 import { grandeConCuerpo, grandeEnMapa } from "./criaturas";
 import { asaltoDe, puertaCaida, type AsaltoFrame } from "./asalto";
+import { KEscudo, kitsDe, ROJO_ELLOS, type Kit } from "../kit-era";
 
 const PI = Math.PI;
 const MADERA = 0x8a5a2b, MADERA_OSC = 0x5e3d1c, PIEDRA = 0x8d8a84, PIEDRA_CLARA = 0xb3b0a8, ROJO = 0xb3342a, HUESO = 0xefe4c8;
@@ -136,6 +137,47 @@ const cautivo = (k: Forja) => {
   k.aro(0.18, 0.02, 0x9a8a5a, { y: 0.2, rx: PI / 2, ao: false });
 };
 
+// La guerra, parte 8 (vista): lo de la era en la figura de ellos (kit-era.ts). Cada pieza ya va en su lugar de la
+// figura (mira a +Z), así se pone con el mismo origen, giro e inclinación que el cuerpo.
+const MAD = 0x6a4a2a, HIERRO = 0x3a3c42, ACERO = 0xc8d0d8;
+const fLanza = (k: Forja) => {
+  k.cil(0.015, 0.015, 1.1, MADERA_OSC, { x: 0.2 });
+  k.cono(0.035, 0.12, ACERO, { y: 1.1, x: 0.2, ao: false });
+};
+const fPica = (k: Forja) => {
+  k.cil(0.013, 0.015, 1.75, MADERA_OSC, { x: 0.2 });
+  k.cono(0.028, 0.12, ACERO, { y: 1.75, x: 0.2, ao: false });
+};
+const fHacha = (k: Forja) => {
+  k.cil(0.016, 0.016, 0.62, MAD, { x: 0.22, rx: 0.25 });
+  k.caja(0.03, 0.13, 0.11, ACERO, { x: 0.22, y: 0.5, z: 0.18, ao: false });
+};
+const fEspada = (k: Forja) => {
+  k.caja(0.07, 0.025, 0.025, MAD, { x: 0.22, y: 0.28 });
+  k.caja(0.03, 0.42, 0.012, ACERO, { x: 0.22, y: 0.3, ao: false });
+};
+const fBallesta = (k: Forja) => {
+  k.caja(0.04, 0.4, 0.04, MAD, { x: 0.18, y: 0.3, z: 0.1, rx: 1.2 });
+  k.caja(0.34, 0.025, 0.03, HIERRO, { x: 0.18, y: 0.5, z: 0.42, ao: false });
+};
+const fFuego = (k: Forja) => {
+  k.caja(0.045, 0.24, 0.05, MAD, { x: 0.2, y: 0.12 });
+  k.cil(0.016, 0.016, 0.62, HIERRO, { x: 0.2, y: 0.34, rz: -0.08, lados: 4 });
+};
+const escudoF = (k: Forja) => {
+  k.cil(0.19, 0.19, 0.035, 0xffffff, { rx: PI / 2, x: -0.12, y: 0.38, z: 0.2, ao: false });
+  k.bola(0.04, 0x9aa0a8, { x: -0.12, y: 0.38, z: 0.23, det: 0, ao: false, soloAlto: true });
+};
+const escudoFL = (k: Forja) => {
+  k.caja(0.3, 0.5, 0.035, 0xffffff, { x: -0.12, y: 0.12, z: 0.2, ao: false });
+  k.bola(0.045, 0xc8b070, { x: -0.12, y: 0.37, z: 0.23, det: 0, ao: false });
+};
+const cascoF = (k: Forja) => {
+  k.bola(0.155, 0xffffff, { y: 0.7, s: [1, 0.75, 1], det: 0, ao: false });
+  k.cil(0.19, 0.19, 0.015, 0xe0e0e0, { y: 0.68, ao: false, soloAlto: true });
+};
+const petoF = (k: Forja) => k.cil(0.175, 0.205, 0.24, 0xffffff, { y: 0.32, ao: false, abierto: true });
+
 const F = { mat: "fantasma", sombra: false } as const;
 const J = juego(9, 256, {
   puerta: [puerta], puertaF: [puerta, F], tranca: [tranca], barricada: [barricada],
@@ -149,7 +191,11 @@ const J = juego(9, 256, {
   escudo: [escudo, { colorPorInstancia: true }], casco: [casco],
   manta: [manta, { sombra: false }], marca: [marca, { mat: "brillo", sombra: false }],
   cautivo: [cautivo, { colorPorInstancia: true, max: 32 }],
-  enemigoSin: [enemigoSin, { colorPorInstancia: true, max: 64 }],
+  enemigoSin: [enemigoSin, { colorPorInstancia: true, max: 128 }],
+  fLanza: [fLanza, { max: 128 }], fPica: [fPica, { max: 128 }], fHacha: [fHacha, { max: 128 }], fEspada: [fEspada, { max: 128 }],
+  fBallesta: [fBallesta, { max: 128 }], fFuego: [fFuego, { max: 128 }],
+  escudoF: [escudoF, { colorPorInstancia: true, max: 128 }], escudoFL: [escudoFL, { colorPorInstancia: true, max: 128 }],
+  cascoF: [cascoF, { colorPorInstancia: true, max: 128 }], petoF: [petoF, { colorPorInstancia: true, max: 128 }],
 });
 const I = J.I;
 export const PARTES_DEFENSA = J.nombres;
@@ -235,12 +281,15 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
       const ex = ev ? ev.X : X + enemigoDx(x, y, c), ez = ev ? ev.Z : Z + enemigoDz(x, y, c);
       const giro = ev ? ev.yaw : ruidoCasilla(n, 7, 35) * 2 * PI;
       const ac = pelea?.actores.get(-1 - n) ?? asaltoF?.actores.get(-1 - n);
-      if (ac) figuraEnPelea(emitir, ac, ex, Y, ez, bestiaE, a, b !== 0, ev?.sinArma);
+      const kt = bestiaE || ev?.sinArma ? null : (kitsF.get(-1 - n) ?? null);
+      if (ac) figuraEnPelea(emitir, ac, ex, Y, ez, bestiaE, a, b !== 0, ev?.sinArma, kt);
       else if (bestiaE) emitir(I.bestia, ex, Y, ez, ev ? giro - PI / 2 : giro);
       else {
         const anda = ev && ev.mov > 0.01;
-        emitir(ev?.sinArma ? I.enemigoSin : I.enemigo, ex, Y + Math.abs(Math.sin(t * (anda ? 9 : 3) + n)) * (anda ? 0.05 : 0.03), ez, giro, 1, CLAN[a & 7]);
-        if (b) emitir(I.cresta, ex, Y, ez, giro);
+        const ey = Y + Math.abs(Math.sin(t * (anda ? 9 : 3) + n)) * (anda ? 0.05 : 0.03);
+        emitir(ev?.sinArma || kt ? I.enemigoSin : I.enemigo, ex, ey, ez, giro, 1, CLAN[a & 7]);
+        if (kt) figuraKit(emitir, kt, ex, ey, ez, giro, 0);
+        if (b && !(kt && kt.casco)) emitir(I.cresta, ex, Y, ez, giro);
       }
       break;
     }
@@ -277,6 +326,7 @@ export const defensa: Modelo3D = {
     // Peleas, parte 1: los que caen en este lance sin cuerpo de enano (la figura de hoy cae donde estaba; también en el
     // último lance, cuando la hueste ya se fue de la capa).
     const pf = peleaDe(f);
+    kitsF = kitsDe(f.snap.batalla);
     // Peleas, parte 4: el asalto (la puerta, las trampas, los que huyen; y la demo, con su capa).
     const af = asaltoDe(f);
     for (const fg of pf.figuras) {
@@ -323,6 +373,8 @@ export const DEFENSA_TIPOS = { T_PUERTA, T_VIGIA, T_ZANJA, T_HUMO, T_TECHO, T_PA
 // --------------------------------------------------------------------------------------------- peleas, parte 1
 
 let pelea: PeleaFrame | null = null;
+/** La guerra, parte 8 (vista): los kits de la batalla de la foto (por −1 − la ranura de cada uno de ellos). */
+let kitsF: ReadonlyMap<number, Kit> = new Map();
 /** Peleas, parte 4: el cuadro del asalto mientras se emite la capa. */
 let asaltoF: AsaltoFrame | null = null;
 const tienePuerta = (d: ArrayLike<number>, x: number, y: number): boolean => {
@@ -333,7 +385,7 @@ const tienePuerta = (d: ArrayLike<number>, x: number, y: number): boolean => {
  * La figura de una pieza en la pelea: se mueve entera (se adelanta al pegar, se echa atrás al recibir y cae tendida);
  * la bestia salta encima y, al caer, se aplasta. La figura mira hacia +Z; la bestia, hacia +X.
  */
-function figuraEnPelea(emitir: Emitir, ac: { pose: { inc: number; cae: number; dz: number; dx: number; sal: number; dy: number; tw: number }; yaw: number; ox: number; oz: number }, X: number, Y: number, Z: number, bestiaE: boolean, clan: number, jefe: boolean, sinArma = false): void {
+function figuraEnPelea(emitir: Emitir, ac: { pose: { inc: number; cae: number; dz: number; dx: number; sal: number; dy: number; tw: number }; yaw: number; ox: number; oz: number }, X: number, Y: number, Z: number, bestiaE: boolean, clan: number, jefe: boolean, sinArma = false, kt: Kit | null = null): void {
   const q = ac.pose, yaw = ac.yaw + q.tw * 0.4;
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const px = X + ac.ox + (q.dx * cy + q.dz * sy), pz = Z + ac.oz + (-q.dx * sy + q.dz * cy), py = Y + q.sal + Math.min(0, q.dy);
@@ -343,6 +395,18 @@ function figuraEnPelea(emitir: Emitir, ac: { pose: { inc: number; cae: number; d
     return;
   }
   const inc = q.cae !== 0 ? q.cae : q.inc * 0.6;
-  emitir(sinArma ? I.enemigoSin : I.enemigo, px, py, pz, yaw, 1, CLAN[clan & 7], undefined, inc);
-  if (jefe) emitir(I.cresta, px, py, pz, yaw, 1, undefined, undefined, inc);
+  emitir(sinArma || kt ? I.enemigoSin : I.enemigo, px, py, pz, yaw, 1, CLAN[clan & 7], undefined, inc);
+  if (kt && !sinArma) figuraKit(emitir, kt, px, py, pz, yaw, inc);
+  if (jefe && !(kt && kt.casco)) emitir(I.cresta, px, py, pz, yaw, 1, undefined, undefined, inc);
 }
+
+/** La guerra, parte 8 (vista): el kit de la era sobre la figura (arma, escudo, casco y peto). */
+function figuraKit(emitir: Emitir, k: Kit, x: number, y: number, z: number, giro: number, inc: number): void {
+  const arma = ARMA_FIG[k.arma + 1];
+  if (arma >= 0) emitir(arma, x, y, z, giro, 1, undefined, undefined, inc);
+  if (k.escudo) emitir(k.escudo === KEscudo.Largo ? I.escudoFL : I.escudoF, x, y, z, giro, 1, k.escudoCol < 0 ? ROJO_ELLOS : k.escudoCol, undefined, inc);
+  if (k.casco) emitir(I.cascoF, x, y, z, giro, 1, k.cascoCol, undefined, inc);
+  if (k.peto) emitir(I.petoF, x, y, z, giro, 1, k.peto, undefined, inc);
+}
+/** La pieza de la figura por arma de la era (índice = `KArma` + 1; −1 nada: la honda o la de verdad). */
+const ARMA_FIG = [I.fLanza, I.fHacha, I.fLanza, I.fHacha, I.fEspada, -1, I.fPica, I.fBallesta, I.fFuego, I.fFuego, I.fHacha];

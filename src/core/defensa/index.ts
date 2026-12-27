@@ -96,7 +96,8 @@ import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador, herida, 
 import { DEFENSA_DIF, DEF, MIEDO, MIEDO_DIF, MIEDO_TX, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
 import { DIFICULTAD_POR_DEFECTO, dificultadDe, type DificultadId } from "../../content/dificultad";
 import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, enemigoDeEra, esperar, lugarDe, ENEMIGO, type Espera } from "./choque";
-import { conEra, erasDeHueste, retrasoOrden, causasEras, lineaEras, tiradoresDe } from "../batalla/eras";
+import { conEra, erasDeHueste, retrasoOrden, causasEras, lineaEras, tiradoresDe, kitsBatalla } from "../batalla/eras";
+import type { BatallaVista } from "../protocol";
 import { GUERRA_ERAS_TX } from "../../content/guerra-eras";
 import { claseDeOrigen } from "../enfermeria/clases";
 import { decidirMiedo } from "./miedo";
@@ -104,7 +105,7 @@ import { Rng } from "../rng";
 import { pathfinderOf } from "../systems/index";
 import { Est, Plan, nuevaBatalla, agregar, tamEscuadra, pasos, pulso, esPulso, animoLado, local, asegurar, type Batalla } from "../batalla/motor";
 import { Milicia, type MiliciaBlob, type MiliciaVista } from "../milicia";
-import { planCabos, aplicarMilicia, ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla, type EscuadraVista, type EscuadraEllos } from "../batalla/escuadras";
+import { planCabos, aplicarMilicia, ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla } from "../batalla/escuadras";
 import { BATALLA, BATALLA_DIF, BATALLA_TX, JEFES, JEFES_TX, Modo, PENSAR, PENSAR_DIF, PENSAR_TX, PlanE, Tiro } from "../../content/batalla";
 import { creenciaNueva, contar, decidir, explicar, jefeDe, lado as ladoDe, planCampo, escuadrasEllos, puntoExplorador, razonTx, ver, verdad, type Decision, type Mundo, type Propias } from "../batalla/pensar";
 import { MemoriaGuerra, MEMORIA_BLOB } from "../batalla/memoria";
@@ -2436,11 +2437,16 @@ export class Defensa {
   }
 
   /** Lo que la pantalla ve de nuestras escuadras (null sin batalla). Solo lee. */
-  vistaBatalla(): { id: number; plan: number; esperan: boolean; escuadras: EscuadraVista[]; ellos?: EscuadraEllos[]; grito?: string } | null {
+  vistaBatalla(): BatallaVista | null {
     const b = this.choqueVivo?.bat;
     if (!b) return null;
     const esc = vistaEscuadras(b, this.sim.map, (u) => this.nombreUnidad(b, u));
-    const out: { id: number; plan: number; esperan: boolean; escuadras: EscuadraVista[]; ellos?: EscuadraEllos[]; grito?: string } = { id: b.id, plan: b.plan, esperan: esc.some((q) => q.esp && !q.rota), escuadras: esc };
+    const out: BatallaVista = { id: b.id, plan: b.plan, esperan: esc.some((q) => q.esp && !q.rota), escuadras: esc };
+    // Parte 8, la vista: la era de cada lado y lo que lleva cada uno (los de ellos, por su ranura: la de la capa).
+    if (b.er) {
+      out.er = [b.er[0] ?? -1, b.er[1] ?? -1];
+      out.kit = kitsBatalla(b, (u) => (b.lado[u] === 0 ? b.ag[u] : -1 - (b.ix[u] & 1023)));
+    }
     // Parte 3: las escuadras de ellos que los nuestros ven (no las que rodean sin que nadie las vea).
     if (b.p3) {
       out.ellos = vistaEllos(b, this.sim.map, this.vistaR());

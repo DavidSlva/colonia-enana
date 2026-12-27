@@ -37,6 +37,7 @@ import { llegadaDe } from "./llegada";
 import { asaltoDe } from "./asalto";
 import { cazaDe } from "./caza";
 import { gearArma } from "../../core/protocol";
+import { KArma, kitsDe, ROJO_ELLOS, type Kit } from "../kit-era";
 
 /** Las partes del enano usan su material (piso de luz y borde cálido) salvo que pidan otro (lo que brilla). */
 const parte = (d: Detalle, semilla: number, max: number, f: (k: Forja) => void,
@@ -98,6 +99,11 @@ const P = {
   cejas: 77,
   // Fase 10, tramo 10i (agregadas al final): la pala de quien palea la carbonera y el martillo de quien rompe el molde.
   palaHoja: 78, martilloCab: 79,
+  // La guerra, parte 8, la vista (agregadas al final): lo de cada era en la batalla (`src/tres/kit-era.ts`): pica,
+  // ballesta, arcabuz y fusil; el escudo grande del muro y el largo pintado; yelmo con cresta, celada, morrión, casco
+  // de plato, de acero y cerrado; el peto y la radio del cabo.
+  pica: 80, ballesta: 81, arcabuz: 82, fusil: 83, escudoGrande: 84, escudoLargo: 85,
+  yelmoCresta: 86, celada: 87, morrion: 88, cascoPlato: 89, cascoAcero: 90, cascoCerrado: 91, peto: 92, radio: 93,
 } as const;
 export const PARTES_COLONO = Object.keys(P);
 
@@ -337,6 +343,7 @@ function partesColono(d: Detalle): ParteModelo[] {
   partesEnfermeria(d, out);
   partesArcano(d, out);
   partesEdad(d, out);
+  partesKit(d, out);
   return out;
 }
 
@@ -563,6 +570,9 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   const nino = (c.flags & FLAG_CHILD) !== 0, viejo = (c.flags & FLAG_ELDER) !== 0;
   const muerto = c.act === DEAD, duerme = c.act === SLEEP;
   const recluta = (c.flags & FLAG_DRAFTED) !== 0 && !nino && !muerto;
+  // La guerra, parte 8 (vista): en la batalla, lo de la era de su lado (kit-era.ts); fuera de ella, lo de siempre.
+  kitC = nino || muerto ? null : kitForzado !== undefined ? kitForzado : c.id >= 0 && kitsAhora.size ? (kitsAhora.get(c.id) ?? null) : null;
+  const kt = kitC;
   const gear = c.gear | 0;
   const mano = nino ? H.None : gear & 63;
   const fase = (c.id * 2.399) % (2 * PI);
@@ -585,6 +595,8 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   // Tronco (el origen del cuerpo), con el ancho y la panza de cada uno (escala por eje: no cuesta nada).
   m.punto(0, 0, 0);
   emitir(P.tronco, m.px, m.py, m.pz, m.giro, [s * l.ancho, s, s * l.panza], tunica, id, m.inclina);
+  if (kt && kt.peto) emitir(P.peto, m.px, m.py, m.pz, m.giro, [s * l.ancho, s, s * l.panza], apaga(kt.peto), id, m.inclina);
+  if (kt && kt.radio && !duerme) m.poner(emitir, P.radio, 0, 0, 0);
   if (faja !== undefined && !nino) m.poner(emitir, P.faja, 0, 0, 0, 0, apaga(faja));
   if (c.flags & FLAG_CURTE && !nino) m.poner(emitir, P.delantal, 0, 0, 0);
   if (c.flags & FLAG_ODRE) m.poner(emitir, P.odre, 0.2, 0.3, 0.05);
@@ -615,14 +627,19 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   // con el color de su material; el reclutado sin armas del estante, el escudo de siempre.
   const armado = !nino && !muerto && mano >= MANO_ARMA_DESDE && mano <= MANO_ARMA_HASTA;
   const rodela = armado ? escudoDeGear(gear) : 0, casco = armado ? cascoDeGear(gear) : 0;
-  if (rodela && !duerme) {
+  if (kt) {
+    if (kt.escudo && !duerme) {
+      m.extremo(-HOMBRO_X - 0.03, HOMBRO_Y, 0, BRAZO * 0.6, pose.brazoI);
+      m.aqui(emitir, ESCUDO_KIT[kt.escudo], pose.brazoI * 0.3, apaga(kt.escudoCol < 0 ? colorLado(kt) : kt.escudoCol));
+    }
+  } else if (rodela && !duerme) {
     m.extremo(-HOMBRO_X - 0.03, HOMBRO_Y, 0, BRAZO * 0.6, pose.brazoI);
     m.aqui(emitir, P.rodela, pose.brazoI * 0.3, apaga(PLACA_COL[(pc >> PC_RODELA_SHIFT) & PC_PLACA] || RODELA_COL[rodela]));
   } else if (recluta && !armado) {
     m.extremo(-HOMBRO_X - 0.03, HOMBRO_Y, 0, BRAZO * 0.6, pose.brazoI);
     m.aqui(emitir, P.escudo, pose.brazoI * 0.3, l.gorro);
   }
-  if (armado && mano === MANO_ARMA.honda && alto) m.poner(emitir, P.bolsaPiedras, -0.2, 0.3, 0.06);
+  if ((kt && kt.arma !== KArma.Real ? kt.arma === KArma.Honda : armado && mano === MANO_ARMA.honda) && alto) m.poner(emitir, P.bolsaPiedras, -0.2, 0.3, 0.06);
   if (gear & GEAR_CHISPA && !muerto) {
     m.extremo(-HOMBRO_X, HOMBRO_Y, 0.04, BRAZO + 0.06, pose.brazoI);
     const tit = 0.8 + 0.35 * Math.abs(Math.sin(t * 13 + fase));
@@ -646,11 +663,12 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   const cab = pose.cabeza;
   m.poner(emitir, P.cabeza, 0, CUELLO_Y, 0, cab, piel, id, ec);
   // El pelo solo donde se ve: la capucha y el casco lo tapan. Las cejas van con la barba; el niño, sin barba, las suyas.
-  const tapado = casco || (recluta && !armado) || l.gorroEstilo === 0;
+  const tapado = (kt && kt.casco) || casco || (recluta && !armado) || l.gorroEstilo === 0;
   if (!tapado) m.aqui(emitir, P.pelo, cab, pelo, undefined, ec);
   if (!nino) m.aqui(emitir, BARBA[l.barba] ?? P.barbaLarga, cab, pelo, undefined, ec);
   else m.aqui(emitir, P.cejas, cab, pelo, undefined, ec);
-  if (casco) m.aqui(emitir, P.cascoPieza, cab, apaga(PLACA_COL[(pc >> PC_CASCO_SHIFT) & PC_PLACA] || CASCO_COL[casco]), undefined, ec);
+  if (kt && kt.casco) m.aqui(emitir, CASCO_KIT[kt.casco], cab, apaga(kt.cascoCol), undefined, ec);
+  else if (casco) m.aqui(emitir, P.cascoPieza, cab, apaga(PLACA_COL[(pc >> PC_CASCO_SHIFT) & PC_PLACA] || CASCO_COL[casco]), undefined, ec);
   else if (recluta && !armado) m.aqui(emitir, P.casco, cab, undefined, undefined, ec);
   else if (l.gorroEstilo === 0) m.aqui(emitir, P.capucha, cab, apaga(l.gorro), undefined, ec);
   else if (l.gorroEstilo === 1) m.aqui(emitir, P.gorro, cab, apaga(l.gorro), undefined, ec);
@@ -661,6 +679,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
 }
 
 function herramienta(c: ColonoVista, mano: number, gear: number, emitir: Emitir, t: number, fase: number, alto: boolean): void {
+  if (kitC && kitC.arma !== KArma.Real) return armaKit(kitC, emitir, alto);
   const azuela = (c.flags & FLAG_AZUELA) !== 0 && c.act === IDLE;
   if (mano === H.None && !azuela) return;
   if (mano === H.Bare || mano === H.Carry || mano === H.CarryPrey || mano === H.Blow) return;
@@ -737,6 +756,7 @@ export const colono: Modelo3D = {
     prendas.clear();
     if (g3) for (const p of g3.prendas) prendas.set(p.persona, p);
     const pf = peleaDe(f);
+    kitsAhora = kitsDe(f.snap.batalla);
     // Peleas, parte 3: el gesto de la llegada de una Grande (si no pelea ni lo están cuidando).
     const lf = llegadaDe(f);
     // Peleas, parte 5: la caza, la fiera que ataca y la riña (después de la pelea, antes de la llegada).
@@ -795,8 +815,12 @@ export const colono: Modelo3D = {
       pel = pa;
       const e = enemigoComoColono(cu);
       const tun = mezcla(CLAN[cu.clan & 7], 0x6a5a48, 0.25);
+      kitForzado = kitsAhora.size ? (kitsAhora.get(cu.clave) ?? null) : null;
       emitirColono(conPelea(e, pa), t, f.detalle, -1, emitir, pa.golpe > 0 && pf.marcas ? mezcla(tun, DESTELLO, pa.golpe * 0.55) : tun);
+      kitForzado = undefined;
     }
+    kitsAhora = VACIO_KITS;
+    kitC = null;
     pel = null;
     arc = 0;
     edad = 0;
@@ -1381,4 +1405,142 @@ function enemigoComoColono(cu: Cuerpo): ColonoVista {
   e.flags = FLAG_DRAFTED;
   e.gear = cu.jefe ? gearArma(MANO_ARMA.hacha, 13, 2, 3, false) : gearArma(MANO_ARMA.lanzaGuerra, 13, (cu.cara & 1) + 1, cu.cara % 3 === 0 ? 1 : 0, false);
   return e;
+}
+
+// --------------------------------------------------------------------------------------------- la guerra de cada era
+
+/**
+ * La guerra, parte 8, la vista (2026-12-27): lo que cada uno lleva en la batalla según la era de su lado
+ * (`src/tres/kit-era.ts`, de `Snapshot.batalla.kit`). Formas propias: la pica el doble de larga que la lanza, la
+ * ballesta con su arco atravesado, el arcabuz de caño grueso con la mecha, el fusil fino con la bayoneta; el escudo
+ * grande ovalado del muro, el largo rectangular con su umbo (pintado del color del lado); los cascos de cada era y el
+ * peto (color por instancia); la radio a la espalda del cabo. En bajo, sin lo chico (cuerda, mecha, remaches, antena).
+ */
+function partesKit(d: Detalle, out: ParteModelo[]): void {
+  const a = d === "alto";
+  const N = 256;
+  const fijo = { colorPorInstancia: false, sombra: true };
+  const sombra = { sombra: true };
+  const madera = 0x8a5e36, hierro = 0x3a3c42, acero = 0xd0d8e0;
+  out[P.pica] = parte(d, 94, N, (k) => {
+    k.cil(0.016, 0.019, 2.1, madera, { y: -0.95, ao: false, lados: a ? 5 : 4 });
+    k.cono(0.026, 0.16, acero, { y: 1.15, ao: false, lados: 4 });
+    k.caja(0.012, 0.16, 0.012, hierro, { y: 1.02, ao: false, soloAlto: true }); // las lengüetas
+  }, fijo);
+  out[P.ballesta] = parte(d, 95, N, (k) => {
+    k.caja(0.045, 0.5, 0.05, madera, { y: -0.18, ao: false });
+    k.caja(0.42, 0.025, 0.03, hierro, { y: 0.28, ao: false }); // el arco de acero
+    k.caja(0.4, 0.006, 0.006, 0xe8e0c8, { y: 0.24, ao: false, soloAlto: true }); // la cuerda
+    k.caja(0.02, 0.06, 0.05, hierro, { y: -0.08, z: -0.04, ao: false, soloAlto: true }); // la nuez
+  }, fijo);
+  out[P.arcabuz] = parte(d, 96, N, (k) => {
+    k.caja(0.06, 0.3, 0.07, madera, { y: -0.42, ao: false }); // la culata
+    k.caja(0.045, 0.42, 0.05, madera, { y: -0.12, ao: false });
+    k.cil(0.022, 0.024, 0.62, hierro, { y: -0.08, z: 0.02, ao: false, lados: a ? 6 : 4 }); // el caño
+    k.caja(0.012, 0.08, 0.012, 0xc9a860, { y: -0.2, x: 0.035, ao: false, soloAlto: true }); // la mecha
+  }, fijo);
+  out[P.fusil] = parte(d, 97, N, (k) => {
+    k.caja(0.05, 0.26, 0.06, madera, { y: -0.4, ao: false });
+    k.caja(0.035, 0.42, 0.04, madera, { y: -0.14, ao: false });
+    k.cil(0.012, 0.014, 0.6, hierro, { y: -0.1, z: 0.018, ao: false, lados: a ? 5 : 3 });
+    k.cono(0.012, 0.2, acero, { y: 0.5, z: 0.018, ao: false, lados: 3 }); // la bayoneta
+  }, fijo);
+  out[P.escudoGrande] = parte(d, 98, N, (k) => {
+    k.cil(0.22, 0.22, 0.04, 0xffffff, { rx: PI / 2, z: 0.02, s: [1, 1.35, 1], ao: false, lados: a ? 12 : 8 });
+    k.cil(0.228, 0.228, 0.03, 0xd8d0c0, { rx: PI / 2, z: 0.01, s: [1, 1.35, 1], ao: false, lados: 12, abierto: true, soloAlto: true }); // el borde
+    k.bola(0.05, 0xb0a890, { z: 0.07, det: 0, ao: false });
+  }, sombra);
+  out[P.escudoLargo] = parte(d, 99, N, (k) => {
+    k.caja(0.3, 0.48, 0.035, 0xffffff, { y: -0.24, z: 0.03, ao: false });
+    k.caja(0.06, 0.5, 0.04, 0xd0d0d0, { x: -0.16, y: -0.25, z: 0.01, ry: 0.5, ao: false, soloAlto: true }); // curvado a los lados
+    k.caja(0.06, 0.5, 0.04, 0xd0d0d0, { x: 0.16, y: -0.25, z: 0.01, ry: -0.5, ao: false, soloAlto: true });
+    k.bola(0.055, 0xc8b070, { z: 0.06, det: 0, ao: false }); // el umbo de bronce
+  }, sombra);
+  // Los cascos cuelgan de la cabeza como `cascoPieza` (y = 0.15 la frente).
+  const casquete = (k: Forja, s: readonly [number, number, number] = [1, 0.92, 1]) => k.globo(0.176, 0xffffff, { y: 0.15, u: a ? 10 : 7, v: a ? 3 : 2, hasta: 1.35, s, ao: false });
+  out[P.yelmoCresta] = parte(d, 100, N, (k) => {
+    casquete(k);
+    k.caja(0.035, 0.1, 0.32, 0xb03a2e, { y: 0.31, ao: false }); // la cresta de crin
+    k.caja(0.05, 0.12, 0.08, 0xe0e0e0, { x: -0.15, y: 0.06, z: 0.08, ao: false, soloAlto: true }); // las carrilleras
+    k.caja(0.05, 0.12, 0.08, 0xe0e0e0, { x: 0.15, y: 0.06, z: 0.08, ao: false, soloAlto: true });
+  }, sombra);
+  out[P.celada] = parte(d, 101, N, (k) => {
+    casquete(k, [1, 1, 1.08]);
+    k.caja(0.3, 0.05, 0.12, 0xe6e6e6, { y: 0.12, z: -0.16, rx: -0.4, ao: false }); // la cola
+    k.caja(0.24, 0.02, 0.02, 0x202428, { y: 0.17, z: 0.17, ao: false, vari: 0 }); // la mirilla
+  }, sombra);
+  out[P.morrion] = parte(d, 102, N, (k) => {
+    k.globo(0.17, 0xffffff, { y: 0.18, u: a ? 10 : 7, v: a ? 3 : 2, hasta: 1.3, s: [0.92, 1.15, 1.1], ao: false });
+    k.caja(0.02, 0.09, 0.3, 0xe6e6e6, { y: 0.33, ao: false }); // la cresta
+    k.cil(0.215, 0.215, 0.018, 0xe0e0e0, { y: 0.17, s: [0.8, 1, 1.22], ao: false, lados: a ? 12 : 8 }); // el ala
+  }, sombra);
+  out[P.cascoPlato] = parte(d, 103, N, (k) => {
+    k.globo(0.16, 0xffffff, { y: 0.17, u: a ? 10 : 7, v: a ? 3 : 2, hasta: 1.25, s: [1, 0.6, 1], ao: false });
+    k.cil(0.27, 0.27, 0.014, 0xe0e0e0, { y: 0.17, ao: false, lados: a ? 12 : 8 });
+  }, sombra);
+  out[P.cascoAcero] = parte(d, 104, N, (k) => {
+    casquete(k, [1, 0.95, 1.02]);
+    k.cil(0.18, 0.215, 0.07, 0xe0e0e0, { y: 0.11, ao: false, lados: a ? 12 : 8, abierto: true }); // el faldón
+  }, sombra);
+  out[P.cascoCerrado] = parte(d, 105, N, (k) => {
+    k.globo(0.182, 0xffffff, { y: 0.15, u: a ? 10 : 7, v: a ? 5 : 3, s: [1, 1.02, 1.04], ao: false });
+    k.caja(0.26, 0.05, 0.04, 0x70c8e8, { y: 0.15, z: 0.165, ao: false, vari: 0 }); // el visor
+    k.caja(0.03, 0.12, 0.03, 0x9098a0, { x: 0.12, y: 0.3, ao: false, soloAlto: true }); // el filtro del aire
+  }, sombra);
+  // El peto, sobre la túnica (como el tronco: el ancho de cada uno va en la escala).
+  out[P.peto] = parte(d, 106, N, (k) => {
+    k.torno(a ? [[0.222, 0.3], [0.226, 0.42], [0.205, 0.52], [0.15, 0.59]] : [[0.222, 0.3], [0.222, 0.48], [0.15, 0.59]], 0xffffff,
+      { ry: PI / (a ? 8 : 6), s: [1.06, 1, 0.94], lados: a ? 8 : 6, ao: false });
+    k.bola(0.075, 0xe0e0e0, { x: -0.2, y: 0.56, s: [1, 0.7, 1], det: 0, ao: false, soloAlto: true }); // las hombreras
+    k.bola(0.075, 0xe0e0e0, { x: 0.2, y: 0.56, s: [1, 0.7, 1], det: 0, ao: false, soloAlto: true });
+  }, sombra);
+  out[P.radio] = parte(d, 107, N, (k) => {
+    k.caja(0.17, 0.22, 0.09, 0x5a6048, { y: 0.32, z: -0.26 });
+    k.caja(0.06, 0.04, 0.02, 0x202020, { x: 0.04, y: 0.48, z: -0.24, ao: false, soloAlto: true });
+    k.cil(0.005, 0.005, 0.45, 0x202020, { x: 0.06, y: 0.52, z: -0.27, lados: 3, ao: false, soloAlto: true }); // la antena
+  }, fijo);
+}
+
+/** El kit de la era del colono que se dibuja (null: lo de siempre) y los kits de la foto. */
+let kitC: Kit | null = null;
+const VACIO_KITS: ReadonlyMap<number, Kit> = new Map();
+let kitsAhora: ReadonlyMap<number, Kit> = VACIO_KITS;
+/** Para los de ellos con cuerpo de enano (su clave no es un agente): el kit se pone a mano. */
+let kitForzado: Kit | null | undefined;
+const ESCUDO_KIT = [-1, P.rodela, P.escudoGrande, P.escudoLargo];
+const CASCO_KIT = [-1, P.cascoPieza, P.yelmoCresta, P.cascoPieza, P.celada, P.morrion, P.cascoPlato, P.cascoAcero, P.cascoCerrado];
+/** El color del lado: la tira, el escudo pintado (el de la colonia; rojo oscuro el de ellos). */
+const colorLado = (k: Kit): number => (k.lado === 0 ? (estiloColor >= 0 ? estiloColor : 0xb03a2e) : ROJO_ELLOS);
+
+/** El arma de la era en la mano derecha (en lugar de la de verdad). */
+function armaKit(k: Kit, emitir: Emitir, alto: boolean): void {
+  const a = pose.brazoD;
+  m.extremo(HOMBRO_X, HOMBRO_Y, 0.02, BRAZO + 0.04, a);
+  const inc = a + pose.herr;
+  const tin = TINTE[k.tinte] ?? TINTE[0];
+  switch (k.arma) {
+    case KArma.Maza: m.aqui(emitir, P.mangoMedio, inc); return void m.aqui(emitir, P.cabMaza, inc, tin);
+    case KArma.Lanza:
+      m.aqui(emitir, P.astaGuerra, inc);
+      m.aqui(emitir, P.tiraGuerra, inc, colorLado(k));
+      return void m.aqui(emitir, P.puntaGuerra, inc, tin);
+    case KArma.Hacha: m.aqui(emitir, P.mangoMedio, inc); return void m.aqui(emitir, P.hojaHacha, inc, tin);
+    case KArma.Espada:
+      m.aqui(emitir, P.hojaDura, inc, tin);
+      if (alto) m.aqui(emitir, P.filo, inc);
+      return;
+    case KArma.Honda: return void m.aqui(emitir, P.honda, a);
+    case KArma.Pica: return void m.aqui(emitir, P.pica, inc);
+    case KArma.Ballesta: return void m.aqui(emitir, P.ballesta, inc);
+    case KArma.Arcabuz: return void m.aqui(emitir, P.arcabuz, inc);
+    case KArma.Fusil: return void m.aqui(emitir, P.fusil, inc);
+    case KArma.Pico: m.aqui(emitir, P.mangoCorto, inc); return void m.aqui(emitir, P.cabPico, inc, tin);
+  }
+}
+
+/** Emite un colono con el kit de una era (para la galería y las pruebas de costo). */
+export function emitirColonoKit(c: ColonoVista, k: Kit | null, t: number, detalle: Detalle, estilo: number, emitir: Emitir): void {
+  kitForzado = k;
+  emitirColono(c, t, detalle, estilo, emitir);
+  kitForzado = undefined;
 }

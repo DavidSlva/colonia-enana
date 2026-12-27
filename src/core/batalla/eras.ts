@@ -15,7 +15,7 @@ import type { DificultadId } from "../../content/dificultad";
 import { erasOf } from "../eras";
 import { eraDeClan, ADELANTO, ERA_MAX } from "../vecinos";
 import { guerraEra, GUERRA_ERAS, GUERRA_ERAS_TX, type GuerraEra } from "../../content/guerra-eras";
-import type { Batalla } from "./motor";
+import { Est, type Batalla } from "./motor";
 
 /** Era de un lado de la batalla (−1 sin era: la de antes). */
 export const eraLado = (b: Batalla, lado: number): number => (b.er ? (b.er[lado] ?? -1) : -1);
@@ -83,3 +83,21 @@ export function lineaEras(er: readonly number[], quienes: string): string | null
 
 /** Cuántos de `n` de ellos llevan arma de tiro según su era. */
 export const tiradoresDe = (era: number, n: number): number => (era <= 0 ? 0 : Math.floor((n * guerraEra(era).tiradores) / 100));
+
+/**
+ * La guerra, parte 8, la vista: lo que pelea cada unidad en pie para la pantalla (`BatallaVista.kit`, de a 4: clave,
+ * lado, papel + 8 si es el cabo, tiro). `clave(u)` es cómo la vista conoce a la unidad (el agente, o −1 − su ranura).
+ * Vacío sin eras: la vista dibuja lo de antes. Solo lee.
+ */
+export function kitsBatalla(b: Batalla, clave: (u: number) => number): number[] {
+  if (!b.er) return [];
+  const out: number[] = [];
+  for (let u = 0; u < b.lado.length; u++) {
+    const s = b.st[u];
+    if (s !== Est.Pelea && s !== Est.Huye && s !== Est.Llega) continue;
+    const e = b.es[u];
+    const pa = (b.ePa?.[e] ?? 0) + (e >= 0 && b.eCabo[e] === u ? 8 : 0);
+    out.push(clave(u), b.lado[u], pa, b.ti?.[u] ?? 0);
+  }
+  return out;
+}

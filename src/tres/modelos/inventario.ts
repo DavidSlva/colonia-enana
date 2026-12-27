@@ -45,6 +45,8 @@ export class Escena {
   cria: { rastros: number[]; nidos: number[]; velos: number[]; grandes: import("../../core/criaturas/api").GrandeVista[] } | null = null;
   /** Enfermería E5: camas de curar y cuidado por colono (`Snapshot.enfermeria3d`). */
   enf3: import("../../core/protocol").EnfermeriaTres | undefined = undefined;
+  /** La guerra, parte 8 (vista): la era de cada lado y lo que pelea cada uno (`Snapshot.batalla`: `er`, `kit`). */
+  bat: { er: [number, number]; kit: number[] } | undefined = undefined;
   /** 8e (C5c): de a dos, agente y bits PC_* (`Snapshot.piezasCriatura3d`). */
   pc3: number[] = [];
   /** 8e (C5e): de a cuatro, x, y, forma (TRO_*) y raspaduras (`Snapshot.trofeos3d`). */
@@ -116,6 +118,7 @@ export class Escena {
       zonas: this.zonas,
       guerra3d: this.guerra3d,
       enfermeria3d: this.enf3,
+      ...(this.bat ? { batalla: { id: 1, plan: 0, esperan: false, escuadras: [], er: this.bat.er, kit: this.bat.kit.slice() } } : {}),
       ...(this.pc3.length ? { piezasCriatura3d: Int32Array.from(this.pc3) } : {}),
       ...(this.tro3.length ? { trofeos3d: Int32Array.from(this.tro3) } : {}),
       industria: { ...Object.fromEntries(Object.entries(this.ind).filter(([, v]) => v.length).map(([k, v]) => [k, Int32Array.from(v)])), ...(this.lente ? { lente: 1 } : {}) },
@@ -474,6 +477,39 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   est("vacío", 0);
   est("2 lanzas, 1 maza, 2 rodelas de cuero, 1 casco, honda", 2 | (1 << 2) | (2 << 4) | (1 << 6) | (1 << 8) | (2 << 9) | (2 << 11));
   est("lleno, rodelas de mimbre", 3 | (3 << 2) | (3 << 4) | (3 << 6) | (1 << 8) | (1 << 9) | (1 << 11));
+}
+
+// ---------------------------------------------------------------- la guerra, parte 8: lo de cada era en la batalla
+// El arma por papel y era, el escudo, el casco, el peto y la radio del cabo (src/tres/kit-era.ts, de `Snapshot.batalla`).
+{
+  const GE = "La guerra de cada era";
+  const ERAS = ["Piedra Viva", "Asentamiento", "Bronce", "Hierro", "Gremios", "Pólvora", "Vapor", "Rayo", "Estrellas Profundas"];
+  const PAPEL = ["escudos", "lanzas", "tiro", "golpe", "zapadores"];
+  /** Uno de los nuestros (papel, tiro, cabo) con la era dada. */
+  const nuestro = (era: number, papel: number, ti: number, cabo = false) =>
+    add(GE, `Nuestro, ${PAPEL[papel]}`, `${ERAS[era]}${cabo ? ", el cabo" : ""}`, "colono", "Snapshot.batalla.kit", (e, x, y) => {
+      e.colono(x, y, { flags: FLAG_DRAFTED, gear: gearArma(MANO_ARMA.lanzaGuerra, 0, 1, 1, false) });
+      e.bat ??= { er: [era, era], kit: [] };
+      e.bat.kit.push(e.colonos.length - 1, 0, papel + (cabo ? 8 : 0), ti);
+    });
+  /** Uno de ellos sin cuerpo de enano (la figura de la capa de la defensa, ranura n). */
+  const deEllos = (era: number, ti: number) =>
+    add(GE, "De ellos (figura)", `${ERAS[era]}${ti === 2 ? ", tira" : ""}`, "defensa", "Snapshot.batalla.kit + defensa tipo 11", (e, x, y) => {
+      const n = (e.capas.defensa?.length ?? 0) / 6 + 3;
+      e.push("defensa", 11, x, y, 2, 0, (n << 5) | (3 << 1));
+      e.bat ??= { er: [era, era], kit: [] };
+      e.bat.kit.push(-1 - n, 1, 0, ti);
+    });
+  for (let era = 1; era <= 8; era++) {
+    nuestro(era, 0, 0);
+    nuestro(era, 1, 1);
+    nuestro(era, 2, 2);
+    if (era === 1 || era === 3 || era === 5) nuestro(era, 3, 0);
+    deEllos(era, 0);
+    if (era >= 4) deEllos(era, 2);
+  }
+  nuestro(7, 0, 0, true);
+  nuestro(4, 4, 0);
 }
 
 // ---------------------------------------------------------------- Z2: zonas del jugador
