@@ -96,7 +96,7 @@ export const APRENDER = {
   /** El taller cuando hacen algo que no sabemos. */
   taller: (saber: string) => `Un taller con su fuego: aquí hacen «${saber}», que nosotros no sabemos.`,
   /** Lo que cuentan al volver (va en la carta de la vuelta). */
-  cuentan: (quien: string, clan: string, saber: string) => `${quien} miró cómo los ${clan} hacen «${saber}».`,
+  cuentan: (quien: string, clan: string, saber: string) => `${quien} miró cómo los ${clan} hacen «${saber}»`,
   /** El ¿Por qué? de la línea de indagación que adelantó. */
   porque: (quien: string, clan: string) => `${quien} lo vio hacer en la ciudad de los ${clan}.`,
   cronica: (quien: string, clan: string, saber: string) =>
