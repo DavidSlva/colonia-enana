@@ -231,15 +231,16 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       esperar();
       break;
     }
-    // Ciudades vecinas, partes 2 y 3: `?demo=ciudad&era=0..3&estado=viva|crisis|ruina|rota&honda=1`, sin consola: apenas hay partida (con
+    // Ciudades vecinas, partes 2 a 4: `?demo=ciudad&era=0..3&estado=viva|crisis|ruina|rota&honda=1&nuestros=1`, sin consola: apenas hay partida (con
     // mundo; si no, una de demo que no se autoguarda) se entra a mirar la ciudad del clan más cercano, sin caravana.
     case "ciudad": {
       const q = new URLSearchParams(location.search);
       const era = Number(q.get("era") ?? 1);
       const estado = q.get("estado") ?? "viva";
       const honda = q.get("honda") === "1"; // parte 3: entra mirando la sala honda
+      const nuestros = q.get("nuestros") === "1"; // parte 4: los nuestros allá y oficios que no sabemos
       const t0 = Date.now();
-      const esperar = () => (c.snap() ? send({ type: "demo_ciudad", era, estado, honda }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
+      const esperar = () => (c.snap() ? send({ type: "demo_ciudad", era, estado, honda, nuestros }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
       esperar();
       break;
     }

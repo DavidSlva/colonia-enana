@@ -20,7 +20,11 @@ import type { Escena, CasaEscena, GenteEscena, FotoEscena } from "../escena";
 import { worldOf } from "../world";
 import { siteAt } from "../world/eval";
 import { Hito, eraCiudad } from "../../content/vecinos";
-import { VISITA, oficioDe } from "../../content/visita";
+import { VISITA, APRENDER, oficioDe } from "../../content/visita";
+import { DESCUBRIMIENTOS } from "../../content/saber";
+import { saberOf } from "../saber";
+import { caravanasOf } from "../comercio/caravana";
+import { nuestrosEn, suyosAqui, NuestroK, NUESTROS_A_LA_VISTA, type Nuestro, type SuyoAqui } from "./nuestros";
 import { vecinosOf } from ".";
 import { Mat } from "../materials";
 import { Roto } from "./roto";
@@ -63,6 +67,20 @@ export function entradaDe(sim: Sim, c: number): EntradaCiudad | null {
     tick: sim.tick,
   };
 }
+
+/**
+ * Ciudades vecinas, parte 4: lo que se ve de la gente al tocar (no cambia la ciudad ni su gente de la parte 2): los
+ * oficios que no sabemos (con si los nuestros los miran o ya los miraron), los nuestros que viven allá y los parientes
+ * de los suyos que viven con nosotros. Lo arma `visitaDe` de la partida; vacío, la visita es la de antes.
+ */
+export interface VidaCiudad {
+  oficios: { id: string; nombre: string; estado: 0 | 1 | 2 }[];
+  /** Quién de la caravana mira (para "lo mira de cerca"). */
+  mira: string;
+  nuestros: Nuestro[];
+  suyos: SuyoAqui[];
+}
+export const VIDA_VACIA: VidaCiudad = { oficios: [], mira: "", nuestros: [], suyos: [] };
 
 interface Persona {
   casa: number;
@@ -130,6 +148,9 @@ export class VisitaCiudad implements Escena {
   private nombres = new Map<number, string>();
   /** Solo vista (la demo por enlace): ticks que se corre el reloj de la ciudad, para verla de día a cualquier hora. */
   desfase = 0;
+  /** Parte 4: cuántos son de la ciudad (los de después son los nuestros) y la casa de los forasteros (−1 si nadie). */
+  readonly base: number;
+  readonly forasteros: number;
 
   constructor(
     readonly clan: number,
@@ -139,6 +160,7 @@ export class VisitaCiudad implements Escena {
     /** Nombre de la persona `k` de la ciudad (en su lengua; puro). */
     private readonly nombrar: (k: number) => string,
     max = GENTE_MAX,
+    readonly vida: VidaCiudad = VIDA_VACIA,
   ) {
     this.id = `ciudad:${clan}`;
     this.mapa = plano.map;
@@ -181,9 +203,30 @@ export class VisitaCiudad implements Escena {
         oficio: h(sem, k, 4),
       });
     }
-    this.gente = { n, pos: new Int32Array(n).fill(-1), act: new Uint8Array(n), flags: new Uint16Array(n) };
-    for (let k = 0; k < n; k++) this.gente.flags[k] = this.gentes[k].flags;
-    this.agentes = new Int16Array(n * AGENT_STRIDE);
+    // Parte 4: los nuestros que viven aquí salen de la casa de los forasteros (la de más afuera) y andan como los demás.
+    this.base = n;
+    this.forasteros = vida.nuestros.length && vivas.length ? plano.casas.indexOf(vivas[vivas.length - 1]) : -1;
+    const ver = this.forasteros >= 0 ? Math.min(NUESTROS_A_LA_VISTA, vida.nuestros.length) : 0;
+    for (let j = 0; j < ver; j++) {
+      const casa = plano.casas[this.forasteros];
+      const inicio = afuera(m, casa.puerta, casa.lado);
+      const r = h(sem, 0x0f0, j);
+      let fin = r % 2 ? plano.plaza : destinos[r % destinos.length];
+      if (d[fin] < 0 || fin === inicio) fin = plano.plaza;
+      if (fin === plano.plaza || fin === plano.pozo) fin = cercaDe(m, d, fin, r >>> 8);
+      this.gentes.push({
+        casa: this.forasteros,
+        ruta: d[inicio] < 0 ? Int32Array.of(inicio) : rutaEntre(m, d, inicio, fin),
+        sale: 6 * HORA + (h(sem, 0x0f1, j) % (2 * HORA)),
+        vuelve: 17 * HORA + (h(sem, 0x0f2, j) % (2 * HORA)),
+        flags: 0,
+        oficio: 0,
+      });
+    }
+    const nt = n + ver;
+    this.gente = { n: nt, pos: new Int32Array(nt).fill(-1), act: new Uint8Array(nt), flags: new Uint16Array(nt) };
+    for (let k = 0; k < nt; k++) this.gente.flags[k] = this.gentes[k].flags;
+    this.agentes = new Int16Array(nt * AGENT_STRIDE);
     const hs: number[] = [];
     for (const i of [plano.plaza, plano.taller]) if (i >= 0 && m.tiles[i] === Tile.Hearth) hs.push(i % L, (i / L) | 0, HEARTH_LIT);
     this.hogueras = Int16Array.from(hs);
@@ -241,9 +284,36 @@ export class VisitaCiudad implements Escena {
 
   /** Id de agente de la foto → persona de la ciudad (para la pantalla). */
   nombreDe(k: number): string {
+    if (k >= this.base) return this.vida.nuestros[k - this.base]?.nombre ?? "";
     let s = this.nombres.get(k);
     if (s === undefined) this.nombres.set(k, (s = this.nombrar(k)));
     return s;
+  }
+
+  /**
+   * Lo que dice tocar a la persona `k`: uno de los nuestros (con su causa y si se casó aquí), un pariente de alguien
+   * del clan que vive con nosotros, alguien en un oficio que no sabemos (uno de cada cuatro adultos, si hay) o lo de
+   * la parte 2.
+   */
+  dePersona(k: number): string {
+    const nom = this.nombreDe(k);
+    const vida = this.vida;
+    if (k >= this.base) {
+      const q = vida.nuestros[k - this.base];
+      const t = q.k === NuestroK.Prenda ? APRENDER.prenda(nom, q.desde, q.hasta ?? q.desde) : q.k === NuestroK.Sequia ? APRENDER.sequia(nom, q.desde) : APRENDER.sequiaSeQuedo(nom, q.desde);
+      return q.casado !== undefined ? t + APRENDER.casado(this.nombrar(1000 + q.casado)) : t;
+    }
+    const f = this.gente.flags[k];
+    if (f & FLAG_CHILD) return VISITA.nino(nom);
+    // Un pariente por cada uno de los suyos que vive con nosotros (adultos o mayores, fijos por persona).
+    const j = vida.suyos.findIndex((_s, jj) => (jj * 7 + 3) % Math.max(1, this.base) === k);
+    if (j >= 0) return APRENDER.pariente(nom, APRENDER.lazos[(h(this.entrada.mundo, this.clan, 0x9a1, vida.suyos[j].p) >>> 0) % APRENDER.lazos.length], vida.suyos[j].nombre);
+    if (f & FLAG_ELDER) return VISITA.anciano(nom);
+    if (vida.oficios.length && k % 4 === 1) {
+      const o = vida.oficios[(k >> 2) % vida.oficios.length];
+      return APRENDER.oficio(nom, o.nombre) + (o.estado === 1 ? APRENDER.mirando(vida.mira) : o.estado === 2 ? APRENDER.visto : "");
+    }
+    return VISITA.persona(nom, oficioDe(this.entrada.era, this.gentes[k].oficio));
   }
 
   tocar(x: number, y: number, z = 0): string | null {
@@ -272,15 +342,11 @@ export class VisitaCiudad implements Escena {
       const dd = Math.abs((q % L) - x) + Math.abs(((q / L) | 0) - y);
       if (dd < md) (md = dd), (mejor = k);
     }
-    if (mejor >= 0) {
-      const nom = this.nombreDe(mejor);
-      const f = this.gente.flags[mejor];
-      return f & FLAG_CHILD ? VISITA.nino(nom) : f & FLAG_ELDER ? VISITA.anciano(nom) : VISITA.persona(nom, oficioDe(this.entrada.era, this.gentes[mejor].oficio));
-    }
+    if (mejor >= 0) return this.dePersona(mejor);
     if (i === p.plaza && this.mapa.tiles[i] === Tile.Hearth) return VISITA.fuego;
     if (i === p.pozo && this.mapa.tiles[i] === Tile.Water) return VISITA.pozo;
     if (i === p.rito) return VISITA.rito;
-    if (i === p.taller) return VISITA.taller;
+    if (i === p.taller) return this.vida.oficios.length ? APRENDER.taller(this.vida.oficios[0].nombre) : VISITA.taller;
     if (i === p.honda.escalera) return VISITA.escalera;
     if (i === p.honda.secreta) return VISITA.secreta;
     for (const en of p.entradas) {
@@ -291,7 +357,9 @@ export class VisitaCiudad implements Escena {
     if (p.muralla.includes(i)) return VISITA.muralla(p.murallaAnio);
     for (const c of p.casas)
       if (x >= c.x && x < c.x + 5 && y >= c.y && y < c.y + 5)
-        return c.estado === EstadoCasa.Viva
+        return this.forasteros >= 0 && c === p.casas[this.forasteros]
+          ? APRENDER.casaNuestros(listaNombres(this.vida.nuestros.map((q) => q.nombre)))
+          : c.estado === EstadoCasa.Viva
           ? VISITA.casaViva(eraCiudad(c.era), c.viven)
           : c.estado === EstadoCasa.Vacia
             ? VISITA.casaVacia
@@ -306,6 +374,11 @@ export class VisitaCiudad implements Escena {
     void era;
     return null;
   }
+}
+
+/** "Dora", "Dora y Kib", "Dora, Kib y Urist". */
+function listaNombres(ns: readonly string[]): string {
+  return ns.length <= 1 ? (ns[0] ?? "") : `${ns.slice(0, -1).join(", ")} y ${ns[ns.length - 1]}`;
 }
 
 /** La casilla de afuera de una puerta (un paso hacia la calle). */
@@ -353,7 +426,33 @@ export function visitaDe(sim: Sim, c: number, max = GENTE_MAX): VisitaCiudad | n
     const s = (h(e.mundo, c, 0x4e4d, k) % 2147483647) >>> 0;
     return lengua ? lengua.name(c + 1, "persona", s).word : `${cl.name} ${k + 1}`;
   };
-  return new VisitaCiudad(c, cl.name, levantarCiudad(e), e, nombrar, max);
+  return new VisitaCiudad(c, cl.name, levantarCiudad(e), e, nombrar, max, vidaDe(sim, c));
+}
+
+/** Oficios que no sabemos que se muestran en una ciudad, como mucho. */
+export const OFICIOS_A_LA_VISTA = 6;
+
+/** Parte 4: lo que se ve de la gente de la ciudad del clan `c` hoy (solo lee la partida). */
+export function vidaDe(sim: Sim, c: number): VidaCiudad {
+  const v = vecinosOf(sim);
+  const w = worldOf(sim);
+  const sa = saberOf(sim);
+  if (!v || !w || w.gone[c]) return VIDA_VACIA;
+  const viaje = caravanasOf(sim)?.enCiudad(c) ?? null;
+  const ap = v.ficha(c)?.ap ?? [];
+  // Primero lo que los nuestros miran ahora, después lo ya mirado y después lo demás (lo más cercano a lo nuestro).
+  const oficios = v
+    .saberesDe(c)
+    .filter((id) => !sa?.has(id))
+    .map((id) => ({
+      id,
+      nombre: DESCUBRIMIENTOS.find((d) => d.id === id)?.name ?? id,
+      estado: (viaje?.vi?.includes(id) ? 1 : ap.some((x) => x[0] === id) ? 2 : 0) as 0 | 1 | 2,
+    }))
+    .sort((a, b) => (b.estado === 1 ? 2 : b.estado) - (a.estado === 1 ? 2 : a.estado))
+    .slice(0, OFICIOS_A_LA_VISTA);
+  const mira = viaje ? (sim.names[viaje.guia] ?? "").split(" ")[0] : "";
+  return { oficios, mira, nuestros: nuestrosEn(sim, c, w.world.seed), suyos: suyosAqui(sim, c) };
 }
 
 /** El año de la partida de un tick (para los textos). */
