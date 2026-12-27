@@ -349,7 +349,7 @@ export class Defensa {
         const ya = new Set(g);
         return [...g, ...adultos(sim).map((x) => sim.agents.nameId[x]).filter((p) => !ya.has(p))];
       },
-      amenaza: () => this.amenaza() !== null,
+      amenaza: () => this.hostiles.some((h) => h.fase !== FaseHostil.Fuera && h.fase !== FaseHostil.Retiran), // una hueste a la vista
       choque: () => !!this.choqueVivo,
       boca: () => this.bocaPrincipal(),
       cerrada: () => this.cerradas.length > 0,

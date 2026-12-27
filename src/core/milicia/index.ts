@@ -35,7 +35,7 @@ const DAY = TICKS_PER_DAY;
 export interface MiliciaCtx {
   /** La guardia de hoy (personas). */
   guardia(): number[];
-  /** ¿Hay una amenaza a la vista? */
+  /** ¿Hay una hueste a la vista (llegan, acampan, asedian o chocan)? */
   amenaza(): boolean;
   /** ¿Hay un choque en curso? */
   choque(): boolean;

@@ -6648,3 +6648,92 @@ En el navegador (Playwright, Pixel 7, 3D baja, WebGL por software; un contador e
 **Corrida completa** (`REGISTRO=0 nice npm test`, tras el merge de main con bundle-1, en dos mitades `--shard`): todo pasa, 2228 pruebas en 229 archivos. Ninguna huella cambió (eras-jugables y miedo pasan sin tocarlas). Bundle principal 237,3 KB: nada de esta rama en él (la demo va en el worker).
 
 **Pendiente.** "Organizar en paz" (la parte 4 del diseño); la colonia encerrada del todo por una muralla sin puerta (el campamento puede caer adentro: `marchaDe` no lo mira); quemar la leña o las puertas de madera (hoy solo huertos); que los nuestros salgan a cortar el túnel mientras se oye el pico.
+
+## 2026-12-27 · Guerra, organizar en paz: la milicia (rama guerra-paz; diseño "La guerra", lista "Lo que podrás organizar")
+
+**Qué parte es.** La que el diseño numeraba como parte 4 y quedó pendiente cuando la parte 4 fue romper, cavar y quemar. Va sin número.
+
+**Duda.** En paz, ¿cómo organiza el jugador su milicia en el teléfono sin menús de uniformes ni horarios? Hay que cubrir el papel de cada escuadra, la práctica (que cueste trabajo y se note en la batalla), dónde esperan con una amenaza, cómo se paran y pelean, cuándo vuelven, quién cuida, quién se queda, adónde van los niños y quién va con quién. Todo tiene que partir de lo que ya ponen los cabos.
+
+**Qué hacen los dos juegos.** *Dwarf Fortress:*
+- escuadras de hasta 10 con capitán;
+- uniformes armados pieza por pieza: el problema más citado (ropa que choca, tardan en equiparse, las municiones);
+- horarios por mes con entrenamiento en barracas;
+- órdenes de apostarse (a 3 casillas al azar del punto), patrullar una ruta y defender una madriguera;
+- sin umbral de retirada: una vez en pelea, no se desenganchan.
+
+*RimWorld* (pestaña Asignar):
+- políticas de ropa, comida y drogas con valores por defecto que se editan;
+- horarios por hora;
+- áreas permitidas;
+- el reclutado se maneja de a uno, a mano.
+
+Lo que frustra en los dos: mucha pantalla para algo que se toca poco, y valores que hay que poner todos antes de que sirvan.
+
+**Qué decidimos.**
+- **Valores de los cabos.** Cada ajuste empieza en −1 («lo del cabo»). Sin una orden de milicia no existe nada: las escuadras se calculan al vuelo, puras, con el mismo algoritmo que la batalla (trozos de `tamEscuadra`, los de honda al final). La batalla es la misma de antes: verificado con el `stateHash` de seis partidas con choque, idéntico al de main. La primera orden congela lo que proponían los cabos.
+- **Quiénes.** La guardia y, con «Armar a todos», todos los adultos (la guardia primero), hasta 5 escuadras de 8.
+- **Papel:** escudos, lanzas, honderos, golpe, **zapadores** (`Papel` 4) o **cuidadores** (`Papel` 5). El arma se toma sola según el papel, por el gancho `Armas.prefiere`: lanzas → lanza, honderos → honda, golpe y zapadores → maza. El estante pide lo que prefieren si se sabe hacer, y hay un cambio entre portadores. No hay uniformes: copiamos «el papel decide el equipo», no la pantalla de DF.
+- **Práctica:** cerrar la fila, tirar juntos, relevarse o andar callados. Cuesta `practicaHoras` (2) por persona y día, como descanso con su causa («Practica con su escuadra: …»), sumado a las horas de la guardia. Sube un día si practica la mitad de la escuadra o más. Grados 1, 2 y 3 a los 6, 16 y 32 días. Lo que no se practica pierde un día cada 10. Efecto por grado en el motor (`eGr`):
+  - cerrar suma 4 % de defensa por compañero pegado;
+  - tirar suma 10 % a la honda;
+  - relevarse sube el piso del aliento 6 %;
+  - andar callados suma 10 al susto de la sorpresa.
+
+  Sin práctica propia sigue «lo de siempre»: el XP de Combate de la guardia.
+- **Dónde esperan** con una amenaza a la vista: en reserva (trabajando, como siempre), de puesto (reclutados al pie de la boca principal) o de ronda (dan vueltas por cuatro puntos a 6 casillas, arriba, y espantan a los exploradores como la guardia de arriba). Con la boca cerrada esperan al pie. Se sueltan cuando pasa la amenaza. Copiamos apostarse y patrullar sin trazar rutas: salen de la boca principal y no se guardan casillas.
+- **Cómo pelean:** forma (suelta o fila cerrada), modo (aguantan, empujan u hostigan; hostigar solo los honderos) y perseguir. Persiguiendo, su campo hacia ellos suma a los que huyen (`ePe`), pero mientras alguno huye la escuadra pierde la defensa de la fila. **Cuándo vuelven:** con un cuarto, con la mitad o hasta romperse (`eVu`). Lo que no se puede cumplir (honderos sin hondas) queda como lo puso el cabo.
+- **Cuidadores:** aguantan atrás, no salen a ayudar salvo que el enemigo esté al lado, y mientras haya uno en pie cada caído nuestro cuesta el 60 % del ánimo de siempre. Decidimos el efecto por el ánimo porque en la enfermería la muerte depende de la atención recibida, no de las horas de aviso.
+- **Zapadores:** junto a la puerta (a 3 casillas) restan el 40 % de su fuerza al golpe que se junta.
+- **Quién se queda:** los marcados «→ casa» no salen al campo; si entran a la casa, pelean. **Los niños, al fondo:** al cerrar las bocas y al empezar la batalla bajan a la casilla caminable más honda y lejos de la boca, con su causa en la barra. Están a salvo de la pelea, pero ya no frenan a los que cavan (la regla de la parte 4).
+- **Quién va con quién:** cada lazo (pareja, familia, amistad) dentro de una escuadra suma 3 de ánimo al empezar, hasta 12 (`lzP`). Cuando cae uno, su escuadra pierde 5 por cada lazo suyo que sigue en pie. Mover a alguien de escuadra cambia sus lazos.
+- **No copiamos** los horarios por hora ni por mes, los menús de uniforme, el control de a uno ni las áreas.
+
+**Pantalla.** Va en el panel 🛡 Defensa, en el chunk perezoso. Main.ts no se toca y el bundle sigue en 237,3 KB.
+- Una tarjeta plegable por escuadra: cerrada muestra el resumen (papel, práctica con su grado, lazos); abierta, siete botones.
+- Cada botón pasa al valor siguiente y lo manda explícito. «(cabo)» marca lo que no tocaste y «↺ Lo del cabo» lo devuelve todo.
+- Cada persona tiene «→ 2» o «→ casa». Hay un botón para los niños y el costo en horas.
+- La tarjeta abierta se conserva al volver a pintar. La cámara no se mueve.
+
+Al probarlo en el teléfono encontramos que **el worker no atendía ninguna orden del panel 🛡** (nivel, sacar de la guardia, armar, techo, vega): no tenía el `case "defensa"`. Se agregó, con la lista de acciones validada.
+
+**Guardar.** La milicia va en el campo `mil` del bloque "defensa", con FORMAT 3 (lleva también `mh`/`rotos` de la parte 4), solo desde la primera orden de milicia. Si no, se escriben el 1 o el 2 como antes, y los dos cargan. Se guardan personas, no agentes, y ninguna casilla, así que no hay nada que anotar en `marco/remapeo-bloques.ts`. Guardar y seguir (con práctica, puesto, ronda y la hueste a la vista) da lo mismo que no guardar.
+
+**Cifras** (`scripts/medir-batalla.ts` con el nuevo 5.º argumento `org`: 12 semillas × 3 modos × salir/cerrar, 14 contra 16 armados). Con `org` = 1 la milicia queda organizada como lo haría un jugador: la primera escuadra en fila cerrada practicando cerrarla; la segunda de golpe, relevándose y persiguiendo; los niños al fondo; 16 días de práctica dados (grado 2). Los 16 hacen dos escuadras de 8, así que en esta medición no hay cuidadores.
+
+| Modo y postura | Ganadas | Perdidas | Heridas de muerte | Bajas de ellos | Muertos |
+|---|---|---|---|---|---|
+| Calmo, salir | 8 → 8 | 4 → 4 | — | 37 → 41 | — |
+| Clásico, salir | 4 → 7 | 8 → 5 | 14 → 8 | — | 0 → 0 |
+| Clásico, cerrar | — | — | 0 → 3 | — | — |
+| Desquiciado, salir | 3 → 4 | 13 → 11 | — | 43 → 50 | 10 → 13 |
+| Desquiciado, cerrar | — | — | — | — | 10 → 5 |
+
+- En Calmo, salir, los leves bajan de 100 a 92.
+- En Clásico, cerrar, el asedio casi no cambia: choques 39 → 42.
+- En Desquiciado, salir, los muertos suben de 10 a 13: perseguir desarma la fila.
+
+Organizar ayuda, sobre todo al salir al campo en Clásico, pero no es obligatorio: los cabos solos siguen ganando y perdiendo parecido, y en Desquiciado perseguir tiene precio. Los tiempos (ms) no valen: corrieron con la máquina compartida.
+
+**Costo.** Sin milicia, nada nuevo corre: la hora sale al instante, y en la batalla los campos opcionales no existen. El campo de los que huyen se arma solo si alguna escuadra persigue y alguno huye. Las pruebas de costo de la batalla y la defensa pasan sin tocar topes.
+
+**Pruebas.** `src/core/milicia/milicia.test.ts` (14):
+- sin órdenes no hay campo ni FORMAT 3, ni campos nuevos en la batalla, ni preferencia de arma;
+- la primera orden congela lo de los cabos y guarda FORMAT 3; «Lo del cabo» y pasar a casa;
+- los bloques 1 y 2 cargan;
+- la práctica cuesta horas, sube el grado y olvida;
+- guardar y seguir da lo mismo;
+- de puesto y soltar;
+- las escuadras de la milicia son las de la batalla;
+- el arma por el papel;
+- en el motor: cerrar, cuidadores, zapadores, lazos (el número exacto), persiguen, callados y tirar.
+
+En `src/client/batalla-demo.test.ts`, la demo `paz`.
+
+**Demo** (sin consola, no se autoguarda): `?demo=batalla&caso=paz`. Tres escuadras organizadas (escudos en fila cerrada que practicaron, golpe que se releva y persigue, cuidadores) con los niños al fondo salen al campo. El panel 🛡 muestra lo que les pusiste.
+
+**Pendiente.**
+- El costo en horas se ve en el panel, pero no hay una fila en «Lo que falta».
+- La ronda no espanta a la Grande, solo a los exploradores.
+- Los cuidadores no llevan a los caídos a la enfermería durante la batalla: hoy solo sostienen el ánimo.
+- Elegir la boca del puesto cuando hay varias: hoy siempre es la principal.

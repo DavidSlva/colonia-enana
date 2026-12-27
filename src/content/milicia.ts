@@ -92,8 +92,8 @@ export const MILICIA_TX = {
   espera: ["En reserva, trabajando", "De puesto en la boca", "De ronda arriba"] as readonly string[],
   esperaQue: [
     "Siguen con su trabajo hasta que haga falta.",
-    "Con una amenaza, esperan al pie de la boca (no trabajan).",
-    "Con una amenaza, dan vueltas arriba: espantan a los que miran (no trabajan).",
+    "Con una hueste a la vista, esperan al pie de la boca (no trabajan).",
+    "Con una hueste a la vista, dan vueltas arriba: espantan a los que miran (no trabajan).",
   ] as readonly string[],
   forma: ["Suelta", "Fila cerrada"] as readonly string[],
   modo: ["Aguantan", "Empujan", "Hostigan"] as readonly string[],
