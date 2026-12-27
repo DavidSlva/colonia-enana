@@ -1,0 +1,41 @@
+/** Las demos de la guerra, parte 4 (`?demo=batalla&caso=muro|tunel`): arrancan y pasa lo que dicen, sin consola. */
+import { describe, it, expect } from "vitest";
+import { Sim } from "../core/sim";
+import { Tile } from "../core/map";
+import { registerSystems } from "../core/systems";
+import { defensaOf } from "../core/defensa";
+import { BATALLA } from "../content/batalla";
+import { demoBatalla } from "./batalla-demo";
+
+function partida(seed: number): Sim {
+  const sim = new Sim({ w: 48, h: 48, d: 3, seed, colonists: 12 });
+  const m = sim.map;
+  for (let z = 0; z < m.d; z++) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) m.tiles[m.idx(x, y, z)] = z === 0 ? Tile.Open : Tile.Rock;
+  m.version++;
+  registerSystems(sim, { events: { director: false, goals: false }, eras: false, dificultad: "calmo" } as Parameters<typeof registerSystems>[1]);
+  return sim;
+}
+
+describe("demos de la guerra, parte 4", () => {
+  it("muro: en una partida en Calmo la demo pasa a Clásico, tapia la boca y rompen un muro", () => {
+    const sim = partida(7);
+    const dichos: string[] = [];
+    const say = sim.say.bind(sim);
+    sim.say = (t: string) => (dichos.push(t), say(t));
+    expect(demoBatalla(sim, "muro")).toMatch(/tapiada/);
+    const d = defensaOf(sim)!;
+    expect(d.dif).toBe("clasico");
+    for (let k = 0; k < BATALLA.topeTicks + 10 && d.choqueVivo; k++) sim.step();
+    expect(dichos.some((t) => /rompieron el muro/.test(t))).toBe(true);
+  }, 60_000);
+
+  it("tunel: en Desquiciado, mandan cavar y a las horas bajan por la escalera nueva", () => {
+    const sim = partida(8);
+    const dichos: string[] = [];
+    const say = sim.say.bind(sim);
+    sim.say = (t: string) => (dichos.push(t), say(t));
+    expect(demoBatalla(sim, "tunel")).toMatch(/mandó cavar/);
+    for (let k = 0; k < 300 && !dichos.some((t) => /abrieron un túnel/.test(t)); k++) sim.step();
+    expect(dichos.some((t) => /abrieron un túnel/.test(t))).toBe(true);
+  }, 60_000);
+});

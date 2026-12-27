@@ -90,6 +90,14 @@ export interface Hostil {
   gr?: number;
   n0?: number;
   ts?: string[];
+  /**
+   * La guerra, parte 4 (Desquiciado): el túnel que cavan (`cv`: casilla de arriba, la boca junto a la que cavan y las
+   * horas de pico que faltan), las bocas donde probaron y no se pudo (`nc`) y el último día en que quemaron (`qd`).
+   * Solo existen si pasó: sin ellos el bloque es el de antes.
+   */
+  cv?: { s: number; b: number; h: number };
+  nc?: number[];
+  qd?: number;
 }
 
 /** Un camino de marcha: casillas desde el borde hasta la boca (inclusive). */

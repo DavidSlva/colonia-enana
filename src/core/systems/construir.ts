@@ -1014,6 +1014,13 @@ export class Construir {
     if (a || b || c) this.version++;
   }
 
+  /** La guerra, parte 4: un muro que rompió una hueste (ya es suelo): se olvida como muro, sin piedra para la reserva. */
+  derribado(i: number): void {
+    this.columnas.delete(i);
+    this.eraDe.delete(i);
+    if (this.muros.delete(i)) this.version++;
+  }
+
   /** Una vez por día: olvida los muros y pulidos que ya no están (un derrumbe, el agua) y las marcas de muro canceladas. */
   podar(): void {
     const m = this.sim.map;

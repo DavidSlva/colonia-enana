@@ -105,10 +105,13 @@ import { planCabos, ordenar, vistaEscuadras, vistaEllos, type OrdenBatalla, type
 import { BATALLA, BATALLA_DIF, BATALLA_TX, Modo, PENSAR, PENSAR_DIF, PENSAR_TX, PlanE, Tiro } from "../../content/batalla";
 import { creenciaNueva, contar, decidir, explicar, jefeDe, lado as ladoDe, planCampo, escuadrasEllos, puntoExplorador, razonTx, ver, verdad, type Decision, type Mundo, type Propias } from "../batalla/pensar";
 import { MemoriaGuerra, MEMORIA_BLOB } from "../batalla/memoria";
+import { caosOf } from "../caos";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
 export { FaseHostil, type Hostil } from "./hostiles";
+/** 1; 2 solo si hay algo de la guerra, parte 4 (muros golpeados o rotos, un túnel, bocas sin túnel, el día del fuego). Lee los dos. */
 const FORMAT = 1;
+const FORMAT_P4 = 2;
 const DAY = TICKS_PER_DAY;
 const HORA = TICKS_POR_HORA;
 /** Desfases de los sistemas (no chocan con los de exterior y obras). La vista de las peleas lee el de la hora. */
@@ -297,6 +300,12 @@ export class Defensa {
   victoria = -1;
   muertos = 0;
   vega = -1;
+  /**
+   * La guerra, parte 4: los muros golpeados en esta guerra y el aguante que les queda (de a dos: [casilla, aguante]; se
+   * olvida cuando no queda hueste) y los muros que rompieron, que se marcan para levantarlos de nuevo cuando se van.
+   */
+  mh: number[] = [];
+  rotos: number[] = [];
   sig = 1;
   version = 0;
   /** Gancho de 9a: el tramo de ganas más alto de los clanes ("afilan"/"puerta" = amenaza) con su nombre. */
@@ -657,6 +666,19 @@ export class Defensa {
     }
   }
 
+  /** Parte 4: los muros que rompieron vuelven a marcarse (los levantan las marcas de siempre, con su fantasma). */
+  private levantarRotos(): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const co = construirOf(sim);
+    let n = 0;
+    for (const i of this.rotos) if (co && m.tiles[i] === Tile.Open && m.marks[i] === 0) n += co.orden("muro", m.xOf(i), m.yOf(i), m.xOf(i), m.yOf(i), m.zOf(i), undefined, true).n;
+    if (n) sim.say(BATALLA_TX.muroOtraVez(n));
+    this.mh = [];
+    this.rotos = [];
+    this.version++;
+  }
+
   /** Lo terminó un colono (JOB_DEFENSA). */
   terminar(pos: number, a: number): void {
     const o = this.obras.find((x) => x.pos === pos && x.e === ObraDefEstado.Obra);
@@ -975,6 +997,8 @@ export class Defensa {
     const antes = this.hostiles.length;
     this.hostiles = this.hostiles.filter((h) => h.fase !== FaseHostil.Fuera);
     if (this.hostiles.length !== antes) this.version++;
+    // Parte 4: sin hueste, lo golpeado se olvida y lo roto se marca para levantarlo otra vez (con su fantasma).
+    if (!this.hostiles.length && (this.mh.length || this.rotos.length)) this.levantarRotos();
     this.vetos = this.vetos.filter(([, u]) => u > this.sim.tick);
   }
 
@@ -1144,9 +1168,14 @@ export class Defensa {
   private mundo(ojos: number[], r: number): Mundo {
     const m = this.sim.map;
     const P = m.w * m.h;
+    // Parte 4: la escalera rodeada de muros se ve tapiada (no se llega a pie); con su aguante de muro si no está cerrada.
+    const muro = BATALLA_DIF[this.dif].muro;
     const bocas = this.bocas().map((p) => {
       const c = this.cerradas.find((x) => x.pos === p);
-      return { p, cer: c ? 1 : 0, hp: c ? c.hp : -1, max: c ? c.max : -1 };
+      const tap = this.tapiada(p);
+      const b: Mundo["bocas"][number] = c ? { p, cer: 1, hp: c.hp, max: c.max } : tap ? { p, cer: 1, hp: muro, max: muro } : { p, cer: 0, hp: -1, max: -1 };
+      if (tap) b.tap = 1;
+      return b;
     });
     const ag = this.sim.agents;
     const nuestros: number[] = [];
@@ -1164,7 +1193,41 @@ export class Defensa {
           break;
         }
     }
-    return { bocas, nuestros };
+    const w: Mundo = { bocas, nuestros };
+    // Parte 4 (Desquiciado, con fuego): los huertos de arriba cerca de los ojos, para quemar.
+    if (this.puedeQuemar()) {
+      const arden: number[] = [];
+      const t = m.tiles;
+      for (let k = 0; k < ojos.length && arden.length < 64; k++)
+        for (let y = Math.max(0, oy[k] - r); y <= Math.min(m.h - 1, oy[k] + r); y++)
+          for (let x = Math.max(0, ox[k] - r); x <= Math.min(W - 1, ox[k] + r); x++) {
+            const i = y * W + x;
+            if (t[i] === Tile.Farm && !arden.includes(i)) arden.push(i);
+          }
+      if (arden.length) w.arden = arden;
+    }
+    return w;
+  }
+
+  /** Parte 4: ¿la boca (de la superficie) está rodeada de muros por sus cuatro lados? (no se llega a pie). */
+  private tapiada(p: number): boolean {
+    const m = this.sim.map;
+    const co = construirOf(this.sim);
+    if (!co || m.zOf(p) !== 0) return false;
+    const x = m.xOf(p), y = m.yOf(p);
+    let muros = 0;
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+      if (!m.inBounds(x + dx, y + dy, 0)) continue;
+      const i = m.idx(x + dx, y + dy, 0);
+      if (m.walkable(i)) return false;
+      if (co.esMuro(i)) muros++;
+    }
+    return muros > 0;
+  }
+
+  /** Parte 4: ¿esta partida deja quemar? (Desquiciado con el fuego del caos). */
+  private puedeQuemar(): boolean {
+    return PENSAR_DIF[this.dif].planes.includes(PlanE.Quemar) && !!caosOf(this.sim)?.dif().fuego;
   }
 
   /** Exploradores que salen (los últimos de la hueste) y dónde está cada uno hoy (−1 si no salieron). */
@@ -1238,7 +1301,14 @@ export class Defensa {
   }
 
   private propias(h: Hostil): Propias {
-    return { n: h.grupo.n, n0: h.n0 ?? h.grupo.n, comidaH: h.comida, rompe: BATALLA_DIF[this.dif].rompe, cerrado: this.cerradas.length > 0 };
+    const pr: Propias = { n: h.grupo.n, n0: h.n0 ?? h.grupo.n, comidaH: h.comida, rompe: BATALLA_DIF[this.dif].rompe, cerrado: this.cerradas.length > 0 };
+    // Parte 4 (Desquiciado): cavar (con niveles abajo y sin túnel empezado) y quemar (una vez por día).
+    if (PENSAR_DIF[this.dif].planes.includes(PlanE.Cavar) && this.sim.map.d > 1) {
+      pr.cava = true;
+      if (h.nc?.length) pr.noCava = h.nc;
+    }
+    if (this.puedeQuemar() && h.qd !== Math.floor(this.sim.tick / DAY)) pr.quema = true;
+    return pr;
   }
 
   /** Anota una decisión (si cambió) y la grita si es verdad y hace rato que no gritan. */
@@ -1268,7 +1338,8 @@ export class Defensa {
     const pl = (h.pl ??= { plan: -1, obj: -1, t: -1, g: 0 });
     const reac = PENSAR_DIF[this.dif].reaccion;
     // Piensa cada `reaccion` ticks del modo (o enseguida tras un golpe grave); entre medio sigue con lo que decidió.
-    const toca = pl.plan < 0 || pl.g === 1 || sim.tick - pl.t >= reac;
+    // Parte 4: con el túnel empezado siguen cavando hasta abrirlo (solo un golpe grave los hace pensar de nuevo).
+    const toca = pl.plan < 0 || pl.g === 1 || (sim.tick - pl.t >= reac && !(h.cv && pl.plan === PlanE.Cavar));
     if (toca) {
       const pr = this.propias(h);
       const d = decidir(cr, pr, this.jefe(h), this.dif, pl, sim.tick);
@@ -1285,12 +1356,135 @@ export class Defensa {
       }
     }
     if (pl.plan === PlanE.Cercar && hora === HORA_SAQUEO + 2) this.saquear(h); // cortan lo de arriba: el doble
+    if (pl.plan === PlanE.Cavar) return this.cavar(h, pl);
+    if (h.cv) delete h.cv; // cambiaron de plan: el túnel queda a medias (se retoma de cero si vuelven a elegirlo)
+    if (pl.plan === PlanE.Quemar) return this.quemar(h, pl);
     if ((pl.plan === PlanE.Masa || pl.plan === PlanE.AbrirPaso) && hora === HORA_ASALTO && h.diaChoque !== dia && !this.choqueVivo) {
       const c = this.cerradas.find((x) => x.pos === pl.obj);
       if (c && c.hp > 0) this.empezar(h, "puerta", c);
       else if (this.bocas().includes(pl.obj)) this.empezar(h, "boca", null, pl.obj); // abierta o con la puerta rota
       else pl.g = 1; // lo que creían ya no está: vuelven a pensar
     }
+  }
+
+  /**
+   * Parte 4 (Desquiciado): cavan un túnel junto a la boca cerrada `pl.obj`. La primera hora eligen dónde (arriba una
+   * casilla libre pegada a la boca; abajo, roca que se cava y que da a lo nuestro) y se oye el pico (la señal); a las
+   * `PENSAR.cavaHoras` la casilla de arriba y la de abajo son una escalera nueva y entran por ahí. Nunca hacia el agua,
+   * nunca en lo labrado (pulido, grabado, muros) ni bajo donde duermen los niños: si no hay dónde, lo dejan y lo saben.
+   */
+  private cavar(h: Hostil, pl: { plan: number; obj: number; t: number; g: number }): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const lado = (b: number) => PENSAR_TX.lado(!h.cr || b === h.cr.c ? -1 : ladoDe(m, h.cr.c, b));
+    if (!h.cv || h.cv.b !== pl.obj) {
+      const s = this.sitioTunel(pl.obj);
+      if (s < 0) {
+        (h.nc ??= []).push(pl.obj);
+        sim.say(PENSAR_TX.noCavan(h.nombre, lado(pl.obj), this.ninosTunel));
+        pl.g = 1;
+        return;
+      }
+      h.cv = { s, b: pl.obj, h: PENSAR.cavaHoras };
+      sim.say(PENSAR_TX.cavan(h.nombre, lado(pl.obj)));
+      this.version++;
+      return;
+    }
+    // Lo de abajo pudo cambiar mientras cavaban (alguien levantó algo): se vuelve a mirar antes de abrir.
+    const no = this.sitioTunelNo(h.cv.s);
+    if (no) {
+      (h.nc ??= []).push(h.cv.b);
+      sim.say(PENSAR_TX.noCavan(h.nombre, lado(h.cv.b), no === 2));
+      delete h.cv;
+      pl.g = 1;
+      return;
+    }
+    if (--h.cv.h > 0) return;
+    const s = h.cv.s, b = h.cv.b, P = m.w * m.h;
+    delete h.cv;
+    m.clearMark(s);
+    m.clearMark(s + P);
+    m.setTile(s, Tile.Stair);
+    m.setTile(s + P, Tile.Stair);
+    const tx = PENSAR_TX.cavaron(h.nombre, lado(b));
+    sim.say(tx);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:tunel", x: tx });
+    // Saben de la boca que abrieron (la vieron abierta) y van por ella enseguida si nadie pelea.
+    h.cr?.ent.push({ p: s, t: sim.tick, cer: 0, hp: -1, max: -1, def: 0, caen: 0, trampa: 0 });
+    pl.plan = PlanE.Masa;
+    pl.obj = s;
+    pl.t = sim.tick;
+    if (!this.choqueVivo) this.empezar(h, "boca", null, s);
+    this.version++;
+  }
+
+  /** La casilla de arriba para el túnel junto a la boca `b` (o −1): en orden fijo alrededor de la boca. */
+  /** Transitorio (no se guarda): si el último `sitioTunel` descartó alguna casilla por los niños de abajo. */
+  private ninosTunel = false;
+
+  private sitioTunel(b: number): number {
+    this.ninosTunel = false;
+    const m = this.sim.map;
+    const P = m.w * m.h;
+    const x = m.xOf(b % P), y = m.yOf(b % P);
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const) {
+      if (!m.inBounds(x + dx, y + dy, 0)) continue;
+      const s = m.idx(x + dx, y + dy, 0);
+      const no = this.sitioTunelNo(s);
+      if (no === 0) return s;
+      if (no === 2) this.ninosTunel = true;
+    }
+    return -1;
+  }
+
+  /** Por qué no sirve `s` para el túnel: 0 sirve, 1 agua, roca labrada o nada que dé a lo nuestro, 2 niños debajo. */
+  private sitioTunelNo(s: number): number {
+    const sim = this.sim;
+    const m = sim.map;
+    const P = m.w * m.h;
+    const co = construirOf(sim);
+    if (m.d < 2 || s < 0 || s >= P || m.tiles[s] !== Tile.Open || m.marks[s] !== 0 || this.obras.some((o) => o.pos === s)) return 1;
+    const a = s + P;
+    const t = m.tiles[a];
+    // Roca o tierra que pican, o el techo de una sala que ya está abajo (se abre el agujero y bajan).
+    if (t !== Tile.Rock && t !== Tile.Soil && t !== Tile.Ore && t !== Tile.Open) return 1;
+    if (co && (co.esMuro(a) || co.pulida(a) || co.grabado(a))) return 1;
+    const x = m.xOf(a), y = m.yOf(a);
+    let da = false;
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const) {
+      if (!m.inBounds(x + dx, y + dy, 1)) continue;
+      const i = m.idx(x + dx, y + dy, 1);
+      if (m.tiles[i] === Tile.Water || m.tiles[i - P] === Tile.Water) return 1; // nunca hacia el agua
+      if (Math.abs(dx) + Math.abs(dy) === 1 && m.walkable(i)) da = true;
+    }
+    if (!da || (m.d > 2 && m.tiles[a + P] === Tile.Water)) return 1;
+    // Nunca bajo donde están los niños (a 4 casillas, en ese nivel).
+    const ag = sim.agents, pe = sim.people;
+    for (let k = 0; k < ag.count; k++) {
+      if (ag.tier[k] !== Tier.Detailed || ag.activity[k] === Activity.Dead) continue;
+      const q = ag.pos[k];
+      if (q < P || q >= 2 * P || Math.max(Math.abs(m.xOf(q) - x), Math.abs(m.yOf(q) - y)) > 4) continue;
+      if ((pe?.lifeStage?.(ag.nameId[k]) ?? 1) === 0) return 2;
+    }
+    return 0;
+  }
+
+  /**
+   * Parte 4 (Desquiciado): le prenden fuego al huerto que vieron (`pl.obj`) con el fuego del caos (se propaga, se apaga
+   * y lo cuenta su carta, con esta causa). Una vez por día; si ya no está (cosechado, quemado), lo borran y piensan de nuevo.
+   */
+  private quemar(h: Hostil, pl: { plan: number; obj: number; t: number; g: number }): void {
+    const sim = this.sim;
+    const q = pl.obj;
+    pl.g = 1;
+    if (h.cr?.q) {
+      h.cr.q = h.cr.q.filter((x) => x !== q);
+      if (!h.cr.q.length) delete h.cr.q;
+    }
+    h.qd = Math.floor(sim.tick / DAY);
+    if (q < 0 || q >= sim.map.size || sim.map.tiles[q] !== Tile.Farm) return;
+    caosOf(sim)?.encender(q, "huerto", PENSAR_TX.quemaCausa(h.nombre));
+    this.version++;
   }
 
   /** Al terminar un choque en una boca: lo que vieron allí (cuántos les cayeron, si les saltó algo, si quedó abierta). */
@@ -1486,6 +1680,8 @@ export class Defensa {
     const bp = asegurar(b);
     bp.casa = donde === "campo" && boca >= 0 && boca < m.size && local(b, m, boca) >= 0 && m.walkable(boca) ? boca : -1;
     if (pc.n) sim.say(BATALLA_TX.planCabos(pc.n, pc.honderos));
+    // Parte 4: los muros que pueden romper si no tienen otro camino (Clásico y Desquiciado).
+    this.murosBatalla(b);
     cv.bat = b;
     cv.dr = dr;
     cv.max = Math.ceil(BATALLA.topeTicks / HORA); // el cartel dice "lance n de max": la batalla dura hasta su tope
@@ -1500,6 +1696,65 @@ export class Defensa {
     // La zanja salta en el campo al empezar; el humo y el techo en la boca sin puerta.
     this.trampasBatalla(h, cv);
     cv.ag = [animoLado(b, 0), animoLado(b, 1)];
+  }
+
+  /**
+   * Parte 4: los muros de la caja que pueden romper (los de la gente, no los grabados ni las columnas), los más
+   * cercanos al centro primero, con el aguante que les quedó de otro asalto de esta guerra. En Calmo, ninguno.
+   */
+  private murosBatalla(b: Batalla): void {
+    const hp0 = BATALLA_DIF[this.dif].muro;
+    const co = construirOf(this.sim);
+    if (!BATALLA_DIF[this.dif].rompe || hp0 <= 0 || !co || !co.muros.size) return;
+    const m = this.sim.map;
+    const cx = b.x0 + (b.bw >> 1), cy = b.y0 + (b.bh >> 1);
+    const dc = (i: number) => Math.max(Math.abs(m.xOf(i) - cx), Math.abs(m.yOf(i) - cy));
+    const cand: number[] = [];
+    for (const i of co.muros) if (local(b, m, i) >= 0 && co.esMuro(i) && !co.grabado(i) && !co.esColumna(i)) cand.push(i);
+    if (!cand.length) return;
+    cand.sort((a, c) => dc(a) - dc(c) || a - c);
+    if (cand.length > BATALLA.murosMax) cand.length = BATALLA.murosMax;
+    b.rom = cand;
+    b.romHp = cand.map((i) => {
+      for (let k = 0; k < this.mh.length; k += 2) if (this.mh[k] === i) return this.mh[k + 1];
+      return hp0;
+    });
+    b.romAcu = cand.map(() => 0);
+  }
+
+  /** Parte 4: los muros que cayeron en este paso se vuelven suelo; se dice y se anota, y quedan para levantarlos otra vez. */
+  private murosCaen(h: Hostil, cv: ChoqueVivo, b: Batalla): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const co = construirOf(sim);
+    const centro = h.cr?.c ?? this.bocaPrincipal();
+    for (const i of b.romCae ?? []) {
+      if (m.tiles[i] !== Tile.Rock) continue;
+      m.setTile(i, Tile.Open);
+      co?.derribado(i);
+      if (!this.rotos.includes(i)) this.rotos.push(i);
+      for (let k = 0; k < this.mh.length; k += 2) if (this.mh[k] === i) this.mh.splice(k, 2);
+      const tx = BATALLA_TX.muroCae(h.nombre[0].toUpperCase() + h.nombre.slice(1), centro >= 0 ? PENSAR_TX.lado(ladoDe(m, centro, i)).replace("principal", "de la boca") : "");
+      sim.say(tx);
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:muro", x: tx });
+      if (!cv.causas.includes(BATALLA_TX.causaMuro)) cv.causas.push(BATALLA_TX.causaMuro);
+    }
+    delete b.romCae;
+    this.version++;
+  }
+
+  /** Parte 4: al terminar una batalla, lo que les queda a los muros golpeados (para el próximo asalto de esta guerra). */
+  private guardarMuros(b: Batalla): void {
+    if (!b.rom || !b.romHp) return;
+    const hp0 = BATALLA_DIF[this.dif].muro;
+    for (let k = 0; k < b.rom.length; k++) {
+      const hp = b.romHp[k];
+      if (hp >= hp0 || hp <= 0) continue;
+      let j = 0;
+      while (j < this.mh.length && this.mh[j] !== b.rom[k]) j += 2;
+      if (j < this.mh.length) this.mh[j + 1] = hp;
+      else this.mh.push(b.rom[k], hp);
+    }
   }
 
   /** Las trampas de este momento: quitan fuerza a los de ellos un rato (un lance de antes). */
@@ -1593,7 +1848,9 @@ export class Defensa {
         if (b.eVuelveE && h.pl) h.pl.g = 1;
       }
     }
-    if (pasos(b, m, tick))
+    const movio = pasos(b, m, tick);
+    if (b.romCae?.length) this.murosCaen(h, cv, b);
+    if (movio)
       for (let u = 0; u < b.lado.length; u++) {
         const a = b.ag[u];
         if (b.lado[u] !== 0 || a < 0) continue;
@@ -1669,9 +1926,13 @@ export class Defensa {
     this.version++;
     const dt = tick - b.t0;
     if (r.cede >= 0) this.terminarChoque(h, r.cede === 2 ? (cv.ag[0] < cv.ag[1] ? "nosotros" : "ellos") : r.cede === 0 ? "nosotros" : "ellos");
-    else if (b.plan === Plan.Puerta && dt >= BATALLA.puertaTicks) this.terminarChoque(h, null);
-    else if (dt >= BATALLA.topeTicks) this.terminarChoque(h, null);
-    else if (b.contacto ? tick - b.ult >= BATALLA.calmaTicks : dt >= BATALLA.sinContactoTicks) this.terminarChoque(h, null);
+    else {
+      // Parte 4: mientras golpean un muro la batalla no se calma (hasta su tope).
+      const rompen = b.rU !== undefined && tick - b.rU < BATALLA.calmaTicks;
+      if (b.plan === Plan.Puerta && dt >= BATALLA.puertaTicks && !rompen) this.terminarChoque(h, null);
+      else if (dt >= BATALLA.topeTicks) this.terminarChoque(h, null);
+      else if (!rompen && (b.contacto ? tick - b.ult >= BATALLA.calmaTicks : dt >= BATALLA.sinContactoTicks)) this.terminarChoque(h, null);
+    }
   }
 
   /** Nombre (de pila) del cabo de la escuadra `e` (o del primero en pie). */
@@ -1756,6 +2017,7 @@ export class Defensa {
 
   /** Al terminar: los que la batalla reclutó vuelven a lo suyo. */
   private cerrarBatalla(cv: ChoqueVivo): void {
+    if (cv.bat) this.guardarMuros(cv.bat);
     const ex = this.st.extra;
     for (const a of cv.dr ?? []) if (a < this.sim.agents.count) {
       ex.drafted[a] = 0;
@@ -2381,7 +2643,14 @@ export class Defensa {
       vistas: this.vistas, hostiles: this.hostiles, choque: this.choqueVivo, muertes: this.muertes, cautivos: this.cautivos, secuelas: this.secuelas,
       cerradas: this.cerradas, caidos: this.caidos, uso: this.uso, usoDesde: this.usoDesde, vetos: this.vetos, victoria: this.victoria, muertos: this.muertos,
       vega: this.vega, sig: this.sig, hechas: this.hechas,
-    };
+    } as Record<string, unknown>;
+    // Parte 4: solo si pasó algo de ella (sin esto el bloque es el de antes, con su FORMAT y su hash).
+    const p4 = this.mh.length > 0 || this.rotos.length > 0 || !!this.choqueVivo?.bat?.rom || this.hostiles.some((h) => h.cv || h.nc || h.qd !== undefined);
+    if (p4) {
+      d.f = FORMAT_P4;
+      d.mh = this.mh;
+      d.rotos = this.rotos;
+    }
     return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
   }
 
@@ -2393,6 +2662,7 @@ export class Defensa {
       dif: d.dif ?? this.dif, nivel: d.nivel, _armar: d.armar, guardia: d.guardia, fuera: d.fuera, dentro: d.dentro, obras: d.obras, vistas: d.vistas,
       hostiles: d.hostiles, choqueVivo: d.choque, muertes: d.muertes, cautivos: d.cautivos, secuelas: d.secuelas, cerradas: d.cerradas, caidos: d.caidos,
       uso: d.uso, usoDesde: d.usoDesde, vetos: d.vetos, victoria: d.victoria, muertos: d.muertos, vega: d.vega, sig: d.sig, hechas: d.hechas ?? 0,
+      mh: d.mh ?? [], rotos: d.rotos ?? [],
     });
   }
 }
@@ -2402,7 +2672,7 @@ export class Defensa {
 export function parseDefensaBlob(buf: ArrayBuffer): any | null {
   try {
     const d = JSON.parse(new TextDecoder().decode(buf));
-    return d && d.f === FORMAT ? d : null;
+    return d && (d.f === FORMAT || d.f === FORMAT_P4) ? d : null;
   } catch {
     return null;
   }
