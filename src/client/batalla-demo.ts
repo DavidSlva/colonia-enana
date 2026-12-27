@@ -18,6 +18,8 @@
  * trae a un jefe astuto con nombre que ya vino una vez y perdió, y que sabe que salimos: en el campo finge que huye
  * («¡Atrás, atrás!»), y si los nuestros salen tras ellos se da vuelta con la escuadra escondida; al irse, la barra dice
  * por qué lo hizo y en qué se equivocó. `jefe-arrojado` y `jefe-paciente` traen a los otros dos caracteres (sin fingir).
+ * Cabo suelto de la parte 7: `jefe-veteranos` es el mismo jefe astuto, pero los nuestros ya vieron ese ardid una vez (la
+ * colonia los recuerda): cuando retroceden, los cabos que lo reconocen frenan a los suyos y lo dicen en la barra.
  * "Organizar en paz": `paz` organiza la milicia antes de que
  * lleguen (todos armados en tres escuadras: escudos en fila cerrada que practicaron cerrarla, una de golpe que se releva
  * y persigue, y cuidadores atrás; los niños al fondo; la práctica dada para la demo) y salen al campo: el panel 🛡 muestra
@@ -100,7 +102,7 @@ export function demoBatalla(sim: Sim, caso0: string): string {
   // Parte 8, la vista: en la demo de las eras, tres escuadras (escudos, lanzas y tiro) para que se vea lo de cada papel.
   if (eras && caso === "escuadras") organizar(sim, [Papel.Escudos, Papel.Lanzas, Papel.Honderos]);
   // Parte 7: el jefe de la demo, como si su pueblo ya lo recordara (vino una vez y perdió).
-  const jefeCaso = caso === "jefe" ? Caracter.Astuto : caso === "jefe-arrojado" ? Caracter.Arrojado : caso === "jefe-paciente" ? Caracter.Paciente : -1;
+  const jefeCaso = caso === "jefe" || caso === "jefe-veteranos" ? Caracter.Astuto : caso === "jefe-arrojado" ? Caracter.Arrojado : caso === "jefe-paciente" ? Caracter.Paciente : -1;
   if (jefeCaso >= 0) {
     d.dif = "caotico";
     const clave = claveBando({ k: "clan", clan: 1 });
@@ -108,6 +110,12 @@ export function demoBatalla(sim: Sim, caso0: string): string {
     const r = [40, 40, 40, 50, 50];
     r[jefeCaso] = 90;
     d.mem.j[clave] = { n, car: jefeCaso, r, g: 0, ve: 1, de: 1, t: sim.tick };
+  }
+  if (caso === "jefe-veteranos") {
+    // Todos los de arriba estuvieron la vez que fingieron huir (la colonia los recuerda).
+    d.fv = [];
+    for (let a = 0; a < ag.count; a++) if (ag.activity[a] !== Activity.Dead && ag.nameId[a] >= 0) d.fv.push(ag.nameId[a]);
+    d.fc = 1;
   }
   const id = d.llega({ k: "clan", clan: 1 }, -1, 14, { nombre: "los de la demo", razon: "La demo de la batalla", piedra: 10, mineral: 0 });
   const h = d.hostiles.find((q) => q.id === id);
@@ -152,6 +160,7 @@ export function demoBatalla(sim: Sim, caso0: string): string {
     priv.empezar(h, "campo");
     if (eras) return demoEraTx(eras);
     if (caso === "paz") return "Demo: la milicia que organizaste en paz sale al campo: escudos en fila cerrada, los de golpe que persiguen y los cuidadores atrás.";
+    if (caso === "jefe-veteranos") return `Demo: los guía ${h.jf?.n ?? "su jefe"}, el astuto; los nuestros ya le vieron fingir que huía. Miren si lo siguen.`;
     if (jefeCaso >= 0) return `Demo: los guía ${h.jf?.n ?? "su jefe"}; salimos al paso. Escuchen lo que grita.`;
     return caso === "rodean" ? "Demo: salimos al paso y ellos saben que salimos: miren los costados." : "Demo: salimos al paso; la batalla es en el campo.";
   }

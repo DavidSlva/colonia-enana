@@ -6906,3 +6906,50 @@ Tras unir main otra vez (ciudades-4, sin conflictos) se corrió la batería de n
 - **Medición en el Pixel 7, calidad baja** (Playwright con SwiftShader, `?demo=batalla&caso=era`, en medio de la batalla): Piedra Viva a los dos lados (sin kit) 60 llamadas y 41 248 triángulos; Hierro contra Pólvora 60 y 39 926; Pólvora contra Rayo 60 y 39 584. El bundle principal no cambia (237,3 KB): todo va en el motor 3D y en `batalla-ui.ts`, que ya se cargaban con `import()`.
 - **Demo:** `?demo=batalla&caso=era&era=N&ellos=M` arma ahora tres escuadras (escudos, lanzas y tiro) para que se vea lo de cada papel; no se autoguarda. Galería: grupo "La guerra de cada era" de `inventario.ts`.
 - **Pendiente:** el arma de los de ellos sin cuerpo (las figuras) es más simple que la de los nuestros; la ballesta y el arcabuz no tienen todavía su gesto de cargar (usan el de la honda).
+
+## 2026-12-27 · Guerra, cabo suelto de la parte 7: los cabos que no siguen la huida fingida (rama cabos-fingir)
+
+**Duda.** Desde la parte 7, el jefe astuto finge que huye en el campo y nuestra fila que empuja siempre lo sigue: la colonia nunca aprende, aunque ya le haya pasado. ¿Cómo hacer que los cabos aprendan a no seguirlo sin que el ardid deje de ser un peligro la primera vez?
+
+**Qué hacen los dos juegos.** *Dwarf Fortress* (la wiki respondió 429; lo de abajo sale de los resúmenes de búsqueda de sus páginas Discipline, Soldier y Training): la Disciplina es una habilidad que sube con el entrenamiento de la milicia, el combate y lo que impresiona (cadáveres, sustos). Con más Disciplina el enano huye menos, deja menos un trabajo por miedo y se agota menos. Algunos rasgos (buscar emociones, ser pendenciero, ser cumplidor) ayudan. Pero nadie "lee" una táctica: los enanos no aprenden lo que hace el enemigo, y no se desenganchan de una pelea por juicio. *RimWorld* (wiki de Drafted y de incursiones): el reclutado se queda donde lo pone el jugador y no persigue solo; todo juicio táctico es del jugador. Las incursiones se retiran por umbrales (bajas, daño, botín), no fingen. Lo que gusta en los dos: la experiencia se nota. Lo que frustra: que el veterano no sepa nada que el novato no sepa, o que el jugador tenga que hacerlo todo a mano.
+
+**Casos históricos.**
+- **Hastings (1066):** los normandos fingieron huir al menos dos veces; parte de la milicia inglesa bajó de la colina tras ellos y la rodearon. Los *housecarls*, la guardia de oficio, se quedaron en el muro de escudos.
+- **Los mongoles** hicieron de la huida fingida su táctica de siempre: en el Kalka (1223) los persiguieron días hasta darse vuelta, y en Legnica (1241) los caballeros cargaron tras ellos y quedaron separados de su infantería.
+- **Los que no cayeron:** en Arsuf (1191) Ricardo I prohibió romper la columna aunque los turcos la hostigaban y fingían retirarse; solo los Hospitalarios rompieron antes de la señal, y aun así ganó. La regla del Temple castigaba salir de la fila sin orden, y el *Strategikon* bizantino manda no perseguir en desorden. La lección es la misma en todos: quien ya lo vio o tiene disciplina y una orden clara no muerde, y el que no, sí.
+
+**Qué decidimos.**
+1. **Una tirada por escuadra, una vez** (`cabosAnteFingir` de `escuadras.ts`, puro). Cuando ellos empiezan a retroceder, cada escuadra nuestra que empuja suma:
+   - lo que sabe el cabo: él lo vio, 60; lo vio uno de los suyos, 35; se contaba en la colonia, 15;
+   - su oficio: 1,5 por nivel de Combate;
+   - lo que practicó con la milicia: 3 por grado, con tope 24;
+   - la orden de perseguir: «no» suma 25, «sí» resta 30.
+   El total tiene tope 85. La tirada usa `Rng(seed, "cabos-finge:batalla:tick:e")`, sin tocar ningún flujo. Si sale menos que el total, la escuadra reconoce el ardid; si no, los sigue como siempre. **Nunca es infalible**: el mejor cabo falla 15 de cada 100. **Sin memoria, oficio ni práctica, la suma es 0**: la primera vez el astuto sigue siendo un peligro.
+2. **Frenar o seguir con cuidado** (`Batalla.fgC`, campo opcional). La escuadra que frena se queda donde está mientras ellos retroceden: solo pega si la alcanzan, como los cuidadores, y no cuenta para «salieron tras ellos». Con orden de perseguir, la que lo reconoce los sigue, porque la orden manda, pero la vuelta no la sorprende: no pierde los 30 de ánimo.
+3. **La barra lo dice en pasado y con la causa que más pesó.** Por ejemplo: «No los siguieron: Doran ya había visto ese ardid.», «…uno de la escuadra de Doran ya había visto ese ardid», «…Doran tenía orden de no perseguir», «…la escuadra de Doran había practicado no romper la fila», «…Doran tiene oficio y no se fió de los que retrocedían con las armas en la mano», «…Doran había oído contar ese ardid en la colonia». Para la que siguió con cuidado: «Doran y los suyos los siguieron como mandaba la orden, pero sin romper la fila: …».
+4. **El jefe lo anota.** Si nadie salió porque un cabo frenó, grita «¡Nos conocen! ¡Adelante, todos!». Al irse se lee «Fingieron huir, pero nuestros cabos ya conocían el ardid y no los siguieron.» (`fi` = 4). `aprender` le suma **dos** lecciones a fingir de una vez (`veces`), así que lo prueba mucho menos la próxima. Solo aprende del plan, nunca de una persona nuestra (la patente del némesis).
+5. **La colonia recuerda.** Al terminar una batalla en la que fingieron, los nuestros que estaban (vivos) quedan en `Defensa.fv`, los 64 más nuevos, y `Defensa.fc` cuenta cuántas veces se vio el ardid. Los dos son campos opcionales del bloque "defensa": sin ardid visto no se escriben, el FORMAT no cambia y el bloque sin ellos carga. En la crónica queda `defensa:finge:visto`, con importancia 1. Son personas, no casillas: no hay nada que anotar en `remapeo-bloques.ts`.
+
+**Por qué.** Copiamos de DF que la experiencia y la práctica de la milicia se noten, pero sin una habilidad nueva: alcanzan el nivel de Combate y los grados que ya existen. Lo nuevo es lo que DF no tiene: la memoria de haber visto el ardid, que es lo que muestran Hastings y Arsuf. De RimWorld tomamos que la orden del jugador manda: «perseguir sí» sigue persiguiendo, aunque con cuidado.
+
+**Cifras** (`scripts/medir-batalla.ts` con `jefes`, `sabe` y `fingeClasico` encendidos, y el 10.º argumento nuevo `vet`; 12 semillas × 3 modos × salir/cerrar; filas del astuto saliendo al campo, 12 partidas cada una):
+- **Sin forzar nada** (`jefes`, `sabe` y `fingeClasico` en 0): las seis filas de modo y postura son iguales campo por campo a main. **Calmo y Clásico no cambian si no hay fingir.** Con los caracteres forzados, las filas sin astuto son iguales a main.
+- **`vet` = 0** (la colonia de siempre, la primera vez): Desquiciado igual que main (vuelta 8 de 12, 3 muertos); Clásico con `fingeClasico`, un cabo frenó una vez (vuelta 9 → 8).
+- **`vet` = 1, veteranos la primera vez** (Combate 12 para todos, sin memoria): frenaron 2 escuadras en Clásico y 4 en Desquiciado; **se dieron vuelta encima en 7 de 11 y en 6 de 12** (main: 9 y 8). Los resultados mejoran mucho (ganamos 12 de 12 en los dos modos, graves 34 → 8 y 41 → 9), pero sobre todo porque el Combate 12 pega más, no por el ardid.
+- **`vet` = 2, esos veteranos ya lo vieron:** frenaron 18 de unas 22 escuadras en Clásico y 21 en Desquiciado; vuelta 0 y 1.
+- **`vet` = 3, sin oficio pero ya lo vieron:** frenaron 18; vuelta 2 y 2. Frenar no regala la batalla: en Clásico, 8 ganadas y 4 perdidas (main: 9 y 2), con heridas de muerte 7 → 11. Quedarse quieto les devuelve la iniciativa, que vuelven en orden y sin sorpresa. En Desquiciado, 11 ganadas y 1 perdida (main: 9 y 3), muertos 3 → 2.
+- **Con la milicia de `org`** (la 2.ª escuadra persigue): primera vez (`vet` = 0), 1 frena (por la práctica) y lo demás igual que main. Ya lo vieron (`vet` = 2): frenaron 10 y 12, y **la que tiene orden de perseguir los siguió con cuidado 7 y 8 veces**; la vuelta llega igual (5 y 5) pero no la sorprende; muertos en Desquiciado 7 → 1.
+
+**Costo.** Nada corre sin ardid. La tirada es una vez por batalla y por escuadra. Las pruebas de costo de pensar y defensa pasan sin tocar sus topes. Bundle principal: 237,3 KB, igual; la pantalla no cambia, no hay botones nuevos y la cámara no se mueve sola.
+
+**Pruebas.** `src/core/batalla/cabos-fingir.test.ts` (6):
+- la decisión pura: sin saber nada, nadie frena; el veterano que nunca lo vio, de 8 a 30 de cada 100; el que lo vio, de 75 a 95; la orden pesa; con «sí», con cuidado; la causa es la que más pesó; es determinista;
+- las dos lecciones del jefe;
+- en la partida, los que lo vieron frenan y lo dicen, el jefe grita «¡Nos conocen!», se lee y lo aprende;
+- la primera vez se dan vuelta encima, y la colonia guarda a los testigos en el bloque;
+- sin ardid el bloque no lleva campos nuevos y el viejo carga; guardar justo después de que los cabos decidieron da el mismo `stateHash` y los mismos dichos.
+`batalla-demo.test.ts`: la demo nueva.
+
+**Demo** (sin consola, no se autoguarda): `?demo=batalla&caso=jefe-veteranos`. Es el jefe astuto de `caso=jefe`, pero todos los de arriba ya le vieron fingir (en la memoria de la colonia). Cuando retroceden, los cabos que lo reconocen frenan y lo dicen; los demás lo siguen.
+
+**Pendiente.** Que el jugador vea en la ficha quién «ya vio el ardid» (hoy solo la barra y la crónica); que la vuelta fingida pueda darse en la boca abierta; las bestias siguen sin jefe.

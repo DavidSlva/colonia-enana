@@ -89,6 +89,22 @@ describe("demos de la guerra, parte 4", () => {
   }, 60_000);
 });
 
+describe("demo de los cabos que no siguen la huida fingida (cabo suelto de la parte 7)", () => {
+  it("jefe-veteranos: el mismo jefe astuto finge, y los cabos que ya lo vieron frenan y lo dicen", () => {
+    const sim = partida(11);
+    const dichos: string[] = [];
+    const say = sim.say.bind(sim);
+    sim.say = (t: string) => (dichos.push(t), say(t));
+    expect(demoBatalla(sim, "jefe-veteranos")).toMatch(/ya le vieron fingir/);
+    const d = defensaOf(sim)!;
+    expect(d.fc).toBe(1);
+    expect(d.fv.length).toBeGreaterThan(0);
+    for (let k = 0; k < BATALLA.topeTicks + 10 && d.choqueVivo; k++) sim.step();
+    expect(dichos.some((t) => /«¡Atrás, atrás!»/.test(t))).toBe(true);
+    expect(dichos.some((t) => /^No los siguieron: .+ ya había visto ese ardid\.$/.test(t))).toBe(true);
+  }, 60_000);
+});
+
 describe("demo de la guerra de cada era (parte 8)", () => {
   it("era: `?demo=batalla&caso=era&era=5&ellos=6` arma la batalla con esas eras, sus tiradores y la línea de quién va adelante", () => {
     const sim = partida(10);
