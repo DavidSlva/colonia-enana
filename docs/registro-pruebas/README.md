@@ -16,6 +16,8 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-28 20:48](corridas/2026-12-28_204818_rapidas-parcial.md) | ⚡ rápidas (parcial) | b7c7a74 | 1204 / 0 | 10 min 14 s | 4 arregladas |
+| [12-28 20:37](corridas/2026-12-28_203755_rapidas-parcial.md) | ⚡ rápidas (parcial) | b7c7a74 | 1129 / 0 | 8 min 48 s | 3 arregladas |
 | [12-28 20:16](corridas/2026-12-28_201622_rapidas-parcial.md) | ⚡ rápidas (parcial) | d764280 | 1213 / 0 | 11 min 9 s | 4 arregladas |
 | [12-28 20:04](corridas/2026-12-28_200459_rapidas-parcial.md) | ⚡ rápidas (parcial) | d764280 | 1114 / 0 | 10 min 34 s | 3 arregladas |
 | [12-27 22:03](corridas/2026-12-27_220330_rapidas-parcial.md) | ⚡ rápidas (parcial) | 1fd1426 | 1197 / 0 | 5 min 53 s | 4 arregladas |
@@ -24,8 +26,6 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-27 21:35](corridas/2026-12-27_213558_rapidas-parcial.md) | ⚡ rápidas (parcial) | 97d7e31 | 1108 / 0 | 8 min 39 s | 3 arregladas |
 | [12-27 20:38](corridas/2026-12-27_203854_rapidas-parcial.md) | ⚡ rápidas (parcial) | 0e2a9e6* | 5 / **1** | 8.1 s | 1 fallas nuevas |
 | [12-27 11:33](corridas/2026-12-27_113306_rapidas-parcial.md) | ⚡ rápidas (parcial) | df2d6d9* | 11 / 0 | 7.4 s | — |
-| [12-27 11:25](corridas/2026-12-27_112509_rapidas-parcial.md) | ⚡ rápidas (parcial) | df2d6d9* | 10 / 0 | 8.3 s | — |
-| [12-27 11:24](corridas/2026-12-27_112449_rapidas-parcial.md) | ⚡ rápidas (parcial) | df2d6d9* | 1 / 0 | 5.7 s | — |
 | [12-25 00:56](corridas/2026-12-25_005647_rapidas.md) | ⚡ rápidas | 35002ab* | 1549 / **7** | 22 min 8 s | 7 fallas nuevas, +157 % |
 | [12-24 20:58](corridas/2026-12-24_205806_rapidas.md) | ⚡ rápidas | a0d92f9 | 1552 / 0 | 8 min 37 s | −14 % |
 | [12-24 20:25](corridas/2026-12-24_202531_rapidas.md) | ⚡ rápidas | 01d76ed | 1550 / 0 | 10 min 2 s | 1 arregladas, +11 % |
