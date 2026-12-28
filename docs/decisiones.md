@@ -7017,4 +7017,6 @@ Tras unir main otra vez (ciudades-4, sin conflictos) se corrió la batería de n
 
 **Pruebas.** `src/core/vecinos/recuerdo.test.ts` (6): sin visitas no hay recuerdo ni `vf` en el bloque; es la ciudad de ese día (misma entrada, mismas casillas y muros que la visita), se rearma igual, queda quieta (nadie anda y el reloj no la mueve) y no toca el `stateHash`; si la ciudad cambió el recuerdo sigue igual y la visita nueva es distinta (y una visita nueva lo reemplaza); la barra con la voz de siempre; el bloque sin `vf` carga con el mismo `stateHash` y se rearma aproximado; guardar con recuerdos y seguir es igual a no guardar.
 
+**Corrida completa** (`npm test` en dos mitades, `--shard 1/2` y `2/2`, sobre el commit del recuerdo con main al día): 1114 + 1213 pruebas, todas pasan (240 archivos). También `tsc`, `npm run build` (237,0 KB) y, antes, vecinos, `src/client`, comercio, ciudades y el asalto (44 archivos, 336 pruebas).
+
 **Pendiente.** Entrar a las ruinas con la caravana (otro agente, en paralelo); si alguna vez una caravana anota una ruina, el recuerdo ya la levanta como ruina (`vf[9]`).
