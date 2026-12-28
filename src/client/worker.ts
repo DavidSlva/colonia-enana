@@ -847,9 +847,10 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
       sinAutoguardar = true;
       if (sim) {
-        const r = demoCiudad(sim, msg.era, msg.estado, msg.honda, msg.nuestros);
+        const r = demoCiudad(sim, msg.era, msg.estado, msg.honda, msg.nuestros, msg.caravana);
         sim.say(r.texto);
-        if (r.clan >= 0) entrarVisita(r.clan, true, msg.honda ? 1 : 0);
+        // Cabo de las ruinas: con la caravana allá se entra como siempre (la barra con los días y «Que se queden…»).
+        if (r.clan >= 0) entrarVisita(r.clan, !r.caravana, msg.honda ? 1 : 0);
       }
       dirty = true;
       break;

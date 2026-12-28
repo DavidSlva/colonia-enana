@@ -91,7 +91,8 @@ export interface TratoHook {
   /** Fase 7c, tramo 1: lo que aprecian, tabúes sabidos, agravios y si el trato es mudo (ficha del clan). */
   fichaDe?(c: number): { aprecian: string[]; tabues: string[]; agravios: string[]; mudo: boolean };
   /** Fase 7c, tramo 2 (comercio/caravana.ts): ¿se puede mandar una caravana a tratar con el clan? (botón de su ficha). */
-  irDe?(c: number): { ok: boolean; causa: string };
+  /** Null: sin botón (un clan caído cuyas ruinas no se visitan). `ruinas`: van a las ruinas de un clan caído. */
+  irDe?(c: number): { ok: boolean; causa: string; ruinas?: boolean } | null;
   /** Fase 7c, tramo 2: las rutas que se aprendieron y las caravanas propias en camino (mapa del mundo). */
   rutas?(): RutasView;
 }
@@ -671,7 +672,7 @@ export interface ClanView {
   /** Fase 7c, tramo 1: lo que aprecian, sus tabúes sabidos, los agravios con su año y si el trato es mudo. */
   trato?: { aprecian: string[]; tabues: string[]; agravios: string[]; mudo: boolean };
   /** Fase 7c, tramo 2: "Ir a tratar" (si se puede y por qué no). */
-  ir?: { ok: boolean; causa: string };
+  ir?: { ok: boolean; causa: string; ruinas?: boolean };
   /** Ciudades vecinas, parte 1: su era, cómo le va y lo que se cuenta de su ciudad. */
   ciudad?: import("../vecinos").CiudadView;
 }
@@ -732,7 +733,7 @@ function clanView(world: World, c: ClanDef, mod?: WorldModule): ClanView {
     gone: mod ? mod.gone[c.id] === 1 : false,
     ...(mod?.trato ? { cuenta: mod.trato.cuentaDe(c.id) } : {}),
     ...(mod?.trato?.fichaDe ? { trato: mod.trato.fichaDe(c.id) } : {}),
-    ...(mod?.trato?.irDe && !(mod.gone[c.id] === 1) ? { ir: mod.trato.irDe(c.id) } : {}),
+    ...(mod?.trato?.irDe ? ((ir) => (ir ? { ir } : {}))(mod.trato.irDe(c.id)) : {}),
     ...(mod?.ciudadHook ? ((v) => (v ? { ciudad: v } : {}))(mod.ciudadHook(c.id)) : {}),
   };
 }

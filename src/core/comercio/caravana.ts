@@ -61,7 +61,7 @@ import {
   DEUDA,
 } from "../../content/caravanas";
 import { listaNombres } from "../../content/ciudades";
-import { MIRAR } from "../../content/visita";
+import { MIRAR, RUINAS_VISITA } from "../../content/visita";
 import { MATERIALES } from "../../content/formas";
 
 export const RUTAS_BLOB = "comercio-rutas";
@@ -126,6 +126,10 @@ export interface Viaje {
   vi?: string[];
   /** Ciudades vecinas, parte 2: días de más que se quedan allá ("Que se queden un día más", hasta `QUEDAR_MAX`). */
   q?: number;
+  /** Ciudades vecinas, cabo de las ruinas: van a las ruinas de un clan caído (va con `mi`). Se escribe solo si es 1. */
+  ru?: 1;
+  /** Cabo de las ruinas: lo que hallaron allá y se trae al volver (vecinos/ruinas.ts, `Hallazgo`). Solo si hay. */
+  rh?: number[][];
 }
 
 /** Ciudades vecinas, parte 2: días de más que se pueden quedar en la ciudad de un clan. */
@@ -154,6 +158,8 @@ export interface Plan {
   peor?: CausaCamino;
   /** Ciudades vecinas, parte 2: van solo a mirar. */
   mirar?: boolean;
+  /** Cabo de las ruinas: van a las ruinas de un clan caído. */
+  ruina?: boolean;
 }
 
 const estDe = (tick: number) => Math.floor((tick % TICKS_PER_YEAR) / TICKS_PER_SEASON);
@@ -184,6 +190,8 @@ export class Caravanas {
   mirarHook: ((c: number) => boolean) | null = null;
   /** Ciudades vecinas, parte 2: llegaron a un clan (la ficha anota que la vimos). Sin guardar. */
   llegaHook: ((v: Viaje) => void) | null = null;
+  /** Cabo de las ruinas (vecinos/): ¿se puede ir a las ruinas del clan caído `c`? (no si otra familia las pobló). Sin guardar. */
+  ruinaHook: ((c: number) => boolean) | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -292,22 +300,25 @@ export class Caravanas {
     const o = this.origen();
     const cel = this.celda(k, d);
     if (!cel) return no(VAN.disperso);
+    // Cabo de las ruinas: a un clan caído se puede ir a mirar sus ruinas (si nadie las volvió a poblar).
+    const ruina = k === 0 && !!co.world.gone[d];
+    if (ruina && !this.ruinaHook?.(d)) return no(VAN.disperso);
     if (k === 0) {
-      if (co.world.gone[d]) return no(VAN.disperso);
-      const agr = co.agravioPide(d);
+      const agr = ruina ? null : co.agravioPide(d);
       if (agr && agr.p >= AGRAVIO_CIERRA) return no(VAN.cerrado(co.world.world.clans[d].name, agr.x));
     } else if (d === o.id) return no(VAN.aqui);
     const dias = Math.max(1, cellDistance(o.x, o.y, cel.x, cel.y));
     if (dias > DIAS_MAX) return no(VAN.lejos(dias));
     // Lo que se lleva: lo apartado que más vale allá (nunca lo que su tierra da, ni lo de Nunca, ni un tabú sabido).
     let lleva: Linea[];
-    if (k === 0) {
+    if (ruina) lleva = [];
+    else if (k === 0) {
       const bioma = co.bioma(d);
       lleva = co.damosPara(d, 1_000_000, co.fuente.existencias(), (cat) => tiene(bioma, cat)).damos; // C5e: con la materia de bestia, a su precio de lo raro
     } else lleva = this.llevaCiudad(d);
     lleva = lleva.slice(0, VAN_MAX * CARGAS_POR_PERSONA);
     // Ciudades vecinas, parte 2: sin nada que llevar, a un clan se puede ir solo a mirar (van dos).
-    const mirar = !lleva.length && k === 0 && !!this.mirarHook?.(d);
+    const mirar = ruina || (!lleva.length && k === 0 && !!this.mirarHook?.(d));
     if (!lleva.length && !mirar) return no(VAN.nada(this.destino(k, d)));
     const { aptos, adultos, portadores } = this.aptos();
     const pe = sim.people as People;
@@ -349,7 +360,7 @@ export class Caravanas {
     const hay = Math.floor(sim.stock.food) - llevaComida;
     const pide = comida + quedan * QUEDA_COMIDA_DIAS;
     if (hay < pide) return no(VAN.comida(Math.max(0, hay), pide));
-    return { ok: true, causa: "", gente, guia, nivel: pe.skillLevel(guia, SOCIAL), lleva, comida, dias, ppm, peor, ...(mirar ? { mirar } : {}) };
+    return { ok: true, causa: "", gente, guia, nivel: pe.skillLevel(guia, SOCIAL), lleva, comida, dias, ppm, peor, ...(mirar ? { mirar } : {}), ...(ruina ? { ruina } : {}) };
   }
 
   /** Lo que pagan bien allá (la línea que más rinde sobre lo que es), para la causa de la carta. */
@@ -368,12 +379,13 @@ export class Caravanas {
     const nombres = p.gente!.map((q) => this.nombre(q));
     const quienes = `${nombres[0]} (habla por la colonia)${nombres.length > 1 ? ` con ${nombres.slice(1).join(" y ")}` : ""}`;
     const destino = this.destino(k, d);
+    const M = p.ruina ? RUINAS_VISITA : MIRAR;
     const card = sim.addCard({
-      title: p.mirar ? MIRAR.titulo(destino) : VAN.titulo(destino),
-      text: corto(p.mirar ? MIRAR.texto(quienes, p.comida!, 2 * p.dias! + 1) : VAN.texto(quienes, lista(p.lleva!), p.comida!, p.dias!), TEXTO_MAX),
+      title: p.mirar ? M.titulo(destino) : VAN.titulo(destino),
+      text: corto(p.mirar ? M.texto(quienes, p.comida!, 2 * p.dias! + 1) : VAN.texto(quienes, lista(p.lleva!), p.comida!, p.dias!), TEXTO_MAX),
       options: [...VAN.opciones],
       gravity: "neutra",
-      cause: corto(p.mirar ? MIRAR.causa(riesgoPalabra(p.ppm!), causaCamino(p.peor!)) : VAN.causa(this.pagan(k, d, p.lleva!), riesgoPalabra(p.ppm!), causaCamino(p.peor!)), CAUSA_MAX),
+      cause: corto(p.mirar ? M.causa(riesgoPalabra(p.ppm!), causaCamino(p.peor!)) : VAN.causa(this.pagan(k, d, p.lleva!), riesgoPalabra(p.ppm!), causaCamino(p.peor!)), CAUSA_MAX),
       personId: p.guia,
       source: "comercio:caravana",
     });
@@ -429,6 +441,7 @@ export class Caravanas {
       gente: [...p.gente!], nombres, guia: p.guia!, nivel: p.nivel!, lleva: p.lleva!, dado: [], trae: [], comida: p.comida!,
       muertos: [], percances: [], cuentan: [], devuelto: [],
       ...(p.mirar ? { mi: 1 as const } : {}),
+      ...(p.ruina ? { ru: 1 as const } : {}),
     };
     this.viajes.push(v);
     if (!this.ruta(o.id, k, d)) this.rutas.push({ o: o.id, k, d, viajes: 0, mala: 0, nombre: "" });
@@ -453,7 +466,8 @@ export class Caravanas {
     const sim = this.sim;
     for (const v of this.viajes.slice()) {
       const dia = Math.floor((sim.tick - v.sale) / TICKS_PER_DAY);
-      while (v.hecho < dia && v.hecho <= finDe(v)) {
+      // Cabo de las ruinas: a las ruinas se llega al empezar el día de allá (lo que hallan se ve al entrar a mirar).
+      while ((v.hecho < dia || (v.ru && v.hecho === v.dias && dia >= v.dias)) && v.hecho <= finDe(v)) {
         this.paso(v, v.hecho);
         v.hecho++;
         this.version++;
@@ -520,6 +534,8 @@ export class Caravanas {
     const w = co.world;
     const c = v.d;
     const clan = w.world.clans[c];
+    // Cabo de las ruinas: allá no hay con quién tratar; vecinos/ elige lo que hallan.
+    if (clan && v.ru) return this.llegaHook?.(v);
     if (!clan || w.gone[c]) return;
     this.llegaHook?.(v); // ciudades vecinas, parte 2: la ficha anota que la vimos
     // Un tabú que no sabíamos se rompe allá: devuelven lo ofendido y queda el agravio (desde ahí se sabe).
@@ -714,7 +730,7 @@ export class Caravanas {
     const trajeron = v.trae.length ? lista(v.trae) : VUELTA.nadaTrajeron;
     // Si no cabe en la carta, se dejan afuera las últimas cosas que cuentan (la crónica anota el viaje igual).
     const cuentan = [...v.cuentan];
-    const armar = () => (v.mi ? MIRAR.vuelta : VUELTA.texto(dimos, trajeron)) + VUELTA.camino(v.percances) + VUELTA.cuentan(cuentan);
+    const armar = () => (v.ru ? RUINAS_VISITA.vuelta : v.mi ? MIRAR.vuelta : VUELTA.texto(dimos, trajeron)) + VUELTA.camino(v.percances) + VUELTA.cuentan(cuentan);
     let text = armar();
     while (text.length > TEXTO_MAX && cuentan.length) {
       cuentan.pop();
@@ -725,7 +741,7 @@ export class Caravanas {
       text: corto(text, TEXTO_MAX),
       options: [],
       gravity: v.muertos.length || v.percances.length ? "mala" : "buena",
-      cause: v.k === 0 ? VUELTA.causa : VUELTA.causaCiudad,
+      cause: v.ru ? RUINAS_VISITA.causaVuelta : v.k === 0 ? VUELTA.causa : VUELTA.causaCiudad,
       personId: v.guia,
       source: "comercio:caravana",
     });
@@ -841,7 +857,7 @@ export class Caravanas {
   /** La caravana nuestra que está hoy en la ciudad del clan `c` (con alguien vivo), o null. Sin efectos. */
   enCiudad(c: number): Viaje | null {
     for (const v of this.viajes) {
-      if (v.k !== 0 || v.d !== c || this.co.world.gone[c] || !this.vivos(v).length) continue;
+      if (v.k !== 0 || v.d !== c || (this.co.world.gone[c] && !(v.ru && this.ruinaHook?.(c))) || !this.vivos(v).length) continue;
       const dia = Math.floor((this.sim.tick - v.sale) / TICKS_PER_DAY);
       if (dia >= v.dias && dia <= v.dias + (v.q ?? 0)) return v;
     }
@@ -994,8 +1010,10 @@ export function installCaravanas(sim: Sim, st: SystemsState): Caravanas | null {
   const t = co.world.trato;
   if (t) {
     t.irDe = (c) => {
+      // Cabo de las ruinas: un clan caído tiene el botón solo si se puede ir a sus ruinas (si las poblaron, se va a los nuevos).
+      if (co.world.gone[c] && !mod.ruinaHook?.(c)) return null;
       const p = mod.plan(0, c);
-      return { ok: p.ok, causa: p.causa };
+      return { ok: p.ok, causa: p.causa, ...(co.world.gone[c] ? { ruinas: true } : {}) };
     };
     t.rutas = () => mod.rutasView();
   }

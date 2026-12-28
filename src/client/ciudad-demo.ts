@@ -1,5 +1,5 @@
 /**
- * Ciudades vecinas, partes 2 a 4, solo con `?demo=ciudad&era=0..3&estado=viva|crisis|ruina|rota&honda=1&nuestros=1` (sin consola).
+ * Ciudades vecinas, partes 2 a 4, solo con `?demo=ciudad&era=0..3&estado=viva|crisis|ruina|rota&honda=1&nuestros=1&caravana=1` (sin consola; `caravana=1` con `estado=ruina`: una caravana nuestra en sus ruinas, cabo de las ruinas).
  * Parte 4: `nuestros=1` pone a uno de los nuestros allá en prenda, a uno de ellos con nosotros y un oficio ya mirado. Parte 3:
  * `rota` = una guerra de fuera acaba de pasar (muralla con brecha, la puerta rota, casas quemadas: lo mismo que
  * `Vecinos.romper`); `honda=1` entra mirando la sala honda (la barra de niveles sube y baja; desde el Hierro, `era=3`,
@@ -9,7 +9,10 @@
  * mitad de las casas vacías; ruina: cae), y el worker entra a mirarla sin caravana. Al recargar vuelve tu partida.
  */
 import type { Sim } from "../core/sim";
-import { TICKS_PER_YEAR } from "../core/calendar";
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../core/calendar";
+import { caravanasOf } from "../core/comercio/caravana";
+import { DESCUBRIMIENTOS } from "../content/saber";
+import { Tier } from "../core/agents";
 import { worldOf } from "../core/world";
 import { vecinosOf } from "../core/vecinos";
 import { gentePorCasa } from "../core/vecinos/levantar";
@@ -17,8 +20,9 @@ import { Hito } from "../content/vecinos";
 import { guerraOf } from "../core/guerra";
 import { sacarDelMapa } from "../core/eras";
 import { saberOf } from "../core/saber";
+import { People } from "../core/people";
 
-export function demoCiudad(sim: Sim, era?: number, estado?: string, honda?: boolean, nuestros?: boolean): { texto: string; clan: number } {
+export function demoCiudad(sim: Sim, era?: number, estado?: string, honda?: boolean, nuestros?: boolean, caravana?: boolean): { texto: string; clan: number; caravana?: boolean } {
   const v = vecinosOf(sim);
   const w = worldOf(sim);
   if (!v || !w) return { texto: "Sin mundo no hay ciudades vecinas: funda una colonia en un lugar del mapa.", clan: -1 };
@@ -68,10 +72,54 @@ export function demoCiudad(sim: Sim, era?: number, estado?: string, honda?: bool
     const otro = v.saberesDe(c.id).find((id) => !sa?.has(id));
     if (otro) (f.ap ??= []).push([otro, sim.tick]);
   }
+  // Cabo de las ruinas (`estado=ruina&caravana=1`): una caravana nuestra de verdad acaba de llegar a las ruinas (con uno
+  // de los nuestros que vivía allá en prenda), así que se ve lo que hallan, «Que se queden un día más» y la vuelta.
+  if (caravana && estado === "ruina" && caravanaEnRuinas(sim, c.id))
+    return { texto: `Demo: los nuestros llegaron a las ruinas de los ${c.name}. Toca las casas caídas y baja a la sala honda; «Volver» te lleva a casa.`, clan: c.id, caravana: true };
   const texto = nuestros
     ? `Demo: los nuestros entre los ${c.name}. Toca la gente y la casa de los forasteros; «Volver» te lleva a casa.`
     : honda
     ? `Demo: la sala honda de los ${c.name}. Sube y baja con la barra de niveles; «Volver» te lleva a casa.`
     : `Demo: la ciudad de los ${c.name}. Toca una casa o a alguien; «Volver» te lleva a casa.`;
   return { texto, clan: c.id };
+}
+
+/** La demo de las ruinas: la caravana sale de verdad (carta y plan de siempre) y se adelanta hasta el día en que llega. */
+function caravanaEnRuinas(sim: Sim, c: number): boolean {
+  const car = caravanasOf(sim);
+  const sab = saberOf(sim);
+  if (!car || !car.ruinaHook?.(c)) return false;
+  // En una partida recién fundada (tick 0) la gente todavía no tiene su colono anotado (`People.sync` corre en el paso).
+  sim.step();
+  // Que en casa queden bastantes (`QUEDAN_MIN`) aunque el camino pida uno más de guardia: llegan tres.
+  const pe = sim.people instanceof People ? sim.people : null;
+  if (pe) for (const pos of sim.freeSpotsNear(sim.map.w >> 1, sim.map.h >> 1, 0, 3).slice(0, 3)) pe.newcomer(pos);
+  sim.step();
+  // Saben armar caravanas y hay comida para el camino; lo que sabe uno solo lo saben todos (si no, nadie puede salir
+  // en una partida recién empezada: cada uno es el único que sabe algo). Solo la demo, que no se guarda.
+  const d = DESCUBRIMIENTOS.findIndex((x) => x.id === "los_que_van");
+  if (sab && d >= 0) {
+    const ps: number[] = [];
+    for (let a = 0; a < sim.agents.count; a++) if (sim.agents.tier[a] === Tier.Detailed) ps.push(sim.agents.nameId[a]);
+    for (let k = 0; k < DESCUBRIMIENTOS.length; k++)
+      if (k === d || ps.some((p) => sab.knows(p, k))) for (const p of ps) if (!sab.knows(p, k)) sab.darSaber(p, k);
+    sab.recount();
+  }
+  sim.stock.food = Math.max(sim.stock.food, 400);
+  sim.apply({ type: "trato", act: "ir", clan: c });
+  const card = sim.cards.find((k) => k.source === "comercio:caravana" && k.options.length === 2);
+  if (!card) return false;
+  sim.apply({ type: "choose", card: card.id, option: 1 });
+  const v = car.viajes.find((x) => x.d === c && x.ru);
+  if (!v) return false;
+  // Uno de los nuestros vivía allá en prenda cuando cayeron (después de que salga la caravana:
+  // con uno menos en casa no saldría nadie).
+  const g = guerraOf(sim);
+  const a = sim.agents.count - 1;
+  const q = a >= 0 ? sim.agents.nameId[a] : -1;
+  if (g && q >= 0 && sacarDelMapa(sim, a, -1, 1)) g.prendas.push({ persona: q, c, hasta: sim.tick + 2 * TICKS_PER_YEAR, nuestra: true, desde: Math.max(0, sim.tick - TICKS_PER_YEAR) });
+  v.sale = sim.tick - v.dias * TICKS_PER_DAY;
+  v.hecho = v.dias + 1;
+  car.llegaHook?.(v);
+  return true;
 }

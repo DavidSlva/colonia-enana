@@ -108,7 +108,7 @@ export function conRuinas(site: SiteParams, h: HistoriaPrevia): SiteParams {
 }
 
 /** Forma de la elaboración de un artefacto (o −1 si no es de las que se hacen aquí) y su material. */
-function formaDe(a: ArtefactoPrevio): { f: number; mat: number; pulida: boolean } | null {
+export function formaDe(a: ArtefactoPrevio): { f: number; mat: number; pulida: boolean } | null {
   // La colonia que cayó (caida.ts): la pieza vuelve con su forma y su material de la elaboración.
   if (a.fm !== undefined && a.fm >= 0 && a.fm < FORMAS.length && FORMAS[a.fm].id !== "banco" && a.fm < ARMAS_HALLADAS)
     return { f: a.fm, mat: a.mt !== undefined && a.mt >= 0 && a.mt < MATERIALES.length ? a.mt : MAT_PIEDRA, pulida: !!a.pu };

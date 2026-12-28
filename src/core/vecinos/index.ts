@@ -60,7 +60,9 @@ import { saberOf } from "../saber";
 import { HechoTipo } from "../cronica/api";
 import type { Viaje } from "../comercio/caravana";
 import { saberesDeCiudad, elegirMirar, copiaDeTratos, COPIA_MIRAR, COPIA_CAUSA, MIRAR_CIUDADES, MIRAR_PCT, MIRAR_PCT_OTRA, type Mirado } from "./aprender";
-import { APRENDER } from "../../content/visita";
+import { APRENDER, RUINAS_VISITA } from "../../content/visita";
+import { llegaRuina, vuelvenRuina, origenPieza, segunRuina } from "./ruinas";
+import { elaboracionOf } from "../elaboracion";
 import { Clase, Portador } from "../../content/exterior";
 import type { DificultadId } from "../../content/dificultad";
 import {
@@ -190,6 +192,10 @@ export interface FichaCiudad {
   ap?: Mirado[];
   /** Ciudades 4: avance que nos copiaron desde su último paso de era (para decir por qué subieron). */
   cn?: number;
+  /** Cabo de las ruinas (ruinas.ts): tick de la última caravana nuestra en sus ruinas. Se guarda si existe. */
+  rv?: number;
+  /** Cabo de las ruinas: la pieza que trajimos de allá [tick, nid de la elaboración o 0, artefacto de la historia o −1]. */
+  rp?: [number, number, number];
 }
 
 /** Lo que la ficha del clan muestra de su ciudad (va en `ClanView.ciudad`). */
@@ -536,8 +542,9 @@ export class Vecinos {
 
   /** Lo que sabe hoy la ciudad del clan `c` (ids; aprender.ts). */
   saberesDe(c: number): string[] {
+    // Cabo de las ruinas: lo que sabía una ciudad caída se ve en sus ruinas (lo que sabía al caer).
     const f = this.fichas[c];
-    if (!f || this.w.gone[c]) return [];
+    if (!f) return [];
     const h = historiaOf(this.sim)?.h;
     const p = h ? puebloDeClan(h, c) : undefined;
     return saberesDeCiudad(this.w.world.seed, c, f.e, f.a, p?.saber ?? []);
@@ -546,7 +553,7 @@ export class Vecinos {
   /** Lo que una caravana vería hoy en la ciudad `c` y podría traer (con los topes de aprender.ts). */
   queMirar(c: number): { id: string; pct: number }[] {
     const sa = saberOf(this.sim);
-    if (!sa || !this.fichas[c] || this.w.gone[c]) return [];
+    if (!sa || !this.fichas[c]) return [];
     const idx = new Map(DESCUBRIMIENTOS.map((d, i) => [d.id, i]));
     return elegirMirar(
       this.w.world.seed,
@@ -565,6 +572,7 @@ export class Vecinos {
    */
   llega(v: Viaje, nombre: (p: number) => string): void {
     const c = v.d;
+    if (v.ru) return llegaRuina(this, v, nombre);
     this.vimos(c);
     const f = this.fichas[c];
     if (!f || this.w.gone[c]) return;
@@ -585,8 +593,9 @@ export class Vecinos {
    * ¿Por qué? y una línea en la crónica. Si todavía no se puede (no hay lugar para otra línea), queda para otra visita.
    */
   vuelven(v: Viaje, vivos: readonly number[], nombre: (p: number) => string): void {
-    const ids = v.vi;
-    if (!ids?.length || !vivos.length || v.k !== 0) return;
+    const ids = v.vi ?? [];
+    if (!vivos.length || v.k !== 0) return;
+    if (!ids.length && !v.ru) return;
     const sa = saberOf(this.sim);
     const f = this.fichas[v.d];
     const cl = this.w.world.clans[v.d];
@@ -599,15 +608,16 @@ export class Vecinos {
       if (f.ap?.some((x) => x[0] === id)) continue;
       const o = otras(id);
       if (o >= MIRAR_CIUDADES) continue;
-      const r = sa.exponer(id, o === 0 ? MIRAR_PCT : MIRAR_PCT_OTRA, APRENDER.porque(n, cl.name).slice(0, 120));
+      const r = sa.exponer(id, o === 0 ? MIRAR_PCT : MIRAR_PCT_OTRA, (v.ru ? RUINAS_VISITA.porque : APRENDER.porque)(n, cl.name).slice(0, 120));
       if (r === "sabido") continue;
       if (r === "espera") {
         this.sim.say(APRENDER.espera(n, saberNombre(id)));
         continue;
       }
       (f.ap ??= []).push([id, this.sim.tick]);
-      this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 1, a: quien, s: "vecinos:mirar", s2: id, x: APRENDER.cronica(n, cl.name, saberNombre(id)) });
+      this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 1, a: quien, s: "vecinos:mirar", s2: id, x: (v.ru ? RUINAS_VISITA.cronicaSaber : APRENDER.cronica)(n, cl.name, saberNombre(id)) });
     }
+    if (v.ru) vuelvenRuina(this, v, quien, nombre);
     this.version++;
   }
 
@@ -917,7 +927,7 @@ export class Vecinos {
       estado,
       linea,
       // Parte 2: desde que una caravana llegó, lo que vimos (gente y casas de ese día) en vez de "según cuentan".
-      segun: f.v ? VISITA.vista(anioDe(f.v[0]), f.v[1], f.v[2]) + VISITA.vistaRoto(cuentaRoto(f.vr)) : VECINOS_TXT.segun,
+      segun: w.gone[c] && f.rv !== undefined ? segunRuina(this, f) : f.v ? VISITA.vista(anioDe(f.v[0]), f.v[1], f.v[2]) + VISITA.vistaRoto(cuentaRoto(f.vr)) : VECINOS_TXT.segun,
       ...(caravanasOf(this.sim)?.enCiudad(c) || tomadaVisitable(this.sim, c) ? { mirar: true } : {}),
       adelante: w.gone[c] ? 0 : Math.max(0, f.e - col),
       hitos: lineas.reverse(),
@@ -939,7 +949,7 @@ export class Vecinos {
     // Parte 4: los tratos sin contar, solo si difieren de los de hoy (si no, al cargar se toman los de hoy).
     const w = this.w;
     const trDifiere = w.trades.some((t, c) => (this.tr[c] ?? 0) !== t);
-    const parte4 = trDifiere || this.fichas.some((f) => f.ap?.length || f.cn !== undefined);
+    const parte4 = trDifiere || this.fichas.some((f) => f.ap?.length || f.cn !== undefined || f.rv !== undefined);
     const d: VecinosBlob = {
       f: parte4 ? FORMAT : FORMAT_SIN_PARTE4,
       tv: this.tv,
@@ -974,6 +984,8 @@ export class Vecinos {
       if (Array.isArray(f.vr) && f.vr.length) o.vr = f.vr.map((x) => [x[0], x[1], x[2]]);
       if (Array.isArray(f.ap) && f.ap.length) o.ap = f.ap.map((x) => [x[0], x[1]]);
       if (Number.isInteger(f.cn)) o.cn = f.cn;
+      if (Number.isInteger(f.rv)) o.rv = f.rv;
+      if (Array.isArray(f.rp)) o.rp = [f.rp[0], f.rp[1], f.rp[2]];
       return o;
     });
     this.tr = Array.isArray(d.tr) ? d.tr.slice() : Array.from(this.w.trades);
@@ -981,7 +993,7 @@ export class Vecinos {
 }
 
 /** Los campos que existen a veces, en el orden en que se guardan. */
-const CAMPOS_FICHA = ["m", "q", "o", "nace", "de", "cae", "ru", "v", "r", "vr", "ap", "cn"] as const;
+const CAMPOS_FICHA = ["m", "q", "o", "nace", "de", "cae", "ru", "v", "r", "vr", "ap", "cn", "rv", "rp"] as const;
 
 /** El nombre de un saber por su id. */
 const saberNombre = (id: string) => DESCUBRIMIENTOS.find((d) => d.id === id)?.name ?? id;
@@ -1017,7 +1029,9 @@ export function parseVecinosBlob(buf: ArrayBuffer): VecinosBlob | null {
       f.h.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int)) ||
       [f.r, f.vr].some((r) => r !== undefined && (!Array.isArray(r) || r.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int)))) ||
       (f.ap !== undefined && (!Array.isArray(f.ap) || f.ap.some((x) => !Array.isArray(x) || x.length !== 2 || typeof x[0] !== "string" || !int(x[1])))) ||
-      (f.cn !== undefined && !int(f.cn))
+      (f.cn !== undefined && !int(f.cn)) ||
+      (f.rv !== undefined && !int(f.rv)) ||
+      (f.rp !== undefined && (!Array.isArray(f.rp) || f.rp.length !== 3 || !f.rp.every(int)))
     )
       throw new Error("vecinos: ficha dañada");
   if (d.tr !== undefined && (!Array.isArray(d.tr) || !d.tr.every(int))) throw new Error("vecinos: bloque dañado");
@@ -1061,6 +1075,8 @@ export function installVecinos(sim: Sim): Vecinos | null {
   const car = caravanasOf(sim);
   if (car) {
     car.mirarHook = (c) => !!v.fichas[c] && !w.gone[c];
+    // Cabo de las ruinas: a las ruinas de un clan caído se va mientras nadie las haya vuelto a poblar.
+    car.ruinaHook = (c) => !!v.fichas[c] && !!w.gone[c] && v.fichas[c].ru === undefined;
     car.llegaHook = (viaje) => v.llega(viaje, (p) => car.nombre(p));
     // Parte 4: lo que vieron se trae al volver (encadenado: la enfermería E4 se engancha después).
     const prev = car.vueltaHook;
@@ -1068,6 +1084,12 @@ export function installVecinos(sim: Sim): Vecinos | null {
       prev?.(viaje, vivos);
       v.vuelven(viaje, vivos, (p) => car.nombre(p));
     };
+  }
+  // Cabo de las ruinas: la pieza traída de unas ruinas dice de dónde vino (las de la historia tienen su propio gancho).
+  const el = elaboracionOf(sim);
+  if (el) {
+    const prev = el.origenHook;
+    el.origenHook = (k) => origenPieza(v, el.nid[k]) ?? prev?.(k) ?? null;
   }
   sim.addSystem({
     name: "vecinos",

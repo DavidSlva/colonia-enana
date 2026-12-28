@@ -119,3 +119,52 @@ export const APRENDER = {
   pariente: (nombre: string, lazo: string, nuestro: string) => `${nombre}: ${lazo} de ${nuestro}, que vive con nosotros.`,
   lazos: ["la madre", "el hermano", "la hermana", "el tío", "la prima", "el abuelo"] as const,
 };
+
+/**
+ * Ciudades vecinas, cabo «entrar a las ruinas con la caravana» (2026-12-28; decisión en docs/decisiones.md): la
+ * caravana que va a las ruinas de un clan caído (comercio/caravana.ts, `Viaje.ru`), lo que hallan (vecinos/ruinas.ts)
+ * y lo que dice tocar la ciudad caída (vecinos/visita.ts). Toque ≤ 160, crónica en pasado, carta ≤ 230.
+ */
+export const RUINAS_VISITA = {
+  /** El botón de la ficha del clan caído (el mismo de «Ir a tratar»; `world-ui.ts` lo lleva escrito para no traer este archivo). */
+  boton: "🐂 Ir a las ruinas",
+  titulo: (destino: string) => `¿A las ruinas de ${destino}?`,
+  texto: (quienes: string, comida: number, dias: number) =>
+    `Allá ya no vive nadie, pero ${quienes} pueden ir a ver lo que quedó entre las piedras. Comen ${comida} en el camino; vuelven en ${dias} días.`,
+  causa: (riesgo: string, peor: string) => `Ver qué dejaron al irse. El camino: ${riesgo}${peor ? ` (${peor})` : ""}.`,
+  vuelta: "Volvieron de las ruinas.",
+  causaVuelta: "Lo que hallaron en las ruinas: lo que sabían, lo que dejaron y quién estaba con ellos al caer.",
+  /** Las ruinas ya las pobló otra familia: se va a ellos (la ciudad nueva), no a las ruinas. */
+  repobladas: (clan: string) => `Ahora viven allí los ${clan}: se va a ellos.`,
+  /** Llegaron y otra familia ya vivía entre las ruinas. */
+  yaViven: (clan: string) => `al llegar, los ${clan} ya vivían entre las ruinas`,
+  nada: "entre las ruinas no hallaron más que piedras caídas",
+  // Lo que se halla (va en lo que cuentan al volver).
+  saber: (quien: string, clan: string, saber: string) => `${quien} vio en las ruinas de los ${clan} lo que quedó de «${saber}»`,
+  porque: (quien: string, clan: string) => `${quien} vio lo que quedó de eso en las ruinas de los ${clan}.`,
+  cronicaSaber: (quien: string, clan: string, saber: string) =>
+    `${quien} volvió de las ruinas de los ${clan} habiendo visto lo que quedó de «${saber}»: lo empezamos a entender.`,
+  pieza: (quien: string, nombre: string, que: string) => `${quien} sacó de entre las piedras ${nombre} (${que})`,
+  piezaNo: "vieron algo entre las piedras de una casa, pero no tuvieron tiempo de sacarlo",
+  cronicaPieza: (quien: string, nombre: string, glosa: string, clan: string) =>
+    `${quien} sacó de las ruinas de los ${clan} ${nombre} («${glosa}»), que habían dejado al irse.`,
+  /** Origen de la pieza (la ficha de la pieza: «¿De dónde viene?»). */
+  origen: (clan: string, anio: number) => `De las ruinas de los ${clan}: la trajo una caravana el año ${anio}.`,
+  rastro: (nombre: string, con: string) => `${nombre} vivía con ellos cuando cayeron${con ? ` y se fue con los ${con}` : ""}`,
+  huesos: (nombre: string) => `hallaron los huesos de ${nombre}, de los nuestros, y los trajeron`,
+  cronicaRastro: (nombre: string, clan: string, con: string) =>
+    `En las ruinas de los ${clan} supimos que ${nombre} vivía con ellos cuando cayeron${con ? ` y que se fue con los ${con}` : ""}.`,
+  cronicaHuesos: (nombre: string, clan: string) => `Trajeron de las ruinas de los ${clan} los huesos de ${nombre}, de los nuestros.`,
+  /** La ficha del clan caído después de ir. */
+  vistas: (anio: number) => `Fuimos a sus ruinas el año ${anio}.`,
+  traida: (nombre: string) => ` De allá trajimos ${nombre}.`,
+  // Lo que dice un toque en la ciudad caída.
+  ruina: (anio: number) => `Ruinas: aquí no vive nadie desde el año ${anio}.`,
+  casaCaida: "Una casa caída: cuando se fueron, el techo cedió y la hierba entró.",
+  asoma: "Entre las piedras de esta casa asoma algo: con un día más lo sacan.",
+  sacando: (quien: string) => `${quien} saca algo de entre las piedras de esta casa.`,
+  forasteros: (nombres: string) => `La casa de los forasteros, vacía. Aquí vivían los nuestros: ${nombres}.`,
+  sala: "Su sala honda, vacía: se llevaron todo al irse.",
+  despensa: "La despensa, vacía: ni un grano en el suelo.",
+  refugio: "El refugio, abandonado: quedan unas mantas podridas.",
+};

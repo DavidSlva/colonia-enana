@@ -20,7 +20,9 @@ import type { Escena, CasaEscena, GenteEscena, FotoEscena } from "../escena";
 import { worldOf } from "../world";
 import { siteAt } from "../world/eval";
 import { Hito, eraCiudad } from "../../content/vecinos";
-import { VISITA, APRENDER, oficioDe } from "../../content/visita";
+import { VISITA, APRENDER, RUINAS_VISITA, oficioDe } from "../../content/visita";
+import { HallazgoK, sacan } from "./ruinas";
+import type { Viaje } from "../comercio/caravana";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { saberOf } from "../saber";
 import { caravanasOf } from "../comercio/caravana";
@@ -79,6 +81,22 @@ export interface VidaCiudad {
   mira: string;
   nuestros: Nuestro[];
   suyos: SuyoAqui[];
+  /** Cabo de las ruinas: lo que se ve en la ciudad de un clan caído (ruinas.ts). */
+  ruina?: RuinaVida;
+}
+
+/** Cabo de las ruinas: lo que dicen las casas caídas al tocarlas (de la caravana que está allá; sin ella, solo el año). */
+export interface RuinaVida {
+  /** Año de la caída. */
+  anio: number;
+  /** Casa (k) donde asoma la pieza, −1 en la despensa honda, −2 si no hay. */
+  pieza: number;
+  /** El viaje de los nuestros allá (para saber si ya se quedaron el día de sacarla) y quién la saca. */
+  viaje: Pick<Viaje, "q"> | null;
+  quien: string;
+  /** La casa de los forasteros (k) y los nuestros que vivían en ella, o −1. */
+  forasteros: number;
+  nombres: string[];
 }
 export const VIDA_VACIA: VidaCiudad = { oficios: [], mira: "", nuestros: [], suyos: [] };
 
@@ -316,6 +334,11 @@ export class VisitaCiudad implements Escena {
     return VISITA.persona(nom, oficioDe(this.entrada.era, this.gentes[k].oficio));
   }
 
+  /** Cabo de las ruinas: la pieza entre las piedras (con un día más la sacan; si ya se quedaron, la están sacando). */
+  private asoma(ru: RuinaVida): string {
+    return ru.viaje && sacan(ru.viaje) ? RUINAS_VISITA.sacando(ru.quien) : RUINAS_VISITA.asoma;
+  }
+
   tocar(x: number, y: number, z = 0): string | null {
     const p = this.plano;
     const L = this.mapa.w;
@@ -326,6 +349,13 @@ export class VisitaCiudad implements Escena {
       const j = z * L * this.mapa.h + i;
       const ho = p.honda;
       if (this.mapa.tiles[j] === Tile.Stair) return VISITA.escalera;
+      // Cabo de las ruinas: la sala honda abandonada (y la pieza, si quedó en la despensa).
+      const ru = this.vida.ruina;
+      if (ru) {
+        if (ho.despensa.includes(j)) return ru.pieza === -1 ? this.asoma(ru) : RUINAS_VISITA.despensa;
+        if (ho.sala.includes(j)) return RUINAS_VISITA.sala;
+        if (ho.refugio.includes(j) || ho.hondo.includes(j)) return RUINAS_VISITA.refugio;
+      }
       if (ho.sala.includes(j)) return VISITA.sala;
       if (ho.despensa.includes(j)) return VISITA.despensa;
       if (ho.refugio.includes(j)) return VISITA.refugio;
@@ -355,8 +385,13 @@ export class VisitaCiudad implements Escena {
     }
     for (const t of p.torres) for (const q of [t, t + 1, t + L, t + L + 1]) if (q === i) return VISITA.torre;
     if (p.muralla.includes(i)) return VISITA.muralla(p.murallaAnio);
+    const ru = this.vida.ruina;
     for (const c of p.casas)
-      if (x >= c.x && x < c.x + 5 && y >= c.y && y < c.y + 5)
+      if (x >= c.x && x < c.x + 5 && y >= c.y && y < c.y + 5) {
+        // Cabo de las ruinas: la casa donde asoma la pieza y la de los forasteros donde vivían los nuestros.
+        if (ru && c.k === ru.pieza) return this.asoma(ru);
+        if (ru && c.k === ru.forasteros) return RUINAS_VISITA.forasteros(listaNombres(ru.nombres));
+        if (ru && c.estado === EstadoCasa.Caida && !this.entrada.roto?.some((r) => r[0] === Roto.Casa && r[1] === c.k)) return RUINAS_VISITA.casaCaida;
         return this.forasteros >= 0 && c === p.casas[this.forasteros]
           ? APRENDER.casaNuestros(listaNombres(this.vida.nuestros.map((q) => q.nombre)))
           : c.estado === EstadoCasa.Viva
@@ -368,9 +403,10 @@ export class VisitaCiudad implements Escena {
               : this.entrada.roto?.some((r) => r[0] === Roto.Casa && r[1] === c.k)
                 ? VISITA.casaRota
                 : VISITA.casaCaida;
+      }
     if (this.mapa.mats[i] === Mat.Ceniza) return VISITA.ceniza;
     if (this.mapa.tiles[i] === Tile.Farm) return VISITA.huerto;
-    if (this.entrada.ruina) return VISITA.ruina;
+    if (this.entrada.ruina) return ru ? RUINAS_VISITA.ruina(ru.anio) : VISITA.ruina;
     void era;
     return null;
   }
@@ -437,7 +473,8 @@ export function vidaDe(sim: Sim, c: number): VidaCiudad {
   const v = vecinosOf(sim);
   const w = worldOf(sim);
   const sa = saberOf(sim);
-  if (!v || !w || w.gone[c]) return VIDA_VACIA;
+  if (!v || !w) return VIDA_VACIA;
+  if (w.gone[c]) return { ...VIDA_VACIA, ruina: ruinaVidaDe(sim, c) };
   const viaje = caravanasOf(sim)?.enCiudad(c) ?? null;
   const ap = v.ficha(c)?.ap ?? [];
   // Primero lo que los nuestros miran ahora, después lo ya mirado y después lo demás (lo más cercano a lo nuestro).
@@ -453,6 +490,23 @@ export function vidaDe(sim: Sim, c: number): VidaCiudad {
     .slice(0, OFICIOS_A_LA_VISTA);
   const mira = viaje ? (sim.names[viaje.guia] ?? "").split(" ")[0] : "";
   return { oficios, mira, nuestros: nuestrosEn(sim, c, w.world.seed), suyos: suyosAqui(sim, c) };
+}
+
+/** Cabo de las ruinas: lo que se ve en las ruinas del clan `c` (solo lee). */
+export function ruinaVidaDe(sim: Sim, c: number): RuinaVida {
+  const f = vecinosOf(sim)?.ficha(c);
+  const viaje = caravanasOf(sim)?.enCiudad(c) ?? null;
+  const rh = viaje?.ru ? (viaje.rh ?? []) : [];
+  const p = !f?.rp ? rh.find((x) => x[0] === HallazgoK.Pieza) : undefined;
+  const nos = rh.filter((x) => x[0] !== HallazgoK.Pieza);
+  return {
+    anio: anioDe(f?.cae ?? sim.tick),
+    pieza: p ? p[1] : -2,
+    viaje,
+    quien: viaje ? (sim.names[viaje.guia] ?? "").split(" ")[0] : "",
+    forasteros: nos.length ? nos[0][1] : -1,
+    nombres: nos.map((x) => (sim.names[x[2]] ?? "Alguien").split(" ")[0]),
+  };
 }
 
 /** El año de la partida de un tick (para los textos). */
