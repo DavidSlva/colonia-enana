@@ -831,10 +831,11 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim) break;
       if (Number.isInteger(msg.max)) visitaMax = Math.max(8, Math.min(GENTE_MAX, msg.max!));
       if (msg.act === "entrar" && Number.isInteger(msg.clan)) entrarVisita(msg.clan!, false);
+      else if (msg.act === "recuerdo" && Number.isInteger(msg.clan)) entrarRecuerdo(msg.clan!);
       else if (msg.act === "salir") salirVisita();
       else if (msg.act === "tocar" && Number.isInteger(msg.x) && Number.isInteger(msg.y)) tocarVisita(msg.x!, msg.y!);
       else if (msg.act === "quedar") {
-        const c = mirada?.clan ?? (Number.isInteger(msg.clan) ? msg.clan! : -1);
+        const c = mirada?.recuerdo ? -1 : mirada?.clan ?? (Number.isInteger(msg.clan) ? msg.clan! : -1);
         if (c >= 0) {
           sim.apply({ type: "trato", act: "quedar", clan: c });
           afterCommand();
@@ -847,9 +848,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
       sinAutoguardar = true;
       if (sim) {
-        const r = demoCiudad(sim, msg.era, msg.estado, msg.honda, msg.nuestros);
+        const r = demoCiudad(sim, msg.era, msg.estado, msg.honda, msg.nuestros, msg.recuerdo);
         sim.say(r.texto);
-        if (r.clan >= 0) entrarVisita(r.clan, true, msg.honda ? 1 : 0);
+        if (r.clan >= 0) msg.recuerdo ? entrarRecuerdo(r.clan) : entrarVisita(r.clan, true, msg.honda ? 1 : 0);
       }
       dirty = true;
       break;
@@ -2679,7 +2680,8 @@ import { piezasCriaturaFoto, trofeosFoto } from "../core/criaturas/piezas";
 import { caosFoto } from "../core/caos";
 
 // --- Ciudades vecinas, parte 2: entrar a mirar la ciudad de un clan (la escena, src/core/escena) ---
-import { GENTE_MAX, visitaDe } from "../core/vecinos/visita";
+import { GENTE_MAX, visitaDe, anioDe } from "../core/vecinos/visita";
+import { recuerdoDe, RecuerdoCiudad } from "../core/vecinos/recuerdo";
 import { nuevaMirada, camposEscena, tresEscena, type Mirada } from "./escena-foto";
 import { caravanasOf } from "../core/comercio/caravana";
 import { eraCiudad } from "../content/vecinos";
@@ -2711,6 +2713,20 @@ function entrarVisita(c: number, demo: boolean, z = 0): void {
   e.paso(sim.tick);
   mirada = nuevaMirada(e, c, demo, z);
   diag.anotar("info", "vista", `Mirando la ciudad de los ${e.nombre}: armada en ${Math.round(performance.now() - t0)} ms, ${e.gente.n} personas a la vista`);
+  snapshotSoon();
+}
+
+/**
+ * El recuerdo (cabo de la parte 3, desde la ficha del clan): la ciudad del clan `c` como la vimos el día que llegó la
+ * caravana, quieta (la escena no sigue el reloj). Solo lee la partida: la colonia sigue igual.
+ */
+function entrarRecuerdo(c: number): void {
+  if (!sim) return;
+  const t0 = performance.now();
+  const e = recuerdoDe(sim, c, visitaMax);
+  if (!e) return sim.say(VISITA.sinRecuerdo);
+  mirada = nuevaMirada(e, c, false, 0, true);
+  diag.anotar("info", "vista", `Recuerdo de la ciudad de los ${e.nombre}: armado en ${Math.round(performance.now() - t0)} ms`);
   snapshotSoon();
 }
 
@@ -2765,6 +2781,15 @@ function visitaView(s: Sim, toque?: string | null): VisitaView | undefined {
     v.guerra = { titulo: ASALTO_TX.llegaronTitulo(v.nombre), barra: ASALTO_TX.barra(v.nombre, v.era, n[0], n[1]), si: ASALTO_TX.opciones[0], no: ASALTO_TX.opciones[1] };
     return v;
   };
+  if (mirada?.recuerdo && mirada.escena instanceof RecuerdoCiudad) {
+    // El recuerdo: la era y la fecha de ese día (no las de hoy), sin días que quedan ni quedarse.
+    const r = mirada.escena;
+    const nombre = w.world.clans[mirada.clan]?.name ?? "";
+    const era = eraCiudad(r.visita.entrada.era);
+    const v: VisitaView = { clan: mirada.clan, nombre, era, mirando: true, quedan: 0, puedeQuedar: false, recuerdo: VISITA.recuerdo(nombre, era, anioDe(r.visto)) };
+    if (toque) (v.toque = toque), (visitaToque = null);
+    return v;
+  }
   if (mirada) {
     const v = mirandoAsalto() ? asalto(mirada.clan, true) : ver(mirada.clan, true);
     if (toque) (v.toque = toque), (visitaToque = null);
@@ -2782,7 +2807,7 @@ function snapshotEscena(): void {
   const s = sim!;
   const mi = mirada!;
   // La caravana se fue (o la ciudad cayó): se vuelve a casa con su causa en la barra. La batalla: al terminar.
-  if (mirandoAsalto() ? !campanaOf(s)?.asaltoEn(mi.clan) : !mi.demo && !caravanasOf(s)?.enCiudad(mi.clan) && !tomadaVisitable(s, mi.clan)) {
+  if (mirandoAsalto() ? !campanaOf(s)?.asaltoEn(mi.clan) : !mi.demo && !mi.recuerdo && !caravanasOf(s)?.enCiudad(mi.clan) && !tomadaVisitable(s, mi.clan)) {
     salirVisita();
     return;
   }

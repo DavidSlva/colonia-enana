@@ -190,6 +190,12 @@ export interface FichaCiudad {
   ap?: Mirado[];
   /** Ciudades 4: avance que nos copiaron desde su último paso de era (para decir por qué subieron). */
   cn?: number;
+  /**
+   * El recuerdo (cabo de la parte 3): la foto de los números con que se levantó la ciudad el día que la vimos (tick en
+   * `v[0]`, lo roto en `vr`): [era, niños, adultos, ancianos, pico, quiebra, último paso de era, muralla tick, muralla
+   * casas, ruina], −1 si no había. Ver recuerdo.ts. Se guarda si existe (sin visitas, nada cambia).
+   */
+  vf?: number[];
 }
 
 /** Lo que la ficha del clan muestra de su ciudad (va en `ClanView.ciudad`). */
@@ -207,6 +213,8 @@ export interface CiudadView {
   muralla: boolean;
   /** Ciudades vecinas, parte 2: una caravana nuestra está allá hoy ("Entrar a mirar"). */
   mirar?: boolean;
+  /** El recuerdo: una caravana nuestra llegó alguna vez ("Ver el recuerdo"). */
+  recuerdo?: boolean;
 }
 
 const idiv = (a: number, b: number) => Math.trunc(a / b);
@@ -867,6 +875,10 @@ export class Vecinos {
     // Parte 3: lo roto que vieron (la ficha lo cuenta y el plan de guerra lo usará).
     if (f.r?.length) f.vr = f.r.map((x) => [x[0], x[1], x[2]]);
     else delete f.vr;
+    // El recuerdo: lo que hace falta para rearmar la ciudad de ese día (recuerdo.ts).
+    let sube = -1;
+    for (const [t, k] of f.h) if (k === Hito.SubeEra) sube = t;
+    f.vf = [f.e, this.w.pop[c * 3], this.w.pop[c * 3 + 1], this.w.pop[c * 3 + 2], f.p, f.q ?? -1, sube, f.m?.[0] ?? -1, f.m?.[1] ?? -1, this.w.gone[c] ? 1 : 0];
     this.version++;
   }
 
@@ -919,6 +931,7 @@ export class Vecinos {
       // Parte 2: desde que una caravana llegó, lo que vimos (gente y casas de ese día) en vez de "según cuentan".
       segun: f.v ? VISITA.vista(anioDe(f.v[0]), f.v[1], f.v[2]) + VISITA.vistaRoto(cuentaRoto(f.vr)) : VECINOS_TXT.segun,
       ...(caravanasOf(this.sim)?.enCiudad(c) || tomadaVisitable(this.sim, c) ? { mirar: true } : {}),
+      ...(f.v ? { recuerdo: true } : {}),
       adelante: w.gone[c] ? 0 : Math.max(0, f.e - col),
       hitos: lineas.reverse(),
       muralla: !!f.m,
@@ -974,6 +987,7 @@ export class Vecinos {
       if (Array.isArray(f.vr) && f.vr.length) o.vr = f.vr.map((x) => [x[0], x[1], x[2]]);
       if (Array.isArray(f.ap) && f.ap.length) o.ap = f.ap.map((x) => [x[0], x[1]]);
       if (Number.isInteger(f.cn)) o.cn = f.cn;
+      if (Array.isArray(f.vf)) o.vf = f.vf.slice();
       return o;
     });
     this.tr = Array.isArray(d.tr) ? d.tr.slice() : Array.from(this.w.trades);
@@ -981,7 +995,7 @@ export class Vecinos {
 }
 
 /** Los campos que existen a veces, en el orden en que se guardan. */
-const CAMPOS_FICHA = ["m", "q", "o", "nace", "de", "cae", "ru", "v", "r", "vr", "ap", "cn"] as const;
+const CAMPOS_FICHA = ["m", "q", "o", "nace", "de", "cae", "ru", "v", "r", "vr", "ap", "cn", "vf"] as const;
 
 /** El nombre de un saber por su id. */
 const saberNombre = (id: string) => DESCUBRIMIENTOS.find((d) => d.id === id)?.name ?? id;
@@ -1017,7 +1031,8 @@ export function parseVecinosBlob(buf: ArrayBuffer): VecinosBlob | null {
       f.h.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int)) ||
       [f.r, f.vr].some((r) => r !== undefined && (!Array.isArray(r) || r.some((x) => !Array.isArray(x) || x.length !== 3 || !x.every(int)))) ||
       (f.ap !== undefined && (!Array.isArray(f.ap) || f.ap.some((x) => !Array.isArray(x) || x.length !== 2 || typeof x[0] !== "string" || !int(x[1])))) ||
-      (f.cn !== undefined && !int(f.cn))
+      (f.cn !== undefined && !int(f.cn)) ||
+      (f.vf !== undefined && (!Array.isArray(f.vf) || f.vf.length !== 10 || !f.vf.every(int)))
     )
       throw new Error("vecinos: ficha dañada");
   if (d.tr !== undefined && (!Array.isArray(d.tr) || !d.tr.every(int))) throw new Error("vecinos: bloque dañado");

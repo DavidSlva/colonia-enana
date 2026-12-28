@@ -175,7 +175,7 @@ export type ToSim =
    * nuestra caravana, volver, "que se queden un día más" y tocar una casilla de la ciudad mirada. `max`: gente a la vista
    * (40 en calidad baja). Nada de esto se guarda ni toca la partida salvo `quedar` (orden del trato).
    */
-  | { type: "visita"; act: "entrar" | "salir" | "quedar" | "tocar"; clan?: number; x?: number; y?: number; max?: number }
+  | { type: "visita"; act: "entrar" | "salir" | "quedar" | "tocar" | "recuerdo"; clan?: number; x?: number; y?: number; max?: number }
   /** Fase 9a, `?demo=guerra`: la escalada con el clan más cercano ("afilan", "enviado" o "paz"; src/client/guerra-demo.ts). */
   | { type: "demo_guerra"; caso?: string }
   /**
@@ -193,7 +193,7 @@ export type ToSim =
   | { type: "demo_sequia"; dias?: number; lluvia?: boolean; caso?: string }
   | { type: "demo_vecinos" }
   /** Ciudades vecinas, parte 2 (`?demo=ciudad`): la ciudad del clan más cercano, de la era y el estado pedidos. */
-  | { type: "demo_ciudad"; era?: number; estado?: string; honda?: boolean; nuestros?: boolean }
+  | { type: "demo_ciudad"; era?: number; estado?: string; honda?: boolean; nuestros?: boolean; recuerdo?: boolean }
   | { type: "demo_batalla"; caso: string }
   /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
   | { type: "demo_enfermeria"; caso?: string }
@@ -709,6 +709,8 @@ export interface VisitaView {
   toque?: string;
   /** La guerra, parte 5: un asalto en su ciudad (el cartel y la barra dicen la batalla, no la visita). */
   guerra?: { titulo: string; barra: string; si: string; no: string };
+  /** El recuerdo: se mira la ciudad como la vimos ("Así la vimos el año…"): quieta, apagada, sin quedarse. */
+  recuerdo?: string;
 }
 
 export interface Snapshot {

@@ -239,8 +239,9 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       const estado = q.get("estado") ?? "viva";
       const honda = q.get("honda") === "1"; // parte 3: entra mirando la sala honda
       const nuestros = q.get("nuestros") === "1"; // parte 4: los nuestros allá y oficios que no sabemos
+      const recuerdo = q.get("recuerdo") === "1"; // el recuerdo: la vimos antes de que cambiara (estado) y se abre
       const t0 = Date.now();
-      const esperar = () => (c.snap() ? send({ type: "demo_ciudad", era, estado, honda, nuestros }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
+      const esperar = () => (c.snap() ? send({ type: "demo_ciudad", era, estado, honda, nuestros, recuerdo }) : Date.now() - t0 < 600_000 && setTimeout(esperar, 500));
       esperar();
       break;
     }

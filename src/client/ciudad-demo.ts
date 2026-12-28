@@ -1,5 +1,7 @@
 /**
  * Ciudades vecinas, partes 2 a 4, solo con `?demo=ciudad&era=0..3&estado=viva|crisis|ruina|rota&honda=1&nuestros=1` (sin consola).
+ * El recuerdo: `recuerdo=1` anota que la vimos ANTES de aplicar el estado y abre el recuerdo (quieto y apagado), por
+ * ejemplo `?demo=ciudad&era=2&estado=rota&recuerdo=1`: el recuerdo está entera y hoy está rota.
  * Parte 4: `nuestros=1` pone a uno de los nuestros allá en prenda, a uno de ellos con nosotros y un oficio ya mirado. Parte 3:
  * `rota` = una guerra de fuera acaba de pasar (muralla con brecha, la puerta rota, casas quemadas: lo mismo que
  * `Vecinos.romper`); `honda=1` entra mirando la sala honda (la barra de niveles sube y baja; desde el Hierro, `era=3`,
@@ -18,7 +20,7 @@ import { guerraOf } from "../core/guerra";
 import { sacarDelMapa } from "../core/eras";
 import { saberOf } from "../core/saber";
 
-export function demoCiudad(sim: Sim, era?: number, estado?: string, honda?: boolean, nuestros?: boolean): { texto: string; clan: number } {
+export function demoCiudad(sim: Sim, era?: number, estado?: string, honda?: boolean, nuestros?: boolean, recuerdo?: boolean): { texto: string; clan: number } {
   const v = vecinosOf(sim);
   const w = worldOf(sim);
   if (!v || !w) return { texto: "Sin mundo no hay ciudades vecinas: funda una colonia en un lugar del mapa.", clan: -1 };
@@ -35,6 +37,11 @@ export function demoCiudad(sim: Sim, era?: number, estado?: string, honda?: bool
   if ((e >= 2 || estado === "rota") && !f.m) {
     f.m = [Math.max(0, sim.tick - 3 * TICKS_PER_YEAR), Math.max(4, casas - 4)];
     v.hito(c.id, Hito.Muralla);
+  }
+  // El recuerdo (`recuerdo=1`): la vimos así, antes de lo que pide `estado` (rota, crisis o ruina la cambian después).
+  if (recuerdo) {
+    f.p = Math.max(f.p, gente);
+    v.vimos(c.id);
   }
   if (estado === "crisis") {
     f.q = sim.tick;
@@ -68,7 +75,9 @@ export function demoCiudad(sim: Sim, era?: number, estado?: string, honda?: bool
     const otro = v.saberesDe(c.id).find((id) => !sa?.has(id));
     if (otro) (f.ap ??= []).push([otro, sim.tick]);
   }
-  const texto = nuestros
+  const texto = recuerdo
+    ? `Demo: el recuerdo de los ${c.name}, como los vimos el año ${Math.floor((f.v?.[0] ?? 0) / TICKS_PER_YEAR) + 1}. «Volver» te lleva a casa; en el mapa del mundo, su ficha tiene «Ver el recuerdo».`
+    : nuestros
     ? `Demo: los nuestros entre los ${c.name}. Toca la gente y la casa de los forasteros; «Volver» te lleva a casa.`
     : honda
     ? `Demo: la sala honda de los ${c.name}. Sube y baja con la barra de niveles; «Volver» te lleva a casa.`

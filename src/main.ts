@@ -3366,24 +3366,11 @@ worldCard.addEventListener("click", (e) => {
     renderSiteCard();
     return;
   }
-  // Fase 7c, tramo 2: "Ir a tratar" manda la carta de la caravana propia; se cierra el mundo para verla.
-  const ir = t.closest<HTMLButtonElement>("[data-tratar]");
-  if (ir) {
-    if (!ir.disabled) send({ type: "trato", act: "ir", clan: Number(ir.dataset.tratar) });
-    closeWorld();
-    return;
-  }
-  // Fase 9, tramo 9d: "Marchar contra ellos" (sale la carta de quiénes van) y el peaje de guerra.
-  const mar = t.closest<HTMLButtonElement>("[data-marchar]");
-  if (mar) {
-    const objetivo = mar.dataset.objetivo as "cobrar" | "escarmentar" | "liberar";
-    if (!mar.disabled) send({ type: "campana", act: "marchar", clan: Number(mar.dataset.marchar), objetivo });
-    closeWorld();
-    return;
-  }
-  const pj = t.closest<HTMLButtonElement>("[data-peaje]");
-  if (pj) {
-    send({ type: "campana", act: "peaje", on: pj.dataset.peaje === "1" });
+  // Los botones de la ficha del clan que mandan una orden (Ir a tratar, Marchar, el peaje, Ver el recuerdo): en
+  // world-ui.ts (perezoso: ya cargado si hay ficha). 2 = se cierra el mundo para ver lo que sigue.
+  const a = worldUi.m?.ordenFicha(t, send, vista3d.modo !== "alta");
+  if (a) {
+    if (a > 1) closeWorld();
     return;
   }
   // Fase 8a: "Lo que pasó antes" y la ficha de una ruina.

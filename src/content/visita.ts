@@ -32,6 +32,9 @@ export const VISITA = {
   /** Lo que se dice al pausar sola la colonia mientras se mira. */
   enCasa: "En casa pasó algo: el juego se pausó.",
   noHay: "No hay nadie de los nuestros en esa ciudad.",
+  /** El recuerdo (cabo de la parte 3): la barra mientras se mira la ciudad como la vimos. */
+  recuerdo: (clan: string, era: string, anio: number) => `Así la vimos el año ${anio} · los ${clan} · ${era}`,
+  sinRecuerdo: "Nunca llegó una caravana nuestra a esa ciudad: no hay nada que recordar.",
   // Lo que dice un toque.
   casaViva: (era: string, viven: number) => `Una casa de la ${era}. Viven ${viven === 1 ? "una persona" : `unas ${viven}`}.`,
   casaVacia: "Una casa vacía: la dejaron cuando su tierra no dio para todos.",

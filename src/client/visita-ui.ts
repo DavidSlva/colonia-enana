@@ -9,6 +9,8 @@
  * La cámara no se mueve sola: solo cambia de mapa al entrar o al volver (src/tres/motor.ts, `cambiarMapa`).
  * Parte 3: la barra de niveles (#zbar) queda a la vista mirando: baja a la sala honda de la ciudad (el worker atiende
  * `view` para la escena, no para la colonia). Ningún botón nuevo.
+ * El recuerdo («Ver el recuerdo» en la ficha del clan): la misma barra con "Así la vimos el año…" y «Volver», sin
+ * quedarse; la vista va apagada (`body.recuerdo`: un tinte sobre el canvas).
  */
 import type { Snapshot, ToSim, VisitaView } from "../core/protocol";
 import { VISITA } from "../content/visita";
@@ -41,6 +43,7 @@ function crear(): void {
 #visita button.v-si{background:#7a5a2a}
 #visita button.v-aviso{background:#a8322b;border-color:#e07a6a}
 #visita .v-caja{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);padding:10px 14px;max-width:92vw}
+body.recuerdo #game,body.recuerdo #game3d{filter:grayscale(.65) sepia(.3) brightness(.82)}
 body.mirando #tools,body.mirando #build-menu,body.mirando #sidebar,body.mirando #pending,body.mirando #goals,body.mirando #hint,body.mirando #tip,body.mirando #seguir-pelea,body.mirando #heridos{display:none!important}`;
   document.head.appendChild(st);
   raiz = document.createElement("div");
@@ -119,6 +122,8 @@ export function visitaFoto(m: Snapshot, send: Send, baja: boolean): void {
   const v = m.visita;
   const mirando = !!v?.mirando;
   document.body.classList.toggle("mirando", mirando);
+  // El recuerdo: la ciudad como la vimos, apagada (un tinte sobre la vista; la escena ya viene quieta).
+  document.body.classList.toggle("recuerdo", mirando && !!v?.recuerdo);
   if (!v) apartado = -1;
   if (v?.toque) toque(v.toque);
   // El cartel de la llegada (una vez por visita; «Seguir» lo aparta).
@@ -128,7 +133,7 @@ export function visitaFoto(m: Snapshot, send: Send, baja: boolean): void {
   } else cartel.hidden = true;
   barra.hidden = !mirando;
   if (mirando) {
-    texto.textContent = v!.guerra ? v!.guerra.barra : v!.quedan > 0 ? VISITA.barra(v!.nombre, v!.era, v!.quedan) : VISITA.barraDemo(v!.nombre, v!.era);
+    texto.textContent = v!.recuerdo ? v!.recuerdo : v!.guerra ? v!.guerra.barra : v!.quedan > 0 ? VISITA.barra(v!.nombre, v!.era, v!.quedan) : VISITA.barraDemo(v!.nombre, v!.era);
     bQuedar.hidden = !(v!.puedeQuedar && v!.quedan <= 1);
     if (m.autoPause) {
       bVolver.classList.add("v-aviso");
