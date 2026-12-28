@@ -5,7 +5,7 @@
  * Decisión del 2026-12-18 en docs/decisiones.md ("Pantalla de elegir lugar y mapa del mundo").
  */
 import type { WorldView, ClanView, SiteEval, SiteSuggestion } from "../core/world";
-import type { ClanMembers, PlacePressure } from "../core/protocol";
+import type { ClanMembers, PlacePressure, ToSim } from "../core/protocol";
 import { buildWorldTiles, worldIconSprite, spriteCanvas, canvasEpoch, watchCanvas, WORLD_ICON_SIZE, hex, type WorldTiles, type WorldIconName, type AnyCanvas } from "../art";
 import { esc } from "./colony-ui";
 import { FIGURAS } from "../content/figuras";
@@ -566,6 +566,8 @@ export function clanCardHtml(c: ClanView, members: string[], recuerdan?: string[
     `<ul class="family">${rows.join("")}</ul>` +
     // Fase 7c, tramo 2: la caravana propia (gris con su causa si no se puede).
     (c.ciudad?.mirar ? `<button type="button" class="w-tratar" data-mirar="${c.id}">👁 Entrar a mirar</button>` : "") +
+    // El recuerdo: la ciudad como la vimos la última vez (solo si una caravana nuestra llegó alguna vez).
+    (c.ciudad?.recuerdo ? `<button type="button" class="w-tratar" data-recuerdo="${c.id}">🕯 Ver el recuerdo</button>` : "") +
     (c.ir ? `<button type="button" class="w-tratar" data-tratar="${c.id}"${c.ir.ok ? "" : " disabled"}>${c.ir.ruinas ? "🐂 Ir a las ruinas" : "🐂 Ir a tratar"}</button>${c.ir.ok ? "" : `<p class="hint">${esc(c.ir.causa)}</p>`}` : "") +
     (c.values.length ? `<h4>Su cultura</h4><div class="chips">${c.values.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : "") +
     `<p class="site-rock">🗿 ${esc(c.spirit)}</p>`
@@ -734,4 +736,37 @@ export function campanaClanHtml(v: WorldView, clan: number): string {
     (o) => `<button type="button" class="w-tratar" data-marchar="${clan}" data-objetivo="${o.k}"${q.ok ? "" : " disabled"}>${esc(o.icono)} ${esc(o.nombre)}<small> · ${esc(o.lema)}</small></button>`,
   ).join("");
   return `<h4>${esc(MARCHA.boton)}</h4>${botones}${q.ok ? "" : `<p class="hint">${esc(q.causa)}</p>`}`;
+}
+
+/**
+ * Los botones de la ficha del clan que mandan una orden al worker (vivían en main.ts; aquí para no sumar al bundle de
+ * la pantalla). 0: no era uno de ellos; 1: hecho; 2: hecho y se cierra el mundo para ver lo que sigue.
+ *  - Fase 7c, tramo 2: "Ir a tratar" manda la carta de la caravana propia.
+ *  - Fase 9, tramo 9d: "Marchar contra ellos" (sale la carta de quiénes van) y el peaje de guerra.
+ *  - Ciudades vecinas, el recuerdo: "Ver el recuerdo" (la escena la arma el worker; la pantalla de la visita llega con
+ *    la foto). `baja`: calidad baja o mínima del 3D (menos gente a la vista, como al entrar a mirar).
+ */
+export function ordenFicha(t: HTMLElement, send: (m: ToSim) => void, baja: boolean): 0 | 1 | 2 {
+  const rec = t.closest<HTMLElement>("[data-recuerdo]");
+  if (rec) {
+    send({ type: "visita", act: "recuerdo", clan: Number(rec.dataset.recuerdo), max: baja ? 40 : 60 });
+    return 2;
+  }
+  const ir = t.closest<HTMLButtonElement>("[data-tratar]");
+  if (ir) {
+    if (!ir.disabled) send({ type: "trato", act: "ir", clan: Number(ir.dataset.tratar) });
+    return 2;
+  }
+  const mar = t.closest<HTMLButtonElement>("[data-marchar]");
+  if (mar) {
+    const objetivo = mar.dataset.objetivo as "cobrar" | "escarmentar" | "liberar";
+    if (!mar.disabled) send({ type: "campana", act: "marchar", clan: Number(mar.dataset.marchar), objetivo });
+    return 2;
+  }
+  const pj = t.closest<HTMLButtonElement>("[data-peaje]");
+  if (pj) {
+    send({ type: "campana", act: "peaje", on: pj.dataset.peaje === "1" });
+    return 1;
+  }
+  return 0;
 }

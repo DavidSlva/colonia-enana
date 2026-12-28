@@ -21,10 +21,12 @@ export interface Mirada {
   demo: boolean;
   /** Ciudades vecinas, parte 3: el nivel que se mira (0 la superficie; 1 y 2, la sala honda). Lo cambia la barra de niveles. */
   z: number;
+  /** El recuerdo: la ciudad como la vimos (no se sale sola: no hace falta la caravana allá). */
+  recuerdo?: boolean;
 }
 
-export function nuevaMirada(escena: Escena, clan: number, demo: boolean, z = 0): Mirada {
-  return { escena, tres: new TresEstado(), clan, demo, z: Math.max(0, Math.min(escena.mapa.d - 1, z)) };
+export function nuevaMirada(escena: Escena, clan: number, demo: boolean, z = 0, recuerdo = false): Mirada {
+  return { escena, tres: new TresEstado(), clan, demo, z: Math.max(0, Math.min(escena.mapa.d - 1, z)), ...(recuerdo ? { recuerdo } : {}) };
 }
 
 /** Copia del nivel z del mapa de la escena (vacío fuera de rango, como `levelCopy` del worker). */

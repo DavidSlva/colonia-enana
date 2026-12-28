@@ -133,6 +133,7 @@ export function llegaRuina(ve: Vecinos, v: Viaje, nombre: (p: number) => string)
   const mundo = w.world.seed;
   const primera = f.rv === undefined;
   f.rv = sim.tick;
+  ve.vimos(c, true); // «Ver el recuerdo» de la ficha queda con las ruinas como las vimos
   ve.version++;
   // Lo que sabían: uno, con los topes de la parte 4.
   const ver = ve.queMirar(c).slice(0, RUINA_SABER);

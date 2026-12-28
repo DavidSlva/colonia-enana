@@ -103,6 +103,9 @@ describe("Las ruinas: la caravana", () => {
     while (v.hecho <= v.dias) sim.step();
     expect(car.enCiudad(c)).toBe(v);
     expect(ve.vista(c)!.mirar).toBe(true);
+    // «Ver el recuerdo» queda con las ruinas como las vimos.
+    expect(ve.vista(c)!.recuerdo).toBe(true);
+    expect(ve.ficha(c)!.vf?.[9]).toBe(1);
     // Lo que hallan: un saber como mucho, la pieza (de un clan del Bronce) y uno de los nuestros que estaba allá.
     expect((v.vi ?? []).length).toBeLessThanOrEqual(RUINA_SABER);
     const pz = v.rh!.find((x) => x[0] === HallazgoK.Pieza)!;
